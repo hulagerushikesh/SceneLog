@@ -89,7 +89,7 @@ then deleted.
 Qwen2.5-VL 3B is not downloaded: the owner approved swapping it for Qwen3-VL
 2B.
 
-## Batch 2: waiting for approval (1.62 GB)
+## Batch 2: approved by the owner on 2026-12-20 (1.62 GB)
 
 The 12 dev clips picked by [the selection rule](DATA_SELECTION.md), listed
 with sizes in [selection/CLIPS.md](../selection/CLIPS.md):
