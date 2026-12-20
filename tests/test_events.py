@@ -50,10 +50,19 @@ def test_vehicle_start_found_when_reversed():
     assert abs(cands[0].time_s - 10.0) < 1.5
 
 
-def test_short_stop_is_ignored():
+def test_slowing_without_stopping_is_ignored():
+    # Drives at 150 px/s, slows to 40 px/s (still "moving" for a 200 px car), speeds up.
+    speeds = [150] * 30 + [40] * 15 + [150] * 30
+    xs = list(200 + np.cumsum(np.array(speeds) / FPS))
+    cands = propose([car_track(1, xs)], FRAME, clip_len_s=len(xs) / FPS)
+    assert not [c for c in cands if c.kind == "vehicle_stops"]
+
+
+def test_stop_needs_some_standing_still():
+    cfg = RuleConfig(min_still_s=3.0)
     xs = moving_then_still(move_s=6, still_s=1.0)
     xs += list(xs[-1] + 150 * np.arange(1, 30) / FPS)
-    cands = propose([car_track(1, xs)], FRAME, clip_len_s=len(xs) / FPS)
+    cands = propose([car_track(1, xs)], FRAME, clip_len_s=len(xs) / FPS, cfg=cfg)
     assert not [c for c in cands if c.kind == "vehicle_stops"]
 
 

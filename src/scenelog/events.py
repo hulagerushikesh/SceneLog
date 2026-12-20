@@ -22,14 +22,16 @@ import numpy as np
 
 @dataclass(frozen=True)
 class RuleConfig:
+    # Values tuned on dev clips only (docs/RULES_TUNING.md, 2026-12-20). MEVA
+    # counts brief stops, so a stop needs only 0.4 s of standing still.
     # Speed, in box sizes (sqrt of box area) per second.
-    moving_speed: float = 0.20
+    moving_speed: float = 0.15
     still_speed: float = 0.06
-    speed_window_s: float = 1.0
+    speed_window_s: float = 0.6
     smooth_samples: int = 5
     # How long each state must last around a stop/start.
-    min_moving_s: float = 2.0
-    min_still_s: float = 3.0
+    min_moving_s: float = 1.0
+    min_still_s: float = 0.4
     # Person next to a vehicle: the vehicle box grown by this share per side.
     vehicle_margin: float = 0.25
     # Ignore people appearing/vanishing this close to the picture edge.
