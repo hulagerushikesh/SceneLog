@@ -1,0 +1,159 @@
+"""Ask a small vision-language model about one candidate event (stage 3).
+
+The model runs in llama.cpp's local server (``llama-server``) on the laptop's
+Apple GPU. One server runs at a time; it is started for a batch of questions
+and stopped straight after, so nothing is left running. The prompt and the
+question per event type are fixed in docs/MODEL_CHOICE.md and copied here
+word for word.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import re
+import shutil
+import socket
+import subprocess
+import time
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+PROMPT = (
+    "These are 3 frames from a fixed outdoor camera, 2 seconds apart, in time "
+    "order. {question} Answer on the first line with only YES or NO. On the "
+    "second line, describe the vehicle (type and colour) and what happened, in "
+    "at most 15 words."
+)
+QUESTIONS = {
+    "vehicle_stops": "Does the vehicle in the middle of the picture come to a stop?",
+    "vehicle_starts": "Does the vehicle in the middle of the picture start moving from standstill?",
+    "person_enters_vehicle": "Does a person get into the vehicle in the middle of the picture?",
+    "person_exits_vehicle": "Does a person get out of the vehicle in the middle of the picture?",
+}
+CONTEXT = 4096
+MAX_TOKENS = 60
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    name: str
+    model: Path
+    mmproj: Path
+
+
+@dataclass
+class Answer:
+    verdict: bool | None  # None when the reply does not start with YES or NO
+    description: str
+    raw: str
+    seconds: float
+
+
+def parse_reply(text: str) -> tuple[bool | None, str]:
+    """First line YES/NO -> verdict; the next non-empty line -> description."""
+    lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+    if not lines:
+        return None, ""
+    first = re.sub(r"^[\W_]+", "", lines[0]).upper()
+    verdict = True if first.startswith("YES") else False if first.startswith("NO") else None
+    desc = lines[1] if len(lines) > 1 else ""
+    if verdict is not None and not desc:
+        # Some models put both on one line: "YES. A white van stops."
+        rest = re.sub(r"^[\W_]*(YES|NO)\b[\W_]*", "", lines[0], flags=re.IGNORECASE)
+        desc = rest.strip()
+    return verdict, desc
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _jpeg_data_url(image) -> str:
+    buf = io.BytesIO()
+    image.convert("RGB").save(buf, format="JPEG", quality=90)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def peak_memory_bytes(pid: int) -> int | None:
+    """Peak physical memory of a process, as macOS's ``footprint`` reports it."""
+    try:
+        out = subprocess.run(
+            ["footprint", "-p", str(pid), "-f", "bytes"],
+            capture_output=True, text=True, timeout=30,
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"phys_footprint_peak:\s*(\d+)", out)
+    return int(m.group(1)) if m else None
+
+
+class Server:
+    """``with Server(spec) as s: s.ask(images, kind)`` -- always stops the server."""
+
+    def __init__(self, spec: ModelSpec, log_path: Path | None = None, binary: str = "llama-server"):
+        self.spec = spec
+        self.binary = shutil.which(binary) or binary
+        self.port = _free_port()
+        self.log_path = log_path
+        self.proc: subprocess.Popen | None = None
+        self.peak_bytes: int | None = None
+
+    def __enter__(self) -> Server:
+        log = open(self.log_path, "w") if self.log_path else subprocess.DEVNULL
+        self.proc = subprocess.Popen(
+            [self.binary, "-m", str(self.spec.model), "--mmproj", str(self.spec.mmproj),
+             "-c", str(CONTEXT), "--temp", "0", "-ngl", "99", "-np", "1",
+             "--host", "127.0.0.1", "--port", str(self.port), "--no-webui"],
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+        deadline = time.time() + 180
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"llama-server exited early (code {self.proc.returncode})")
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/health", timeout=2) as r:
+                    if json.loads(r.read()).get("status") == "ok":
+                        return self
+            except OSError:
+                pass
+            time.sleep(1)
+        self.__exit__(None, None, None)
+        raise TimeoutError("llama-server did not become ready in 180 s")
+
+    def __exit__(self, *exc) -> None:
+        if self.proc is None:
+            return
+        if self.proc.poll() is None:
+            self.peak_bytes = peak_memory_bytes(self.proc.pid)
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(timeout=10)
+        self.proc = None
+
+    def complete(self, images: list, text: str) -> tuple[str, float]:
+        content = [{"type": "image_url", "image_url": {"url": _jpeg_data_url(im)}} for im in images]
+        content.append({"type": "text", "text": text})
+        body = json.dumps({
+            "messages": [{"role": "user", "content": content}],
+            "temperature": 0, "max_tokens": MAX_TOKENS, "stream": False,
+        }).encode()
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/v1/chat/completions", data=body,
+            headers={"Content-Type": "application/json"},
+        )
+        t0 = time.perf_counter()
+        with urllib.request.urlopen(req, timeout=120) as r:
+            reply = json.loads(r.read())
+        return reply["choices"][0]["message"]["content"] or "", time.perf_counter() - t0
+
+    def ask(self, images: list, kind: str) -> Answer:
+        raw, secs = self.complete(images, PROMPT.format(question=QUESTIONS[kind]))
+        verdict, desc = parse_reply(raw)
+        return Answer(verdict, desc, raw, secs)
