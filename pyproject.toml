@@ -1,0 +1,18 @@
+[project]
+name = "scenelog"
+version = "0.0.1"
+description = "Fixed-camera video in, plain-language event timeline out, on a laptop"
+requires-python = ">=3.10"
+dependencies = [
+    "visiontrack-mot[video,yolox-upstream]==0.6.0",
+    "pyyaml>=6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"

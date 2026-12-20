@@ -1,0 +1,10 @@
+# Exact versions approved in docs/DOWNLOADS.md (batch 1B), for scenelog/.venv.
+visiontrack-mot==0.6.0
+onnxruntime==1.32.0
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+imageio==2.38.2
+imageio-ffmpeg==0.8.2
+pillow==13.0.0
+pyyaml==6.0.5
+pytest==9.2.0
