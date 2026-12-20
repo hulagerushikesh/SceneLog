@@ -4,7 +4,10 @@ SceneLog turns fixed-camera video into a plain-language timeline of events,
 such as "14:02, a white van stopped at the gate". It runs on an 8 GB MacBook
 Air M2 with no GPU and no paid services.
 
-**Status:** week 1 of 3 (started 20 Dec 2026). Nothing runs yet.
+**Status:** week 1 of 3. The pipeline runs end to end on 1 hour of MEVA dev
+video; detector (YOLOX-S) and model (Qwen3-VL 2B) are chosen by rules fixed in
+advance. See [the week-1 dev result](docs/WEEK1_DEV_RESULT.md). The test has
+not been run.
 
 ## The research question
 
@@ -51,8 +54,11 @@ downloaded video or labels run with `-I` (isolated mode).
 - [The three-week plan](planning/PLAN.md)
 - [Dataset terms](docs/DATA_TERMS.md): MEVA, CC BY 4.0
 - [How cameras and clips are chosen](docs/DATA_SELECTION.md)
-- [How the vision-language model is chosen](docs/MODEL_CHOICE.md)
-- [Downloads waiting for approval](docs/DOWNLOADS.md)
+- [How the vision-language model is chosen](docs/MODEL_CHOICE.md) and
+  [what was chosen](docs/MODEL_CHOICE_RESULT.md)
+- [Track-rule tuning on dev](docs/RULES_TUNING.md)
+- [Week-1 dev result](docs/WEEK1_DEV_RESULT.md)
+- [Downloads and approvals](docs/DOWNLOADS.md)
 
 ## Data credit
 

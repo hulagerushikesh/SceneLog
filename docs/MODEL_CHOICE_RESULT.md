@@ -1,6 +1,6 @@
 # Model choice: result
 
-**Status on 2026-12-20: detector chosen; language model below.** Rules:
+**Status on 2026-12-20: both chosen — YOLOX-S and Qwen3-VL 2B.** Rules:
 [MODEL_CHOICE.md](MODEL_CHOICE.md) (frozen). Full numbers are in
 `runs/detector_choice.json` and `runs/model_choice.json` on the laptop (not
 in git, because they quote frame-level detail).
@@ -27,6 +27,30 @@ people missed. This will lower recall for the "gets in" and "gets out"
 events, which need a person track. Fixing it (for example by cutting each
 frame into tiles) would cost speed and is not part of the frozen rules; it is
 a candidate for later work.
+
+## Language model: Qwen3-VL 2B
+
+On 20 dev candidates from the tuned track rules (10 that match a labelled
+event, 10 that match none; seed 20261220), same frames and prompt for all:
+
+| Model | Correct of 20 | Real events it said YES to | False alerts it said NO to | Median s | Slowest s | Peak memory | Gates |
+|---|---|---|---|---|---|---|---|
+| Moondream 2 | 0 | 0 of 10 | 0 of 10 | — | — | 2.66 GB | fail: refused all 20 |
+| SmolVLM2 2.2B | 11 | 1 of 10 | 10 of 10 | 6.48 | 8.44 | 2.63 GB | pass |
+| **Qwen3-VL 2B** | **13** | **4 of 10** | **9 of 10** | **1.28** | **2.29** | **2.17 GB** | **pass** |
+
+**Chosen: Qwen3-VL 2B**, the highest score among models that pass, two points
+ahead (the tie margin is one). SmolVLM2's 11 comes almost entirely from
+saying NO to everything.
+
+**One set-up change, made after the first choice run and reported here.**
+llama.cpp's server keeps a prompt cache in RAM (up to 8 GB by default). Every
+question here has new pictures, so the cache never helps and only grows
+memory. In the first run, with the cache on, SmolVLM2 peaked at 3.77 GB and
+failed the memory gate. The cache was then switched off for every model
+(`--cache-ram 0`) and the choice re-run: **all 60 answers were identical**,
+SmolVLM2 then passed the gates, and Qwen3-VL 2B was still chosen. The cache
+stays off.
 
 ## Set-up checks (drawn test pictures, not MEVA video)
 
@@ -68,8 +92,7 @@ accuracy.
    did not state. A detection counts if its confidence is at least 0.3. This
    was set before any dev frame was seen.
 
-## Still to do (needs batch 2)
+## Done
 
-- Detector: speed and found-share on 200 dev frames.
-- Language model: 20 dev candidates (10 real, 10 false), score, speed and
-  memory on real crops; then the pick.
+Both choices are made by the frozen rules, on dev clips only. The full
+pipeline result on dev is in [WEEK1_DEV_RESULT.md](WEEK1_DEV_RESULT.md).
