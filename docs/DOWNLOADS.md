@@ -74,14 +74,23 @@ then deleted.
 Qwen2.5-VL 3B is not downloaded: the owner approved swapping it for Qwen3-VL
 2B.
 
-## Batch 2: later, separate approval (about 1.8 GB)
+## Batch 2: waiting for approval (1.62 GB)
 
-The 12 dev video clips picked by [the selection rule](DATA_SELECTION.md), from
-the public S3 bucket `mevadata-public-01`, folder `drops-123-r13`, and their 12
-`.geom.yml` box files from Kitware's GitLab. Exact file names and sizes will be
-listed once the rule has run on the batch 1 labels.
+The 12 dev clips picked by [the selection rule](DATA_SELECTION.md), listed
+with sizes in [selection/CLIPS.md](../selection/CLIPS.md):
 
-## Batch 3: week 2, separate approval (about 1.8 GB)
+- **12 video files**, 1.60 GB in total (100–175 MB each), from the public S3
+  bucket `mevadata-public-01`, folder `drops-123-r13/<date>/<hour>/`, named
+  `<clip>.r13.avi`. Licence CC BY 4.0. Folder:
+  `scenelog-data/meva-video-dev/`.
+- **12 box files** `<clip>.geom.yml`, 22.2 MB in total, from Kitware's GitLab,
+  same folders as the batch-1 labels. Licence CC BY 4.0. Folder:
+  `scenelog-data/meva-geom-dev/`.
 
-The 12 test clips and their box files, downloaded only after the measurement
-protocol is frozen.
+The exact S3 keys and GitLab paths are in `selection/clips.json`
+(`video_key`, `geom_path`).
+
+## Batch 3: week 2, separate approval (about 2.4 GB)
+
+The 12 test clips (2.34 GB of video) and their box files, downloaded only
+after the measurement protocol is frozen.

@@ -1,0 +1,462 @@
+{
+  "rule": "docs/DATA_SELECTION.md",
+  "seed": 20261220,
+  "outdoor_colour_clips": 456,
+  "camera_event_totals": {
+    "G300": 66,
+    "G301": 6,
+    "G328": 316,
+    "G336": 449,
+    "G339": 220,
+    "G340": 194,
+    "G341": 85,
+    "G424": 468,
+    "G436": 436,
+    "G505": 110,
+    "G506": 157,
+    "G509": 0,
+    "G638": 107,
+    "G639": 33
+  },
+  "eligible_cameras": [
+    "G300",
+    "G328",
+    "G336",
+    "G339",
+    "G340",
+    "G341",
+    "G424",
+    "G436",
+    "G505",
+    "G506",
+    "G638",
+    "G639"
+  ],
+  "camera_groups": [
+    {
+      "group": "3-336",
+      "events": 970,
+      "side": "test",
+      "cameras": [
+        "G336",
+        "G341",
+        "G436"
+      ]
+    },
+    {
+      "group": "3-424",
+      "events": 662,
+      "side": "dev",
+      "cameras": [
+        "G340",
+        "G424"
+      ]
+    },
+    {
+      "group": "3-328",
+      "events": 316,
+      "side": "dev",
+      "cameras": [
+        "G328"
+      ]
+    },
+    {
+      "group": "3-505",
+      "events": 267,
+      "side": "test",
+      "cameras": [
+        "G505",
+        "G506"
+      ]
+    },
+    {
+      "group": "own-G339",
+      "events": 220,
+      "side": "test",
+      "cameras": [
+        "G339"
+      ]
+    },
+    {
+      "group": "3-638",
+      "events": 107,
+      "side": "dev",
+      "cameras": [
+        "G638"
+      ]
+    },
+    {
+      "group": "3-300",
+      "events": 99,
+      "side": "dev",
+      "cameras": [
+        "G300",
+        "G639"
+      ]
+    }
+  ],
+  "dev": [
+    {
+      "clip": "2018-03-07.16-55-06.17-00-06.school.G424",
+      "camera": "G424",
+      "camera_set": "3-424",
+      "events": {
+        "vehicle_stops": 6,
+        "vehicle_starts": 5,
+        "person_enters_vehicle": 2,
+        "person_exits_vehicle": 3
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G424.r13.avi",
+      "video_bytes": 115078230,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G424.geom.yml",
+      "geom_bytes": 8059837
+    },
+    {
+      "clip": "2018-03-11.11-20-01.11-25-01.school.G424",
+      "camera": "G424",
+      "camera_set": "3-424",
+      "events": {
+        "vehicle_stops": 0,
+        "vehicle_starts": 0,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": true,
+      "video_key": "drops-123-r13/2018-03-11/11/2018-03-11.11-20-01.11-25-01.school.G424.r13.avi",
+      "video_bytes": 99968914,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-11/11/2018-03-11.11-20-01.11-25-01.school.G424.geom.yml",
+      "geom_bytes": 28217
+    },
+    {
+      "clip": "2018-03-12.11-00-04.11-05-04.school.G424",
+      "camera": "G424",
+      "camera_set": "3-424",
+      "events": {
+        "vehicle_stops": 4,
+        "vehicle_starts": 6,
+        "person_enters_vehicle": 1,
+        "person_exits_vehicle": 1
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-12/11/2018-03-12.11-00-04.11-05-04.school.G424.r13.avi",
+      "video_bytes": 104317662,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-12/11/2018-03-12.11-00-04.11-05-04.school.G424.geom.yml",
+      "geom_bytes": 2168288
+    },
+    {
+      "clip": "2018-03-13.16-00-02.16-05-02.school.G424",
+      "camera": "G424",
+      "camera_set": "3-424",
+      "events": {
+        "vehicle_stops": 1,
+        "vehicle_starts": 1,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 2
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-13/16/2018-03-13.16-00-02.16-05-02.school.G424.r13.avi",
+      "video_bytes": 174478498,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-13/16/2018-03-13.16-00-02.16-05-02.school.G424.geom.yml",
+      "geom_bytes": 4204308
+    },
+    {
+      "clip": "2018-03-11.11-20-00.11-25-00.school.G328",
+      "camera": "G328",
+      "camera_set": "3-328",
+      "events": {
+        "vehicle_stops": 0,
+        "vehicle_starts": 0,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": true,
+      "video_key": "drops-123-r13/2018-03-11/11/2018-03-11.11-20-00.11-25-00.school.G328.r13.avi",
+      "video_bytes": 112627400,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-11/11/2018-03-11.11-20-00.11-25-00.school.G328.geom.yml",
+      "geom_bytes": 77695
+    },
+    {
+      "clip": "2018-03-12.10-05-01.10-10-01.school.G328",
+      "camera": "G328",
+      "camera_set": "3-328",
+      "events": {
+        "vehicle_stops": 6,
+        "vehicle_starts": 3,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 7
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-12/10/2018-03-12.10-05-01.10-10-01.school.G328.r13.avi",
+      "video_bytes": 160421468,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-12/10/2018-03-12.10-05-01.10-10-01.school.G328.geom.yml",
+      "geom_bytes": 1183484
+    },
+    {
+      "clip": "2018-03-12.10-25-01.10-30-01.school.G328",
+      "camera": "G328",
+      "camera_set": "3-328",
+      "events": {
+        "vehicle_stops": 0,
+        "vehicle_starts": 3,
+        "person_enters_vehicle": 8,
+        "person_exits_vehicle": 0
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-12/10/2018-03-12.10-25-01.10-30-01.school.G328.r13.avi",
+      "video_bytes": 139211308,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-12/10/2018-03-12.10-25-01.10-30-01.school.G328.geom.yml",
+      "geom_bytes": 3882016
+    },
+    {
+      "clip": "2018-03-15.15-35-01.15-40-01.school.G328",
+      "camera": "G328",
+      "camera_set": "3-328",
+      "events": {
+        "vehicle_stops": 10,
+        "vehicle_starts": 10,
+        "person_enters_vehicle": 2,
+        "person_exits_vehicle": 2
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-35-01.15-40-01.school.G328.r13.avi",
+      "video_bytes": 158480186,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/15/2018-03-15.15-35-01.15-40-01.school.G328.geom.yml",
+      "geom_bytes": 417572
+    },
+    {
+      "clip": "2018-03-11.16-20-08.16-25-08.bus.G340",
+      "camera": "G340",
+      "camera_set": "3-424",
+      "events": {
+        "vehicle_stops": 2,
+        "vehicle_starts": 2,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-20-08.16-25-08.bus.G340.r13.avi",
+      "video_bytes": 140737262,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-11/16/2018-03-11.16-20-08.16-25-08.bus.G340.geom.yml",
+      "geom_bytes": 1025177
+    },
+    {
+      "clip": "2018-03-12.10-00-00.10-05-00.bus.G340",
+      "camera": "G340",
+      "camera_set": "3-424",
+      "events": {
+        "vehicle_stops": 0,
+        "vehicle_starts": 0,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": true,
+      "video_key": "drops-123-r13/2018-03-12/10/2018-03-12.10-00-00.10-05-00.bus.G340.r13.avi",
+      "video_bytes": 127685108,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-12/10/2018-03-12.10-00-00.10-05-00.bus.G340.geom.yml",
+      "geom_bytes": 341025
+    },
+    {
+      "clip": "2018-03-12.10-50-00.10-55-00.bus.G340",
+      "camera": "G340",
+      "camera_set": "3-424",
+      "events": {
+        "vehicle_stops": 3,
+        "vehicle_starts": 2,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 4
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-12/10/2018-03-12.10-50-00.10-55-00.bus.G340.r13.avi",
+      "video_bytes": 127824812,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-12/10/2018-03-12.10-50-00.10-55-00.bus.G340.geom.yml",
+      "geom_bytes": 279858
+    },
+    {
+      "clip": "2018-03-15.15-00-04.15-05-04.bus.G340",
+      "camera": "G340",
+      "camera_set": "3-424",
+      "events": {
+        "vehicle_stops": 6,
+        "vehicle_starts": 5,
+        "person_enters_vehicle": 3,
+        "person_exits_vehicle": 0
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-00-04.15-05-04.bus.G340.r13.avi",
+      "video_bytes": 135565674,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/15/2018-03-15.15-00-04.15-05-04.bus.G340.geom.yml",
+      "geom_bytes": 543619
+    }
+  ],
+  "test": [
+    {
+      "clip": "2018-03-07.16-55-06.17-00-06.school.G336",
+      "camera": "G336",
+      "camera_set": "3-336",
+      "events": {
+        "vehicle_stops": 6,
+        "vehicle_starts": 4,
+        "person_enters_vehicle": 1,
+        "person_exits_vehicle": 2
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G336.r13.avi",
+      "video_bytes": 172257596
+    },
+    {
+      "clip": "2018-03-11.16-25-01.16-30-01.school.G336",
+      "camera": "G336",
+      "camera_set": "3-336",
+      "events": {
+        "vehicle_stops": 0,
+        "vehicle_starts": 0,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": true,
+      "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-25-01.16-30-01.school.G336.r13.avi",
+      "video_bytes": 166530428
+    },
+    {
+      "clip": "2018-03-15.15-05-00.15-10-00.school.G336",
+      "camera": "G336",
+      "camera_set": "3-336",
+      "events": {
+        "vehicle_stops": 6,
+        "vehicle_starts": 6,
+        "person_enters_vehicle": 1,
+        "person_exits_vehicle": 1
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-05-00.15-10-00.school.G336.r13.avi",
+      "video_bytes": 259722854
+    },
+    {
+      "clip": "2018-03-15.15-10-00.15-15-00.school.G336",
+      "camera": "G336",
+      "camera_set": "3-336",
+      "events": {
+        "vehicle_stops": 9,
+        "vehicle_starts": 10,
+        "person_enters_vehicle": 4,
+        "person_exits_vehicle": 9
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-10-00.15-15-00.school.G336.r13.avi",
+      "video_bytes": 231387694
+    },
+    {
+      "clip": "2018-03-11.11-15-08.11-20-08.hospital.G436",
+      "camera": "G436",
+      "camera_set": "3-336",
+      "events": {
+        "vehicle_stops": 5,
+        "vehicle_starts": 5,
+        "person_enters_vehicle": 1,
+        "person_exits_vehicle": 0
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-11/11/2018-03-11.11-15-08.11-20-08.hospital.G436.r13.avi",
+      "video_bytes": 173722252
+    },
+    {
+      "clip": "2018-03-11.14-15-08.14-20-08.hospital.G436",
+      "camera": "G436",
+      "camera_set": "3-336",
+      "events": {
+        "vehicle_stops": 3,
+        "vehicle_starts": 4,
+        "person_enters_vehicle": 3,
+        "person_exits_vehicle": 1
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-11/14/2018-03-11.14-15-08.14-20-08.hospital.G436.r13.avi",
+      "video_bytes": 153066400
+    },
+    {
+      "clip": "2018-03-13.17-35-03.17-40-03.hospital.G436",
+      "camera": "G436",
+      "camera_set": "3-336",
+      "events": {
+        "vehicle_stops": 0,
+        "vehicle_starts": 0,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": true,
+      "video_key": "drops-123-r13/2018-03-13/17/2018-03-13.17-35-03.17-40-03.hospital.G436.r13.avi",
+      "video_bytes": 244840334
+    },
+    {
+      "clip": "2018-03-15.15-00-07.15-05-07.hospital.G436",
+      "camera": "G436",
+      "camera_set": "3-336",
+      "events": {
+        "vehicle_stops": 10,
+        "vehicle_starts": 10,
+        "person_enters_vehicle": 4,
+        "person_exits_vehicle": 5
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-00-07.15-05-07.hospital.G436.r13.avi",
+      "video_bytes": 220002752
+    },
+    {
+      "clip": "2018-03-07.11-00-07.11-05-07.school.G339",
+      "camera": "G339",
+      "camera_set": "own-G339",
+      "events": {
+        "vehicle_stops": 12,
+        "vehicle_starts": 12,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-07/11/2018-03-07.11-00-07.11-05-07.school.G339.r13.avi",
+      "video_bytes": 181802884
+    },
+    {
+      "clip": "2018-03-07.11-10-07.11-15-07.school.G339",
+      "camera": "G339",
+      "camera_set": "own-G339",
+      "events": {
+        "vehicle_stops": 0,
+        "vehicle_starts": 0,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": true,
+      "video_key": "drops-123-r13/2018-03-07/11/2018-03-07.11-10-07.11-15-07.school.G339.r13.avi",
+      "video_bytes": 163714122
+    },
+    {
+      "clip": "2018-03-11.16-10-01.16-15-01.school.G339",
+      "camera": "G339",
+      "camera_set": "own-G339",
+      "events": {
+        "vehicle_stops": 1,
+        "vehicle_starts": 2,
+        "person_enters_vehicle": 5,
+        "person_exits_vehicle": 0
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-10-01.16-15-01.school.G339.r13.avi",
+      "video_bytes": 183429814
+    },
+    {
+      "clip": "2018-03-11.16-40-01.16-45-01.school.G339",
+      "camera": "G339",
+      "camera_set": "own-G339",
+      "events": {
+        "vehicle_stops": 1,
+        "vehicle_starts": 1,
+        "person_enters_vehicle": 0,
+        "person_exits_vehicle": 0
+      },
+      "quiet": false,
+      "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-40-01.16-45-01.school.G339.r13.avi",
+      "video_bytes": 190101758
+    }
+  ]
+}
