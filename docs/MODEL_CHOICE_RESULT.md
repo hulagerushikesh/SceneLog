@@ -96,3 +96,5 @@ accuracy.
 
 Both choices are made by the frozen rules, on dev clips only. The full
 pipeline result on dev is in [WEEK1_DEV_RESULT.md](WEEK1_DEV_RESULT.md).
+As the rules say, the two models not chosen (Moondream 2 and SmolVLM2) were
+deleted from the laptop afterwards; SceneLog's data folder now takes 3.0 GB.
