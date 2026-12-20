@@ -7,6 +7,21 @@ under `../scenelog-data/ (a folder next to this repository)`, outside git.
 
 ## Batch 1: approved by the owner on 2026-12-20, with the Qwen3-VL swap (about 7.2 GB)
 
+**Done on 2026-12-20.** What actually arrived:
+
+- Labels: 918 files, 4.8 MB, none missing (checksums in
+  `scenelog-data/meva-labels/manifest.tsv`).
+- Software: llama.cpp 1.2.0 with ggml and openssl@4. Homebrew also refreshed
+  its certificate bundle and, as its default tidy-up, deleted older unused
+  copies of six packages it already had newer versions of. Python packages:
+  the ten listed, plus six small helpers (flatbuffers, protobuf, packaging,
+  pluggy, iniconfig, pygments); the environment takes 283 MB on disk.
+- Detector files: 56 MB, plus YOLOX-Nano copied from VisionTrack.
+- Language models: 7.06 GB, every file checked against the size and checksum
+  Hugging Face publishes. Moondream's full-size text file was shrunk to 4-bit
+  (2.84 GB to 0.92 GB) and the full-size file deleted. All model files now
+  take 4.9 GB.
+
 ### A. MEVA labels (about 11 MB)
 
 Source: Kitware's GitLab, `gitlab.kitware.com/meva/meva-data-repo`, branch
