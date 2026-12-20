@@ -1,8 +1,9 @@
 # How the models are chosen
 
-**Written 2026-12-20, before any model is downloaded or tried.** These rules
-are fixed once the owner approves the downloads. Only dev clips are used. The
-result goes in `docs/MODEL_CHOICE_RESULT.md`, with every number measured.
+**Written 2026-12-20, before any model is downloaded or tried. Frozen on
+2026-12-20** when the owner approved the downloads and the Qwen swap. Only dev
+clips are used. The result goes in `docs/MODEL_CHOICE_RESULT.md`, with every
+number measured.
 
 ## Detector (finds people and vehicles)
 
@@ -23,11 +24,10 @@ YOLOX-Nano (already on the laptop), YOLOX-Tiny and YOLOX-S.
 **Candidates:**
 - **Moondream 2** (2025-04-14 release), Apache-2.0.
 - **SmolVLM2 2.2B Instruct**, Apache-2.0.
-- **Qwen3-VL 2B Instruct**, Apache-2.0. *Proposed in place of Qwen2.5-VL 3B,
-  waiting for the owner's yes.* Qwen2.5-VL 3B's own licence (the "Qwen
-  Research" licence) does not allow commercial use, which would block the
-  freelance and income goal. If the owner says no, Qwen2.5-VL 3B is the third
-  candidate and the licence gate below is dropped.
+- **Qwen3-VL 2B Instruct**, Apache-2.0. *Replaces Qwen2.5-VL 3B from the
+  plan; the owner approved the swap on 2026-12-20.* Qwen2.5-VL 3B's own licence
+  (the "Qwen Research" licence) does not allow commercial use, which would
+  block the freelance and income goal.
 
 **Same set-up for every candidate:**
 - Runtime: llama.cpp's local server on the laptop's Apple GPU. Text part at

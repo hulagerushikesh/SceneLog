@@ -74,7 +74,9 @@ used unless they are confirmed.
 Candidates, all with 4-bit versions that fit an 8 GB Mac:
 - **Moondream 2** (about 1.9B), the lightest.
 - **SmolVLM2** (2.2B or smaller), built with video in mind.
-- **Qwen2.5-VL 3B**, stronger but heavier.
+- **Qwen3-VL 2B** (Apache-2.0). It replaced Qwen2.5-VL 3B on 2026-12-20,
+  with the owner's yes, because Qwen2.5-VL 3B's licence does not allow
+  commercial use.
 
 Pick one by rules fixed in advance: peak memory well under 4 GB, a speed
 limit, and accuracy on 20 labelled dev events. The detector is a small model

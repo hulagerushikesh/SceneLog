@@ -5,7 +5,7 @@ on 2026-12-20. Everything is free (₹0); the only cost is home internet data.
 Files are fetched one at a time, each group into its own new, empty folder
 under `../scenelog-data/ (a folder next to this repository)`, outside git.
 
-## Batch 1: waiting for approval (about 7.2 GB)
+## Batch 1: approved by the owner on 2026-12-20, with the Qwen3-VL swap (about 7.2 GB)
 
 ### A. MEVA labels (about 11 MB)
 
@@ -65,16 +65,14 @@ Source: Hugging Face. Licence Apache-2.0 for all three. Folder:
 |---|---|---|
 | Moondream 2 | `ggml-org/moondream2-20250414-GGUF`: `moondream2-text-model-f16_ct-vicuna.gguf`, `moondream2-mmproj-f16-20250414.gguf` | 2,840 MB + 910 MB |
 | SmolVLM2 2.2B | `ggml-org/SmolVLM2-2.2B-Instruct-GGUF`: `SmolVLM2-2.2B-Instruct-Q4_K_M.gguf`, `mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf` | 1,113 MB + 593 MB |
-| Qwen3-VL 2B (proposed swap) | `Qwen/Qwen3-VL-2B-Instruct-GGUF`: `Qwen3VL-2B-Instruct-Q4_K_M.gguf`, `mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf` | 1,107 MB + 445 MB |
+| Qwen3-VL 2B | `Qwen/Qwen3-VL-2B-Instruct-GGUF`: `Qwen3VL-2B-Instruct-Q4_K_M.gguf`, `mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf` | 1,107 MB + 445 MB |
 
 Moondream 2 is published only at full size. It is shrunk to 4-bit on the
 laptop with llama.cpp's own tool (to about 0.9 GB), and the full-size file is
 then deleted.
 
-If the owner keeps Qwen2.5-VL 3B instead of the swap, the third row becomes
-`ggml-org/Qwen2.5-VL-3B-Instruct-GGUF`: `Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf`
-and `mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf`, 1,930 MB + 845 MB (batch total
-about 8.4 GB).
+Qwen2.5-VL 3B is not downloaded: the owner approved swapping it for Qwen3-VL
+2B.
 
 ## Batch 2: later, separate approval (about 1.8 GB)
 
