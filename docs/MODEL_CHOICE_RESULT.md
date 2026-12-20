@@ -1,9 +1,32 @@
 # Model choice: result
 
-**Status on 2026-12-20: set-up checked, choice not made yet.** The choice
-needs the dev clips (download batch 2). This page records what was found while
-setting up, before any dev video was seen. Rules:
-[MODEL_CHOICE.md](MODEL_CHOICE.md) (frozen).
+**Status on 2026-12-20: detector chosen; language model below.** Rules:
+[MODEL_CHOICE.md](MODEL_CHOICE.md) (frozen). Full numbers are in
+`runs/detector_choice.json` and `runs/model_choice.json` on the laptop (not
+in git, because they quote frame-level detail).
+
+## Detector: YOLOX-S
+
+On 200 dev frames drawn at random (seed 20261220), holding 957 labelled
+objects at least 20 pixels tall:
+
+| Detector | Frames per second | Found (all) | People found | Vehicles found | Speed gate (5/s) |
+|---|---|---|---|---|---|
+| YOLOX-Nano | 87.8 | 6.0% | 26 of 830 | 31 of 127 | pass |
+| YOLOX-Tiny | 29.5 | 10.0% | 42 of 830 | 54 of 127 | pass |
+| **YOLOX-S** | **8.2** | **13.8%** | **61 of 830** | **71 of 127** | **pass** |
+
+**Chosen: YOLOX-S**, the most accurate that passes the speed gate, ahead by
+more than 2 points. The run took 67 seconds and peaked at 0.66 GB.
+
+**Weak point, recorded honestly:** all three miss most labelled **people**.
+In these wide views most labelled people are 35–60 pixels tall in the
+1920×1080 video, which shrinks to 12–20 pixels at the detector's 640-pixel
+input. A spot check of one frame showed vehicles boxed well and far-away
+people missed. This will lower recall for the "gets in" and "gets out"
+events, which need a person track. Fixing it (for example by cutting each
+frame into tiles) would cost speed and is not part of the frozen rules; it is
+a candidate for later work.
 
 ## Set-up checks (drawn test pictures, not MEVA video)
 

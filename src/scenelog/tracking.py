@@ -93,6 +93,27 @@ class TrackingResult:
     frames: int
     seconds: float  # laptop time spent
 
+    def save(self, path) -> None:
+        """Keep the tracks so the rules can be re-run without re-detecting."""
+        arrays = {
+            "info": np.array([self.info.width, self.info.height, self.info.fps,
+                              self.info.duration_s, self.frames, self.seconds], dtype=float),
+            "ids": np.array([t.track_id for t in self.tracks], dtype=int),
+            "kinds": np.array([t.kind for t in self.tracks]),
+        }
+        for t in self.tracks:
+            arrays[f"t{t.track_id}_times"] = t.times
+            arrays[f"t{t.track_id}_boxes"] = t.boxes
+        np.savez_compressed(path, **arrays)
+
+    @classmethod
+    def load(cls, path) -> TrackingResult:
+        z = np.load(path, allow_pickle=False)
+        w, h, fps, dur, frames, secs = z["info"]
+        tracks = [Track(int(i), str(k), z[f"t{i}_times"], z[f"t{i}_boxes"])
+                  for i, k in zip(z["ids"], z["kinds"], strict=True)]
+        return cls(tracks, VideoInfo(int(w), int(h), float(fps), float(dur)), int(frames), float(secs))
+
 
 def track_clip(
     video: str, detector_path: str, sample_fps: float = 5.0, max_seconds: float | None = None,

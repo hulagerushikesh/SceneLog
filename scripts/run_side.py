@@ -1,8 +1,9 @@
-"""Run the track rules (no language model) on every clip of one side.
+"""Run detection, tracking and the track rules (no language model) on one side.
 
-Skips clips that already have ``events.json``, and stops starting new clips
-once the time budget is used, so one run stays inside the laptop's 40-minute
-limit. Run it again after a rest to continue.
+Tracks are saved per clip (``tracks.npz``), so the rules can be re-run in
+seconds without detecting again. Clips that already have tracks are not
+re-detected. New detection stops once the time budget is used, so one run
+stays inside the laptop's 40-minute limit; run it again after a rest.
 
 Usage (isolated, it reads downloaded video)::
 
@@ -20,9 +21,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from scenelog.pipeline import run_rules, to_events, write_outputs  # noqa: E402
+from scenelog.events import propose  # noqa: E402
+from scenelog.pipeline import to_events, write_outputs  # noqa: E402
+from scenelog.tracking import TrackingResult, track_clip  # noqa: E402
 
-# A 5-minute clip takes about 3 minutes; don't start one with less than this left.
+# A 5-minute clip takes about 4 minutes; don't start one with less than this left.
 MIN_LEFT_S = 5 * 60
 
 
@@ -39,21 +42,28 @@ def main() -> int:
     sel = json.loads((ROOT / "selection/clips.json").read_text())
     start = time.perf_counter()
     budget = args.budget_min * 60
-    done = left = 0
+    tracked = left = 0
     for entry in sel[args.side]:
         clip = entry["clip"]
         out = Path(args.out) / clip
-        if (out / "events.json").exists():
-            continue
-        if budget - (time.perf_counter() - start) < MIN_LEFT_S:
+        tracks_path = out / "tracks.npz"
+        video = next(Path(args.videos).glob(f"{clip}*.avi"))
+        if tracks_path.exists():
+            result = TrackingResult.load(tracks_path)
+        elif budget - (time.perf_counter() - start) < MIN_LEFT_S:
             left += 1
             continue
-        video = next(Path(args.videos).glob(f"{clip}*.avi"))
-        result, cands = run_rules(str(video), args.detector, args.fps)
+        else:
+            result = track_clip(str(video), args.detector, sample_fps=args.fps)
+            out.mkdir(parents=True, exist_ok=True)
+            result.save(tracks_path)
+            tracked += 1
+        length = result.frames / args.fps
+        cands = propose(result.tracks, (result.info.width, result.info.height), length)
         events = to_events(str(video), cands)
         summary = {
             "clip": clip, "detector": Path(args.detector).name, "sample_fps": args.fps,
-            "video_seconds": round(result.frames / args.fps, 1),
+            "video_seconds": round(length, 1),
             "tracking_seconds": round(result.seconds, 1),
             "tracks": len(result.tracks),
             "person_tracks": sum(t.kind == "person" for t in result.tracks),
@@ -62,10 +72,9 @@ def main() -> int:
             "width": result.info.width, "height": result.info.height, "video_fps": result.info.fps,
         }
         write_outputs(out, events, summary)
-        done += 1
         print(json.dumps(summary), flush=True)
-    print(f"ran {done} clips in {(time.perf_counter() - start) / 60:.1f} min; {left} left for the next run",
-          flush=True)
+    print(f"tracked {tracked} new clips in {(time.perf_counter() - start) / 60:.1f} min; "
+          f"{left} left for the next run", flush=True)
     return 0
 
 
