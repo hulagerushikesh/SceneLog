@@ -15,6 +15,7 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -96,8 +97,24 @@ def peak_memory_bytes(pid: int) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def resident_bytes(pid: int) -> int | None:
+    """Current resident memory of a process (includes memory-mapped model files)."""
+    try:
+        out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)],
+                             capture_output=True, text=True, timeout=10).stdout.strip()
+        return int(out) * 1024 if out else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
 class Server:
-    """``with Server(spec) as s: s.ask(images, kind)`` -- always stops the server."""
+    """``with Server(spec) as s: s.ask(images, kind)`` -- always stops the server.
+
+    Memory is measured two ways, because llama.cpp maps model files into memory
+    and macOS's "footprint" figure leaves those mapped pages out: the footprint
+    peak, and the highest resident size seen while sampling every half second.
+    ``peak_bytes`` is the larger of the two.
+    """
 
     def __init__(self, spec: ModelSpec, log_path: Path | None = None, binary: str = "llama-server"):
         self.spec = spec
@@ -105,7 +122,22 @@ class Server:
         self.port = _free_port()
         self.log_path = log_path
         self.proc: subprocess.Popen | None = None
-        self.peak_bytes: int | None = None
+        self.footprint_peak_bytes: int | None = None
+        self.resident_peak_bytes: int = 0
+        self._sampling = False
+        self._sampler: threading.Thread | None = None
+
+    @property
+    def peak_bytes(self) -> int | None:
+        vals = [v for v in (self.footprint_peak_bytes, self.resident_peak_bytes) if v]
+        return max(vals) if vals else None
+
+    def _sample(self) -> None:
+        while self._sampling and self.proc is not None:
+            rss = resident_bytes(self.proc.pid)
+            if rss:
+                self.resident_peak_bytes = max(self.resident_peak_bytes, rss)
+            time.sleep(0.5)
 
     def __enter__(self) -> Server:
         log = open(self.log_path, "w") if self.log_path else subprocess.DEVNULL
@@ -122,6 +154,9 @@ class Server:
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/health", timeout=2) as r:
                     if json.loads(r.read()).get("status") == "ok":
+                        self._sampling = True
+                        self._sampler = threading.Thread(target=self._sample, daemon=True)
+                        self._sampler.start()
                         return self
             except OSError:
                 pass
@@ -132,8 +167,14 @@ class Server:
     def __exit__(self, *exc) -> None:
         if self.proc is None:
             return
+        self._sampling = False
+        if self._sampler is not None:
+            self._sampler.join(timeout=5)
         if self.proc.poll() is None:
-            self.peak_bytes = peak_memory_bytes(self.proc.pid)
+            self.footprint_peak_bytes = peak_memory_bytes(self.proc.pid)
+            rss = resident_bytes(self.proc.pid)
+            if rss:
+                self.resident_peak_bytes = max(self.resident_peak_bytes, rss)
             self.proc.terminate()
             try:
                 self.proc.wait(timeout=20)
