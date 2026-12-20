@@ -144,6 +144,9 @@ class Server:
         self.proc = subprocess.Popen(
             [self.binary, "-m", str(self.spec.model), "--mmproj", str(self.spec.mmproj),
              "-c", str(CONTEXT), "--temp", "0", "-ngl", "99", "-np", "1",
+             # No prompt cache in RAM: every question has new pictures, so the
+             # cache (8 GB by default) only grows memory and never helps.
+             "--cache-ram", "0",
              "--host", "127.0.0.1", "--port", str(self.port), "--no-ui", *self.spec.extra_args],
             stdout=log, stderr=subprocess.STDOUT,
         )
