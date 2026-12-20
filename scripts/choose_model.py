@@ -40,10 +40,11 @@ MAX_MEDIAN_S = 8.0
 MAX_CALL_S = 30.0
 TIE_POINTS = 1
 KITWARE = "annotation/DIVA-phase-2/MEVA/kitware"
-MODELS = {  # folder under --models -> (text model file, image encoder file)
-    "moondream2": ("moondream2-text-model-Q4_K_M.gguf", "moondream2-mmproj-f16-20250414.gguf"),
-    "smolvlm2-2.2b": ("SmolVLM2-2.2B-Instruct-Q4_K_M.gguf", "mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf"),
-    "qwen3-vl-2b": ("Qwen3VL-2B-Instruct-Q4_K_M.gguf", "mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"),
+MODELS = {  # folder under --models -> (text model file, image encoder file, compatibility switches)
+    "moondream2": ("moondream2-text-model-Q4_K_M.gguf", "moondream2-mmproj-f16-20250414.gguf",
+                   ("--no-jinja",)),
+    "smolvlm2-2.2b": ("SmolVLM2-2.2B-Instruct-Q4_K_M.gguf", "mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf", ()),
+    "qwen3-vl-2b": ("Qwen3VL-2B-Instruct-Q4_K_M.gguf", "mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf", ()),
 }
 
 
@@ -103,21 +104,30 @@ def main() -> int:
               for v, c, i, _ in chosen]
 
     results = []
-    for folder, (text_file, proj_file) in MODELS.items():
-        spec = ModelSpec(folder, Path(args.models) / folder / text_file, Path(args.models) / folder / proj_file)
+    for folder, (text_file, proj_file, extra) in MODELS.items():
+        spec = ModelSpec(folder, Path(args.models) / folder / text_file,
+                         Path(args.models) / folder / proj_file, extra)
         rows = []
         log = Path(args.out).with_name(f"{folder}-server.log")
         with Server(spec, log_path=log) as server:
-            server.ask(stills[0], chosen[0][1].kind)  # warm-up, not counted
+            try:
+                server.ask(stills[0], chosen[0][1].kind)  # warm-up, not counted
+            except RuntimeError:
+                pass
             for (v, c, i, truth), im in zip(chosen, stills, strict=True):
-                ans = server.ask(im, c.kind)
+                try:
+                    ans = server.ask(im, c.kind)
+                    verdict, secs, raw = ans.verdict, ans.seconds, ans.raw
+                except RuntimeError as exc:  # e.g. the three frames do not fit its context
+                    verdict, secs, raw = None, 0.0, f"refused: {exc}"
                 rows.append({"clip": Path(v).name, "kind": c.kind, "time_s": c.time_s, "truth": truth,
-                             "verdict": ans.verdict, "correct": ans.verdict is truth,
-                             "seconds": round(ans.seconds, 2), "reply": ans.raw})
+                             "verdict": verdict, "correct": verdict is truth,
+                             "seconds": round(secs, 2), "reply": raw})
         times = [r["seconds"] for r in rows]
         peak_gb = (server.peak_bytes or 0) / 1e9
         res = {
             "model": folder,
+            "refused": sum(r["reply"].startswith("refused:") for r in rows),
             "score": sum(r["correct"] for r in rows),
             "out_of": len(rows),
             "median_s": round(statistics.median(times), 2),
@@ -125,7 +135,8 @@ def main() -> int:
             "peak_memory_gb": round(peak_gb, 2),
             "licence_ok": True,  # all three are Apache-2.0 (docs/DOWNLOADS.md)
         }
-        res["passes_gates"] = (res["licence_ok"] and 0 < peak_gb <= MAX_PEAK_GB
+        # A model that cannot take the fixed input at all cannot be chosen.
+        res["passes_gates"] = (res["licence_ok"] and res["refused"] < len(rows) and 0 < peak_gb <= MAX_PEAK_GB
                                and res["median_s"] <= MAX_MEDIAN_S and res["max_s"] <= MAX_CALL_S)
         res["answers"] = rows
         results.append(res)

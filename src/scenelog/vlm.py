@@ -16,6 +16,7 @@ import shutil
 import socket
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,6 +42,10 @@ class ModelSpec:
     name: str
     model: Path
     mmproj: Path
+    # Compatibility switches only (never sampling or size settings). Moondream's
+    # file names its chat format "vicuna", which only the server's older
+    # template engine understands, so it needs "--no-jinja".
+    extra_args: tuple[str, ...] = ()
 
 
 @dataclass
@@ -107,7 +112,7 @@ class Server:
         self.proc = subprocess.Popen(
             [self.binary, "-m", str(self.spec.model), "--mmproj", str(self.spec.mmproj),
              "-c", str(CONTEXT), "--temp", "0", "-ngl", "99", "-np", "1",
-             "--host", "127.0.0.1", "--port", str(self.port), "--no-webui"],
+             "--host", "127.0.0.1", "--port", str(self.port), "--no-ui", *self.spec.extra_args],
             stdout=log, stderr=subprocess.STDOUT,
         )
         deadline = time.time() + 180
@@ -149,8 +154,12 @@ class Server:
             headers={"Content-Type": "application/json"},
         )
         t0 = time.perf_counter()
-        with urllib.request.urlopen(req, timeout=120) as r:
-            reply = json.loads(r.read())
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                reply = json.loads(r.read())
+        except urllib.error.HTTPError as exc:  # keep the server's reason
+            detail = exc.read().decode(errors="replace")[:500]
+            raise RuntimeError(f"llama-server refused the request ({exc.code}): {detail}") from exc
         return reply["choices"][0]["message"]["content"] or "", time.perf_counter() - t0
 
     def ask(self, images: list, kind: str) -> Answer:
