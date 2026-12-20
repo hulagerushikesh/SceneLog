@@ -1,0 +1,30 @@
+# Downloaded data and model weights never go in git.
+# They live outside the repo, in ../scenelog-data/ (see docs/DOWNLOADS.md).
+data/
+models/
+*.avi
+*.mp4
+*.mov
+*.gguf
+*.onnx
+*.safetensors
+
+# Run outputs (event lists, frames, timings) are regenerated, not committed.
+runs/
+outputs/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# macOS
+.DS_Store
+
+# Secrets, just in case
+.env
+.env.*
+*.pem
+*.key
