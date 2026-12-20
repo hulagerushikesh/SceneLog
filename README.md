@@ -23,6 +23,29 @@ the test video is opened. A "no" is reported the same way as a "yes".
    confirms or rejects it, and writes one line.
 4. A local web page lists the events with a thumbnail, a time and a sentence.
 
+## Running it
+
+Set-up (once): a Python environment just for SceneLog, and llama.cpp from
+Homebrew for the vision-language model.
+
+```bash
+$HOME/miniforge3/bin/python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+brew install llama.cpp
+.venv/bin/python -m pytest
+```
+
+One clip, track rules only, then with the model check:
+
+```bash
+.venv/bin/python -I scripts/run_clip.py CLIP.avi --detector models/detector/yolox_s.onnx --out runs/clip1
+.venv/bin/python -I scripts/run_clip.py CLIP.avi --detector models/detector/yolox_s.onnx --out runs/clip1 \
+    --vlm-model MODEL.gguf --vlm-mmproj MMPROJ.gguf
+```
+
+Each run writes `events.json` and a readable `events.md`. Scripts that read
+downloaded video or labels run with `-I` (isolated mode).
+
 ## Documents
 
 - [The three-week plan](planning/PLAN.md)
