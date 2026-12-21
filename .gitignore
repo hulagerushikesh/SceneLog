@@ -28,3 +28,7 @@ __pycache__/
 .env.*
 *.pem
 *.key
+
+# Private career drafts and local tool config
+planning/CAREER_DRAFTS.md
+.claude/

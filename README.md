@@ -4,7 +4,7 @@ SceneLog turns fixed-camera video into a plain-language timeline of events,
 such as "14:02, a white van stopped at the gate". It runs on an 8 GB MacBook
 Air M2 with no GPU and no paid services.
 
-**Status:** week 2 of 3. The pipeline runs end to end on 1 hour of MEVA dev
+**Status:** week 3 of 3. [Project summary](docs/PROJECT_PAGE.md). The pipeline runs end to end on 1 hour of MEVA dev
 video; detector (YOLOX-S), model (Qwen3-VL 2B) and the way the model is asked
 are chosen on dev by rules fixed in advance. The
 [test protocol](docs/TEST_PROTOCOL.md) was frozen with the owner's yes and run
@@ -49,6 +49,17 @@ One clip, track rules only, then with the model check:
     --vlm-model MODEL.gguf --vlm-mmproj MMPROJ.gguf
 ```
 
+The searchable timeline page and the 60-second demo (people's heads blurred
+in both) are built from a checked run:
+
+```bash
+.venv/bin/python -I scripts/build_timeline.py test --runs runs/test_full --tracks runs/test_rules \
+    --videos VIDEO_DIR --labels LABEL_DIR BOX_DIR --detector yolox_s.onnx --out outputs/timeline
+.venv/bin/python -I scripts/make_demo.py --runs runs/test_full --tracks runs/test_rules \
+    --videos VIDEO_DIR --labels LABEL_DIR BOX_DIR --detector yolox_s.onnx \
+    --result runs/test_pass_line.json --out outputs/demo/scenelog_demo.mp4
+```
+
 Each run writes `events.json` and a readable `events.md`. Scripts that read
 downloaded video or labels run with `-I` (isolated mode).
 
@@ -64,6 +75,7 @@ downloaded video or labels run with `-I` (isolated mode).
 - [Four ways of asking the model, compared on dev](docs/WEEK2_DEV_VARIANTS.md)
 - [Week-2 test protocol](docs/TEST_PROTOCOL.md) (frozen 2026-12-21)
 - [Week-2 test result](docs/WEEK2_TEST_RESULT.md) and the [owner's description check](docs/DESCRIPTION_CHECK.md)
+- [Project summary](docs/PROJECT_PAGE.md)
 - [Downloads and approvals](docs/DOWNLOADS.md)
 
 ## Data credit
