@@ -121,3 +121,7 @@ measurement protocol ([TEST_PROTOCOL.md](TEST_PROTOCOL.md)) is frozen.
 Clip names are in [selection/CLIPS.md](../selection/CLIPS.md); exact keys,
 paths and sizes (sizes looked up without downloading) are in
 `selection/clips.json`. Disk after download: about 5.4 GB in the data folder.
+
+**Done on 2026-12-21.** All 24 files arrived with the expected sizes (2.39 GB
+in total; a checksum of each is in the folder's `manifest.tsv`). The data
+folder is now 5.3 GB. Downloading took about an hour at roughly 1 MB/s.
