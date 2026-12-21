@@ -115,40 +115,83 @@ class TrackingResult:
         return cls(tracks, VideoInfo(int(w), int(h), float(fps), float(dur)), int(frames), float(secs))
 
 
-def track_clip(
-    video: str, detector_path: str, sample_fps: float = 5.0, max_seconds: float | None = None,
-) -> TrackingResult:
-    """Detect and track people and vehicles; boxes come back in source pixels."""
+@dataclass
+class Detections:
+    """Every detection of a clip, kept so tracking can be re-run without re-detecting.
+
+    Rows: time (s), COCO class, score, box x1 y1 x2 y2 in source pixels.
+    """
+
+    rows: np.ndarray  # (N, 7)
+    frame_times: np.ndarray  # (F,) every sampled frame, even ones with no detection
+
+    def save(self, path) -> None:
+        np.savez_compressed(path, rows=self.rows, frame_times=self.frame_times)
+
+    @classmethod
+    def load(cls, path) -> Detections:
+        z = np.load(path, allow_pickle=False)
+        return cls(z["rows"], z["frame_times"])
+
+
+def track_detections(dets: Detections, config=None) -> list[Track]:
+    """Run VisionTrack's ByteTracker over saved detections."""
     from visiontrack import ByteTracker, Detection, TrackerConfig
 
-    info = probe(video)
-    detector = make_detector(detector_path)
-    dw, dh = detect_size(info, detector.input_size)
-    sx, sy = info.width / dw, info.height / dh
-    tracker = ByteTracker(TrackerConfig(), history_limit=30)
+    tracker = ByteTracker(config or TrackerConfig(), history_limit=30)
     rows: dict[int, list[tuple[float, int, np.ndarray]]] = {}
-    t0 = time.perf_counter()
-    n = 0
-    for n, frame in enumerate(frames(video, sample_fps, (dw, dh)), 1):
-        t = (n - 1) / sample_fps
-        if max_seconds is not None and t > max_seconds:
-            n -= 1
-            break
-        dets = []
-        for d in detector.detect(frame):
-            group = PERSON if d.class_id in COCO_PERSON else VEHICLE
-            box = d.xyxy * np.array([sx, sy, sx, sy])
-            dets.append(Detection(box, score=d.score, class_id=group))
-        for obs in tracker.update(dets):
-            rows.setdefault(obs.track_id, []).append((t, obs.class_id, np.asarray(obs.xyxy, float)))
-    elapsed = time.perf_counter() - t0
+    order = np.argsort(dets.rows[:, 0], kind="stable") if len(dets.rows) else np.array([], int)
+    by_time: dict[float, list] = {}
+    for r in dets.rows[order]:
+        by_time.setdefault(float(r[0]), []).append(r)
+    for t in dets.frame_times:
+        frame_dets = []
+        for r in by_time.get(float(t), []):
+            group = PERSON if int(r[1]) in COCO_PERSON else VEHICLE
+            frame_dets.append(Detection(r[3:7].copy(), score=float(r[2]), class_id=group))
+        for obs in tracker.update(frame_dets):
+            rows.setdefault(obs.track_id, []).append((float(t), obs.class_id, np.asarray(obs.xyxy, float)))
     tracks = []
     for tid, r in rows.items():
         kinds = [k for _, k, _ in r]
         kind = "vehicle" if kinds.count(VEHICLE) * 2 >= len(kinds) else "person"
-        tracks.append(Track(
-            tid, kind,
-            np.array([x[0] for x in r], dtype=float),
-            np.stack([x[2] for x in r], axis=0),
-        ))
-    return TrackingResult(tracks, info, n, elapsed)
+        tracks.append(Track(tid, kind, np.array([x[0] for x in r], dtype=float),
+                            np.stack([x[2] for x in r], axis=0)))
+    return tracks
+
+
+def detect_clip(
+    video: str, detector_path: str, sample_fps: float = 5.0, max_seconds: float | None = None,
+) -> tuple[Detections, VideoInfo, float]:
+    """Run the detector on frames sampled at ``sample_fps``; boxes in source pixels."""
+    info = probe(video)
+    detector = make_detector(detector_path)
+    dw, dh = detect_size(info, detector.input_size)
+    scale = np.array([info.width / dw, info.height / dh] * 2)
+    rows, times = [], []
+    t0 = time.perf_counter()
+    for n, frame in enumerate(frames(video, sample_fps, (dw, dh))):
+        t = n / sample_fps
+        if max_seconds is not None and t > max_seconds:
+            break
+        times.append(t)
+        for d in detector.detect(frame):
+            rows.append([t, d.class_id, d.score, *(d.xyxy * scale)])
+    arr = np.array(rows, dtype=float).reshape(-1, 7)
+    return Detections(arr, np.array(times, dtype=float)), info, time.perf_counter() - t0
+
+
+def track_clip(
+    video: str, detector_path: str, sample_fps: float = 5.0, max_seconds: float | None = None,
+    detections_out=None,
+) -> TrackingResult:
+    """Detect and track people and vehicles; boxes come back in source pixels.
+
+    With ``detections_out``, every detection is also saved there, so tracking
+    settings can be changed later without detecting again.
+    """
+    dets, info, elapsed = detect_clip(video, detector_path, sample_fps, max_seconds)
+    if detections_out is not None:
+        dets.save(detections_out)
+    tracks = track_detections(dets)
+    return TrackingResult(tracks, info, len(dets.frame_times), elapsed)

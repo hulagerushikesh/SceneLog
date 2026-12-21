@@ -1,7 +1,9 @@
 # First real job: the vehicle gate log
 
 **Chosen by the owner on 2026-12-21. Status: plan approved by the owner on
-2026-12-21.** The numbers below are fixed before
+2026-12-21; settings frozen after tuning on 2026-12-21
+([tuning result](../docs/GATE_TUNING.md)); waiting for the owner's count of the
+test clips.** The numbers below are fixed before
 building, the same way as the research test.
 
 ## The job, in one line
@@ -66,6 +68,13 @@ On the 4 test clips, compared with the owner's count:
 | Direction (in or out) right, for the ones found | at least **95%** |
 | Time within 3 seconds of the owner's mark | at least **90%** |
 | Laptop: full video to log | no slower than real time, under 4 GB memory |
+
+**How a log entry is paired with a mark** (added 2026-12-21, before any
+scoring): a log entry and one of the owner's marks are paired when they are
+at most 5 s apart, closest pairs first, each used once; direction is not used
+for pairing. "Found" is paired marks ÷ marks, "real" is paired entries ÷
+entries, and direction and the 3-second time check are measured on the
+paired ones.
 
 If it reaches all five, the gate log counts as useful and becomes the new
 demo and the LinkedIn post. If not, the result is written up the same way
