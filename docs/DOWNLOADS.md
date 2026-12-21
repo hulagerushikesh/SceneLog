@@ -107,5 +107,18 @@ The exact S3 keys and GitLab paths are in `selection/clips.json`
 
 ## Batch 3: week 2, separate approval (about 2.4 GB)
 
-The 12 test clips (2.34 GB of video) and their box files, downloaded only
-after the measurement protocol is frozen.
+The 12 test clips and their box files, downloaded only after the
+measurement protocol ([TEST_PROTOCOL.md](TEST_PROTOCOL.md)) is frozen. Not
+yet approved.
+
+- **12 video files**, 2.34 GB in total (153–260 MB each), from the public S3
+  bucket `mevadata-public-01`, folder `drops-123-r13/<date>/<hour>/`, named
+  `<clip>.r13.avi`. Licence CC BY 4.0. Folder:
+  `scenelog-data/meva-video-test/`.
+- **12 box files** `<clip>.geom.yml`, 46.4 MB in total, from Kitware's
+  GitLab, same folders as the batch-1 labels. Licence CC BY 4.0. Folder:
+  `scenelog-data/meva-geom-test/`.
+
+Clip names are in [selection/CLIPS.md](../selection/CLIPS.md); exact keys,
+paths and sizes (sizes looked up without downloading) are in
+`selection/clips.json`. Disk after download: about 5.4 GB in the data folder.

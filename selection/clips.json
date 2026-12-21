@@ -302,7 +302,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G336.r13.avi",
-      "video_bytes": 172257596
+      "video_bytes": 172257596,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G336.geom.yml",
+      "geom_bytes": 7423210
     },
     {
       "clip": "2018-03-11.16-25-01.16-30-01.school.G336",
@@ -316,7 +318,9 @@
       },
       "quiet": true,
       "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-25-01.16-30-01.school.G336.r13.avi",
-      "video_bytes": 166530428
+      "video_bytes": 166530428,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-11/16/2018-03-11.16-25-01.16-30-01.school.G336.geom.yml",
+      "geom_bytes": 220146
     },
     {
       "clip": "2018-03-15.15-05-00.15-10-00.school.G336",
@@ -330,7 +334,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-05-00.15-10-00.school.G336.r13.avi",
-      "video_bytes": 259722854
+      "video_bytes": 259722854,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/15/2018-03-15.15-05-00.15-10-00.school.G336.geom.yml",
+      "geom_bytes": 2409944
     },
     {
       "clip": "2018-03-15.15-10-00.15-15-00.school.G336",
@@ -344,7 +350,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-10-00.15-15-00.school.G336.r13.avi",
-      "video_bytes": 231387694
+      "video_bytes": 231387694,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/15/2018-03-15.15-10-00.15-15-00.school.G336.geom.yml",
+      "geom_bytes": 3155571
     },
     {
       "clip": "2018-03-11.11-15-08.11-20-08.hospital.G436",
@@ -358,7 +366,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-11/11/2018-03-11.11-15-08.11-20-08.hospital.G436.r13.avi",
-      "video_bytes": 173722252
+      "video_bytes": 173722252,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-11/11/2018-03-11.11-15-08.11-20-08.hospital.G436.geom.yml",
+      "geom_bytes": 1958058
     },
     {
       "clip": "2018-03-11.14-15-08.14-20-08.hospital.G436",
@@ -372,7 +382,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-11/14/2018-03-11.14-15-08.14-20-08.hospital.G436.r13.avi",
-      "video_bytes": 153066400
+      "video_bytes": 153066400,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-11/14/2018-03-11.14-15-08.14-20-08.hospital.G436.geom.yml",
+      "geom_bytes": 1529572
     },
     {
       "clip": "2018-03-13.17-35-03.17-40-03.hospital.G436",
@@ -386,7 +398,9 @@
       },
       "quiet": true,
       "video_key": "drops-123-r13/2018-03-13/17/2018-03-13.17-35-03.17-40-03.hospital.G436.r13.avi",
-      "video_bytes": 244840334
+      "video_bytes": 244840334,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-13/17/2018-03-13.17-35-03.17-40-03.hospital.G436.geom.yml",
+      "geom_bytes": 8255030
     },
     {
       "clip": "2018-03-15.15-00-07.15-05-07.hospital.G436",
@@ -400,7 +414,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-00-07.15-05-07.hospital.G436.r13.avi",
-      "video_bytes": 220002752
+      "video_bytes": 220002752,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/15/2018-03-15.15-00-07.15-05-07.hospital.G436.geom.yml",
+      "geom_bytes": 4026429
     },
     {
       "clip": "2018-03-07.11-00-07.11-05-07.school.G339",
@@ -414,7 +430,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-07/11/2018-03-07.11-00-07.11-05-07.school.G339.r13.avi",
-      "video_bytes": 181802884
+      "video_bytes": 181802884,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/11/2018-03-07.11-00-07.11-05-07.school.G339.geom.yml",
+      "geom_bytes": 10892936
     },
     {
       "clip": "2018-03-07.11-10-07.11-15-07.school.G339",
@@ -428,7 +446,9 @@
       },
       "quiet": true,
       "video_key": "drops-123-r13/2018-03-07/11/2018-03-07.11-10-07.11-15-07.school.G339.r13.avi",
-      "video_bytes": 163714122
+      "video_bytes": 163714122,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/11/2018-03-07.11-10-07.11-15-07.school.G339.geom.yml",
+      "geom_bytes": 5276724
     },
     {
       "clip": "2018-03-11.16-10-01.16-15-01.school.G339",
@@ -442,7 +462,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-10-01.16-15-01.school.G339.r13.avi",
-      "video_bytes": 183429814
+      "video_bytes": 183429814,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-11/16/2018-03-11.16-10-01.16-15-01.school.G339.geom.yml",
+      "geom_bytes": 660361
     },
     {
       "clip": "2018-03-11.16-40-01.16-45-01.school.G339",
@@ -456,7 +478,9 @@
       },
       "quiet": false,
       "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-40-01.16-45-01.school.G339.r13.avi",
-      "video_bytes": 190101758
+      "video_bytes": 190101758,
+      "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-11/16/2018-03-11.16-40-01.16-45-01.school.G339.geom.yml",
+      "geom_bytes": 571337
     }
   ]
 }

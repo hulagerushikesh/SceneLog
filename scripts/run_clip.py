@@ -29,6 +29,8 @@ def main() -> int:
     ap.add_argument("--max-seconds", type=float, default=None)
     ap.add_argument("--vlm-model")
     ap.add_argument("--vlm-mmproj")
+    ap.add_argument("--variant", choices=list("ABCD"), default="D",
+                    help="how the model is asked (docs/WEEK2_DEV_VARIANTS.md); D is the chosen one")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -44,13 +46,14 @@ def main() -> int:
         "candidates": len(events),
     }
     if args.vlm_model:
-        from scenelog.vlm import ModelSpec, Server
+        from scenelog.vlm import VARIANTS, ModelSpec, Server
 
         spec = ModelSpec(Path(args.vlm_model).stem, Path(args.vlm_model), Path(args.vlm_mmproj))
         out = Path(args.out)
         out.mkdir(parents=True, exist_ok=True)
         with Server(spec, log_path=out / "llama-server.log") as server:
-            check_with_vlm(args.video, events, server, (result.info.width, result.info.height))
+            check_with_vlm(args.video, events, server, (result.info.width, result.info.height),
+                           VARIANTS[args.variant])
         summary["vlm"] = spec.name
         summary["vlm_peak_memory_gb"] = round((server.peak_bytes or 0) / 1e9, 2)
         summary["confirmed"] = sum(1 for e in events if e.vlm_verdict)

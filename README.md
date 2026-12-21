@@ -4,10 +4,11 @@ SceneLog turns fixed-camera video into a plain-language timeline of events,
 such as "14:02, a white van stopped at the gate". It runs on an 8 GB MacBook
 Air M2 with no GPU and no paid services.
 
-**Status:** week 1 of 3. The pipeline runs end to end on 1 hour of MEVA dev
-video; detector (YOLOX-S) and model (Qwen3-VL 2B) are chosen by rules fixed in
-advance. See [the week-1 dev result](docs/WEEK1_DEV_RESULT.md). The test has
-not been run.
+**Status:** week 2 of 3. The pipeline runs end to end on 1 hour of MEVA dev
+video; detector (YOLOX-S), model (Qwen3-VL 2B) and the way the model is asked
+are chosen on dev by rules fixed in advance. The
+[test protocol](docs/TEST_PROTOCOL.md) is drafted and waits for the owner's
+yes; the test video has not been downloaded or opened.
 
 ## The research question
 
@@ -58,6 +59,8 @@ downloaded video or labels run with `-I` (isolated mode).
   [what was chosen](docs/MODEL_CHOICE_RESULT.md)
 - [Track-rule tuning on dev](docs/RULES_TUNING.md)
 - [Week-1 dev result](docs/WEEK1_DEV_RESULT.md)
+- [Four ways of asking the model, compared on dev](docs/WEEK2_DEV_VARIANTS.md)
+- [Week-2 test protocol](docs/TEST_PROTOCOL.md) (draft until the owner's yes)
 - [Downloads and approvals](docs/DOWNLOADS.md)
 
 ## Data credit

@@ -35,7 +35,7 @@ def main() -> int:
     ap.add_argument("--extra", nargs="*", default=[])
     ap.add_argument("--out", required=True)
     ap.add_argument("--budget-min", type=float, default=35.0)
-    ap.add_argument("--variant", choices=sorted(VARIANTS), default="A")
+    ap.add_argument("--variant", choices=sorted(VARIANTS), required=True)
     args = ap.parse_args()
     variant = VARIANTS[args.variant]
 

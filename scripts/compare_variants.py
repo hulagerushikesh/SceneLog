@@ -1,4 +1,4 @@
-"""Apply the fixed week-2 rule (docs/WEEK2_DEV_VARIANTS.md) to the dev answers.
+"""Apply the fixed week-2 rule (docs/WEEK2_DEV_VARIANTS.md) to checked answers.
 
 For each variant folder: real alerts kept (out of the rules' real alerts),
 false alerts removed, seconds per question (median, slowest) and the server's
@@ -46,6 +46,16 @@ def candidates(events: list[dict]) -> list[Candidate]:
             for e in events]
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> list[float] | None:
+    """95% Wilson interval for k out of n, as shares."""
+    if n == 0:
+        return None
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / (1 + z * z / n)
+    return [round(max(0.0, centre - half), 3), round(min(1.0, centre + half), 3)]
+
+
 def choose(rows: dict[str, dict], keep_line: float) -> tuple[str, str]:
     ok = {k: r for k, r in rows.items() if r["gates_passed"]}
     if not ok:
@@ -65,6 +75,7 @@ def choose(rows: dict[str, dict], keep_line: float) -> tuple[str, str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--side", choices=["dev", "test"], default="dev")
     ap.add_argument("--rules", required=True)
     ap.add_argument("--variants", nargs="+", required=True, help="NAME=FOLDER")
     ap.add_argument("--labels", nargs="+", required=True)
@@ -77,7 +88,7 @@ def main() -> int:
 
     # Which rules-only candidates are real (match a label)? Same for every variant.
     real: dict[tuple[str, int], bool] = {}
-    for entry in sel["dev"]:
+    for entry in sel[args.side]:
         clip = entry["clip"]
         data = json.loads((Path(args.rules) / clip / "events.json").read_text())
         fps = data["summary"].get("video_fps", 30.0)
@@ -94,7 +105,7 @@ def main() -> int:
         kept_real = removed_false = no_answer = 0
         secs = []
         by_kind = {k: {"real": 0, "real_kept": 0, "false": 0, "false_removed": 0} for k in EVENT_TYPES}
-        for entry in sel["dev"]:
+        for entry in sel[args.side]:
             clip = entry["clip"]
             events = json.loads((Path(folder) / clip / "events.json").read_text())["events"]
             for i, e in enumerate(events):
@@ -120,6 +131,8 @@ def main() -> int:
             "no_answer": no_answer,
             "median_s": round(statistics.median(secs), 2), "max_s": round(max(secs), 2),
             "peak_gb": peak, "by_kind": by_kind,
+            "real_kept_95ci": wilson(kept_real, n_real),
+            "false_removed_95ci": wilson(removed_false, n_false),
         }
         row["gates_passed"] = (row["median_s"] <= GATES["median_s"] and row["max_s"] <= GATES["max_s"]
                                and peak is not None and peak <= GATES["peak_gb"])

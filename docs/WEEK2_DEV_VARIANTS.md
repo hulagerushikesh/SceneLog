@@ -70,3 +70,44 @@ the saved dev answers with the new number; nothing is rerun.
 19 real alerts is a small number: one alert is about 5 points of "real
 kept". The dev clips were also used to tune the rules. So this step only
 picks how to ask; the test answers whether it works.
+
+## Result (2026-12-21)
+
+All four ran on the same 73 dev candidates, one model server at a time.
+
+| Variant | Real kept (of 19) | False removed (of 54) | No clear answer | Median / slowest s | Peak memory |
+|---|---|---|---|---|---|
+| A. Week-1 prompt | 5 (26%) | 48 (89%) | 0 | 1.1 / 2.1 | 2.10 GB |
+| B. Describe first | 6 (32%) | 27 (50%) | 4 | 2.6 / 23.7 | 2.10 GB |
+| C. Five frames | 5 (26%) | 46 (85%) | 0 | 2.1 / 4.3 | 2.11 GB |
+| **D. Both** | **11 (58%)** | **28 (52%)** | 3 | 2.5 / 6.4 | 2.21 GB |
+
+All four pass the speed and memory gates. None reaches 80% real kept, so the
+rule picks the one that keeps the most real alerts: **D, describe first with
+five frames.** It is used unchanged in the test.
+
+By event type, D kept 2 of 5 real stops, 4 of 9 real starts, 4 of 4 real
+"gets in" and 1 of 1 "gets out", and removed 6 of 11, 9 of 10, 6 of 17 and
+7 of 16 false ones.
+
+**What to take from it:**
+
+- Each change alone did little for real events; together they doubled the
+  real alerts kept (5 → 11), at the cost of removing far fewer false ones
+  (48 → 28). The model trades one error for the other; it does not get
+  clearly better at telling them apart.
+- **On dev, even the best variant misses the proposed 80% line.** If the test
+  behaves like dev, the week-2 result will be a fail. That is still a valid
+  result and will be reported as one.
+- The 3 replies with no clear answer under D ran out of reply length while
+  still describing; under the fixed rule they keep their alert. Raising the
+  length limit would be a change after seeing dev results, so it is left as
+  is and noted.
+- Variant A keeps 5 real alerts here where week 1 reported 6. Week 1
+  re-matched the kept alerts to the labels on their own, which can pair a
+  kept alert with a label another alert had taken. Here each alert is marked
+  real or false once, from the rules-alone match, and keeps that mark. The
+  test uses this second way.
+- A first attempt at B, C and D ran by mistake with the week-1 prompt (the
+  variant switch was not passed). Those answers were thrown away and all
+  three were rerun correctly; variant A's run is the week-1 prompt as intended.
