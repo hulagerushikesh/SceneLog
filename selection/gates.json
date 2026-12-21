@@ -1,0 +1,8 @@
+{
+  "_about": "Gate lines for the vehicle gate log, in source pixels. Drawn on 2026-12-21 on one still per camera before any counting or tuning (for G339 and G336 on a quiet clip that is not a test clip). A vehicle going from the other side of the line to the side holding in_point is logged as In.",
+  "G340": {"line": [[960, 340], [960, 520]], "in_point": [1200, 430], "role": "tune"},
+  "G328": {"line": [[1470, 690], [1470, 880]], "in_point": [1250, 800], "role": "tune"},
+  "G436": {"line": [[600, 720], [1000, 720]], "in_point": [800, 900], "role": "tune"},
+  "G339": {"line": [[1590, 495], [1410, 705]], "in_point": [1700, 700], "role": "test"},
+  "G336": {"line": [[600, 380], [600, 560]], "in_point": [300, 470], "role": "test"}
+}

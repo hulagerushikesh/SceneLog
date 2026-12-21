@@ -1,7 +1,7 @@
 # First real job: the vehicle gate log
 
-**Chosen by the owner on 2026-12-21. Status: draft plan, waiting for the
-owner's yes.** Nothing is built yet. The numbers below are fixed before
+**Chosen by the owner on 2026-12-21. Status: plan approved by the owner on
+2026-12-21.** The numbers below are fixed before
 building, the same way as the research test.
 
 ## The job, in one line
@@ -41,7 +41,10 @@ activities), so a **human count** is the reference.
   areas), 4 clips, 20 minutes in total, chosen by a fixed rule before any
   counting: the two busiest clips of each camera by MEVA's vehicle labels.
 - The gate line for each camera is drawn on one still picture before any
-  counting or tuning.
+  counting or tuning: [selection/gates.json](../selection/gates.json).
+- **Test clips, by the rule above:** G339 `2018-03-07.11-00-07.11-05-07`
+  and `2018-03-11.16-10-01.16-15-01`; G336 `2018-03-15.15-10-00.15-15-00`
+  and `2018-03-15.15-05-00.15-10-00`.
 
 ## Who counts
 
