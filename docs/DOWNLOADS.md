@@ -3,7 +3,7 @@
 Every download needs the owner's yes first. Sizes were read from each source
 on 2026-12-20. Everything is free (₹0); the only cost is home internet data.
 Files are fetched one at a time, each group into its own new, empty folder
-under `../scenelog-data/ (a folder next to this repository)`, outside git.
+under `../scenelog-data/` (a folder next to this repository), outside git.
 
 ## Batch 1: approved by the owner on 2026-12-20, with the Qwen3-VL swap (about 7.2 GB)
 
