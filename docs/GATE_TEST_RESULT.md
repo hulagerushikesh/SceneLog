@@ -32,7 +32,7 @@ log entry and every owner mark:
   not mean the same place for the whole clip. Its 2 log entries and the
   owner's 1 mark there are not reliable either way.
 
-The builder checking his own system is not independent, so this does not
+The builder checking its own system is not independent, so this does not
 turn the result into a pass. It means the reference count failed, and the
 test has no valid answer yet.
 
