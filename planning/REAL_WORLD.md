@@ -55,7 +55,7 @@ video never leaves the building, and there is no running cost.
 
 ## Order of work
 
-1. Pick the first job (owner's choice).
+1. Pick the first job: **the vehicle gate log** (owner, 2026-12-21; see [GATE_LOG.md](GATE_LOG.md)).
 2. Write down what "useful" means for that job, as numbers, before
    building (same honesty as the research test).
 3. Build and try it on the laptop, on MEVA video first.
