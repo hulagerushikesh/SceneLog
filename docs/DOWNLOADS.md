@@ -125,3 +125,11 @@ paths and sizes (sizes looked up without downloading) are in
 **Done on 2026-12-21.** All 24 files arrived with the expected sizes (2.39 GB
 in total; a checksum of each is in the folder's `manifest.tsv`). The data
 folder is now 5.3 GB. Downloading took about an hour at roughly 1 MB/s.
+
+## Batch 4: fresh gate-log test clips (asked 2026-12-22, 1.16 GB)
+
+6 video files from the public S3 bucket `mevadata-public-01`
+(`drops-123-r13/...`), licence CC BY 4.0, listed with sizes in
+`selection/gate_fresh_test.json`: 4 from camera G339 (92–180 MB each) and
+2 from G336 (251 and 297 MB). No box files are needed. Folder:
+`scenelog-data/meva-video-gate-fresh/`. Waiting for the owner's yes.

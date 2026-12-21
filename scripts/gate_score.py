@@ -9,6 +9,9 @@ is not used for pairing. Then:
 * direction right = paired entries whose direction matches / paired entries
 * on time = paired entries within 3 s of the mark / paired entries
 
+Marks made while the log reports the camera off its home view (``paused``)
+are left out and counted separately: the gate is not watched then.
+
 Usage::
 
     .venv/bin/python -I scripts/gate_score.py --logs runs/gate_test --counts COUNT_DIR \
@@ -53,13 +56,19 @@ def main() -> int:
     per = {}
     for clip in clips:
         counts = json.loads((Path(args.counts) / f"{clip}.json").read_text())
-        log = json.loads((Path(args.logs) / clip / "gate_log.json").read_text())["crossings"]
-        marks = counts["marks"]
+        logj = json.loads((Path(args.logs) / clip / "gate_log.json").read_text())
+        log = logj["crossings"]
+        # times when the log reports the camera off its home view are not
+        # watched by the gate, so human marks inside them are left out
+        paused = logj.get("paused", [])
+        marks = [m for m in counts["marks"] if not any(a <= m["t"] <= b for a, b in paused)]
         pairs = pair(log, marks)
         row = {"marks": len(marks), "entries": len(log), "paired": len(pairs),
                "direction_right": sum(log[i]["direction"] == marks[j]["dir"] for i, j in pairs),
                "on_time": sum(abs(log[i]["time_s"] - marks[j]["t"]) <= ON_TIME_S for i, j in pairs),
                "finished": counts.get("finished", False),
+               "marks_in_unwatched_time": len(counts["marks"]) - len(marks),
+               "share_on_home_view": logj.get("share_on_home_view"),
                "missed_marks": [marks[j] for j in range(len(marks)) if j not in {b for _, b in pairs}],
                "extra_entries": [log[i]["time_s"] for i in range(len(log)) if i not in {a for a, _ in pairs}]}
         per[clip] = row

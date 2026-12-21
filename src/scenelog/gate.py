@@ -153,9 +153,14 @@ def joined_crossings(tracks: list[Track], gate: Gate, cfg: GateConfig) -> list[C
     return out
 
 
-def gate_log(tracks: list[Track], gate: Gate, cfg: GateConfig | None = None) -> list[Crossing]:
+def gate_log(tracks: list[Track], gate: Gate, cfg: GateConfig | None = None,
+             paused: list[tuple[float, float]] | None = None) -> list[Crossing]:
+    """Crossings, in time order. ``paused``: time spans when the camera was not
+    on its home view (``scenelog.view``); nothing is logged inside them."""
     cfg = cfg or GateConfig()
     found = [c for t in tracks for c in track_crossings(t, gate, cfg)] + joined_crossings(tracks, gate, cfg)
+    if paused:
+        found = [c for c in found if not any(a <= c.time_s <= b for a, b in paused)]
     found.sort(key=lambda c: c.time_s)
     kept: list[Crossing] = []
     for c in found:  # two tracks of one vehicle crossing together -> one entry

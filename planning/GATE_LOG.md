@@ -91,3 +91,30 @@ head blurred, as before. No number-plate reading is attempted.
 ## Rough time
 
 About 2–3 days of work on the laptop, plus the owner's counting session.
+
+## Fix 1: pause when the camera moves, and a fresh test (2026-12-22)
+
+**The fix.** Each camera has a saved "home view" (a tiny edge picture of the
+still the gate line was drawn on, in `selection/gate_views/`). Twice a second
+the view is compared with it; when the match drops below 0.3 the camera is
+looking elsewhere, and the gate log pauses and writes "Not watched (camera
+moved)" with the times. On all 16 steady-camera clips the match never went
+below 0.40; on G339's two patrol-day clips it never went above 0.23.
+
+On the already-used test clips (not a fair test any more) this removes the
+2 false entries; the 3 steady clips stay at 10 of 10.
+
+**Fresh test, fixed before download.** Clips not used before, by rule: for
+G339, the 2 busiest clips (by MEVA vehicle labels) from 2018-03-07 (a day
+it stayed still) and the 2 busiest from 2018-03-11 (a day it patrolled);
+for G336, the 2 busiest. List and sizes: `selection/gate_fresh_test.json`
+(6 clips, 1.16 GB).
+
+**Order, so the count is blind:** the builder counts the crossings and marks
+when the camera is off its home view **before** the gate log is run on these
+clips. Then the frozen log runs once and is scored once.
+
+**Bars:** the same five as before, measured on watched time, plus: on the
+patrol-day clips, **no log entry while the camera is off its home view**,
+and the time the log calls "not watched" must agree with the builder's
+on/off marks for at least 90% of the clip time.

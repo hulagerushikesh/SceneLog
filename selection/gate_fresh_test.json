@@ -1,0 +1,53 @@
+{
+ "_about": "Fresh gate-log test clips, chosen 2026-12-22 by the rule in planning/GATE_LOG.md (not downloaded yet). Sizes from the S3 listing.",
+ "clips": [
+  {
+   "clip": "2018-03-07.17-35-06.17-40-06.school.G339",
+   "camera": "G339",
+   "group": "G339 steady day",
+   "vehicle_labels": 23,
+   "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.17-35-06.17-40-06.school.G339.r13.avi",
+   "video_bytes": 92092110
+  },
+  {
+   "clip": "2018-03-07.11-05-07.11-10-07.school.G339",
+   "camera": "G339",
+   "group": "G339 steady day",
+   "vehicle_labels": 14,
+   "video_key": "drops-123-r13/2018-03-07/11/2018-03-07.11-05-07.11-10-07.school.G339.r13.avi",
+   "video_bytes": 163777866
+  },
+  {
+   "clip": "2018-03-11.16-30-01.16-35-01.school.G339",
+   "camera": "G339",
+   "group": "G339 patrol day",
+   "vehicle_labels": 1,
+   "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-30-01.16-35-01.school.G339.r13.avi",
+   "video_bytes": 177993624
+  },
+  {
+   "clip": "2018-03-11.16-35-01.16-40-01.school.G339",
+   "camera": "G339",
+   "group": "G339 patrol day",
+   "vehicle_labels": 1,
+   "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-35-01.16-40-01.school.G339.r13.avi",
+   "video_bytes": 179994646
+  },
+  {
+   "clip": "2018-03-15.15-45-00.15-50-00.school.G336",
+   "camera": "G336",
+   "group": "G336",
+   "vehicle_labels": 34,
+   "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-45-00.15-50-00.school.G336.r13.avi",
+   "video_bytes": 296909526
+  },
+  {
+   "clip": "2018-03-07.11-00-06.11-05-05.school.G336",
+   "camera": "G336",
+   "group": "G336",
+   "vehicle_labels": 29,
+   "video_key": "drops-123-r13/2018-03-07/11/2018-03-07.11-00-06.11-05-05.school.G336.r13.avi",
+   "video_bytes": 250884920
+  }
+ ]
+}
