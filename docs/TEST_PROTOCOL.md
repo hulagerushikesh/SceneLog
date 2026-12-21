@@ -1,7 +1,7 @@
 # Week-2 test protocol
 
-**Status: draft, written 2026-12-21 before any test video was downloaded.
-It is frozen when the owner says yes, and is not changed after that.**
+**Status: frozen. Written 2026-12-21 before any test video was downloaded,
+and approved by the owner the same day. It is not changed after this.**
 
 ## The question
 

@@ -105,11 +105,10 @@ with sizes in [selection/CLIPS.md](../selection/CLIPS.md):
 The exact S3 keys and GitLab paths are in `selection/clips.json`
 (`video_key`, `geom_path`).
 
-## Batch 3: week 2, separate approval (about 2.4 GB)
+## Batch 3: approved by the owner on 2026-12-21 (2.39 GB)
 
 The 12 test clips and their box files, downloaded only after the
-measurement protocol ([TEST_PROTOCOL.md](TEST_PROTOCOL.md)) is frozen. Not
-yet approved.
+measurement protocol ([TEST_PROTOCOL.md](TEST_PROTOCOL.md)) is frozen.
 
 - **12 video files**, 2.34 GB in total (153–260 MB each), from the public S3
   bucket `mevadata-public-01`, folder `drops-123-r13/<date>/<hour>/`, named
