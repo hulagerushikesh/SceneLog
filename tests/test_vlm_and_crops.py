@@ -37,3 +37,26 @@ def test_crop_grows_by_half_and_stays_in_frame():
 def test_shrink_caps_longest_side():
     assert shrink(Image.new("RGB", (896, 300))).size == (448, 150)
     assert shrink(Image.new("RGB", (200, 100))).size == (200, 100)
+
+
+def test_describe_first_reply_takes_the_last_yes_or_no():
+    from scenelog.vlm import parse_reply_last
+
+    text = "A grey sedan is parked. A man walks to it and opens the door.\nYES"
+    assert parse_reply_last(text) == (True, "A grey sedan is parked. A man walks to it and opens the door.")
+    assert parse_reply_last("A white van drives past.\nAnswer: NO") == (False, "A white van drives past.")
+    assert parse_reply_last("No person is visible near the car.")[0] is None
+    assert parse_reply_last("A car parks.\n**No.**") == (False, "A car parks.")
+    assert parse_reply_last("A red car stands still.") == (None, "A red car stands still.")
+
+
+def test_variants_change_only_frames_and_order():
+    from scenelog.vlm import VARIANTS
+
+    a, b, c, d = (VARIANTS[k] for k in "ABCD")
+    assert a.text("vehicle_stops") == PROMPT.format(question=QUESTIONS["vehicle_stops"])
+    assert c.text("vehicle_stops") == a.text("vehicle_stops").replace("3 frames", "5 frames")
+    assert d.text("vehicle_starts") == b.text("vehicle_starts").replace("3 frames", "5 frames")
+    assert b.text("person_exits_vehicle").endswith(
+        "with only YES or NO: Does a person get out of the vehicle in the middle of the picture?")
+    assert len(a.offsets_s) == len(b.offsets_s) == 3 and len(c.offsets_s) == len(d.offsets_s) == 5

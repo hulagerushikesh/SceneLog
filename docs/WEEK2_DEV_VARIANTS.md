@@ -39,7 +39,10 @@ Reply length limit: 60 tokens for A and C (as in week 1), 90 for B and D,
 because their description comes before the answer.
 
 **Reading the verdict.** A and C: the first line, as in week 1. B and D: the
-last line that starts with YES or NO. **An alert is removed only on a clear
+last line that is only YES or NO (an "Answer:" label and punctuation are
+allowed), so a description line such as "No person is near the car" is never
+read as a NO. (This wording was tightened while writing the code, before any
+variant was run.) **An alert is removed only on a clear
 NO**; a reply with no clear YES or NO keeps the alert. (In week 1 every reply
 had a clear YES or NO, so this does not change the week-1 numbers.)
 

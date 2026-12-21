@@ -64,10 +64,17 @@ def event_stills(
     video: str, t: float, frame_wh: tuple[int, int],
     box: tuple[float, float, float, float],
     extra: tuple[float, float, float, float] | None = None,
+    offsets_s: tuple[float, ...] = OFFSETS_S,
 ) -> list[Image.Image]:
     x1, y1, x2, y2 = crop_box(box, frame_wh, extra)
     out = []
-    for dt in OFFSETS_S:
-        frame = frame_at(video, t + dt, frame_wh)
+    for dt in offsets_s:
+        try:
+            frame = frame_at(video, t + dt, frame_wh)
+        except StopIteration:  # asked past the end of the clip: repeat the last frame
+            if not out:
+                raise
+            out.append(out[-1])
+            continue
         out.append(shrink(Image.fromarray(frame[y1:y2, x1:x2])))
     return out

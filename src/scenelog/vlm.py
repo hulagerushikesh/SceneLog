@@ -37,6 +37,40 @@ QUESTIONS = {
 CONTEXT = 4096
 MAX_TOKENS = 60
 
+# Week 2: the describe-first wording (docs/WEEK2_DEV_VARIANTS.md), word for word.
+PROMPT_DESCRIBE_FIRST = (
+    "These are 3 frames from a fixed outdoor camera, 2 seconds apart, in time "
+    "order. First, in at most 25 words, describe the vehicle (type and colour) "
+    "and what the vehicle and any people do across the frames. Then answer this "
+    "question on a new last line with only YES or NO: {question}"
+)
+
+
+@dataclass(frozen=True)
+class Variant:
+    """How one question is asked: which frames, which wording, where the verdict is."""
+
+    name: str
+    offsets_s: tuple[float, ...]
+    prompt: str
+    verdict_last: bool  # True: verdict on the last line, description before it
+    max_tokens: int
+
+    def text(self, kind: str) -> str:
+        n = str(len(self.offsets_s))
+        return self.prompt.replace("These are 3 frames", f"These are {n} frames").format(
+            question=QUESTIONS[kind])
+
+
+FIVE = (-4.0, -2.0, 0.0, 2.0, 4.0)
+THREE = (-2.0, 0.0, 2.0)
+VARIANTS = {
+    "A": Variant("A", THREE, PROMPT, False, MAX_TOKENS),
+    "B": Variant("B", THREE, PROMPT_DESCRIBE_FIRST, True, 90),
+    "C": Variant("C", FIVE, PROMPT, False, MAX_TOKENS),
+    "D": Variant("D", FIVE, PROMPT_DESCRIBE_FIRST, True, 90),
+}
+
 
 @dataclass(frozen=True)
 class ModelSpec:
@@ -70,6 +104,20 @@ def parse_reply(text: str) -> tuple[bool | None, str]:
         rest = re.sub(r"^[\W_]*(YES|NO)\b[\W_]*", "", lines[0], flags=re.IGNORECASE)
         desc = rest.strip()
     return verdict, desc
+
+
+def parse_reply_last(text: str) -> tuple[bool | None, str]:
+    """Describe-first replies: the last line that is only YES or NO is the verdict;
+    everything before it is the description."""
+    lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+    for i in range(len(lines) - 1, -1, -1):
+        word = re.sub(r"^[\W_]+", "", lines[i]).upper()
+        # The verdict line must be the bare word (an "Answer:" label is allowed), so a
+        # description that happens to start with "No ..." is never read as a NO.
+        m = re.fullmatch(r"(?:ANSWER\W*)?(YES|NO)[\W_]*", word)
+        if m:
+            return m.group(1) == "YES", " ".join(lines[:i])
+    return None, " ".join(lines)
 
 
 def _free_port() -> int:
@@ -186,12 +234,12 @@ class Server:
                 self.proc.wait(timeout=10)
         self.proc = None
 
-    def complete(self, images: list, text: str) -> tuple[str, float]:
+    def complete(self, images: list, text: str, max_tokens: int = MAX_TOKENS) -> tuple[str, float]:
         content = [{"type": "image_url", "image_url": {"url": _jpeg_data_url(im)}} for im in images]
         content.append({"type": "text", "text": text})
         body = json.dumps({
             "messages": [{"role": "user", "content": content}],
-            "temperature": 0, "max_tokens": MAX_TOKENS, "stream": False,
+            "temperature": 0, "max_tokens": max_tokens, "stream": False,
         }).encode()
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.port}/v1/chat/completions", data=body,
@@ -206,7 +254,10 @@ class Server:
             raise RuntimeError(f"llama-server refused the request ({exc.code}): {detail}") from exc
         return reply["choices"][0]["message"]["content"] or "", time.perf_counter() - t0
 
-    def ask(self, images: list, kind: str) -> Answer:
-        raw, secs = self.complete(images, PROMPT.format(question=QUESTIONS[kind]))
-        verdict, desc = parse_reply(raw)
+    def ask(self, images: list, kind: str, variant: Variant | None = None) -> Answer:
+        v = variant or VARIANTS["A"]
+        if len(images) != len(v.offsets_s):
+            raise ValueError(f"variant {v.name} expects {len(v.offsets_s)} frames, got {len(images)}")
+        raw, secs = self.complete(images, v.text(kind), v.max_tokens)
+        verdict, desc = (parse_reply_last if v.verdict_last else parse_reply)(raw)
         return Answer(verdict, desc, raw, secs)

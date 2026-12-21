@@ -32,6 +32,7 @@ class Event:
     vlm_verdict: bool | None = None
     vlm_description: str = ""
     vlm_seconds: float | None = None
+    vlm_raw: str = ""
 
     @property
     def sentence(self) -> str:
@@ -75,14 +76,18 @@ def run_rules(
     return result, cands
 
 
-def check_with_vlm(video: str, events: list[Event], server, frame_wh: tuple[int, int]) -> None:
+def check_with_vlm(video: str, events: list[Event], server, frame_wh: tuple[int, int],
+                   variant=None) -> None:
     """Fill in each event's verdict and description; ``server`` is a running vlm.Server."""
     from .crops import event_stills
+    from .vlm import VARIANTS
 
+    v = variant or VARIANTS["A"]
     for e in events:
-        stills = event_stills(video, e.time_s, frame_wh, e.vehicle_box, e.person_box)
-        ans = server.ask(stills, e.kind)
+        stills = event_stills(video, e.time_s, frame_wh, e.vehicle_box, e.person_box, v.offsets_s)
+        ans = server.ask(stills, e.kind, v)
         e.vlm_verdict, e.vlm_description, e.vlm_seconds = ans.verdict, ans.description, round(ans.seconds, 2)
+        e.vlm_raw = ans.raw
 
 
 def write_outputs(out_dir: Path, events: list[Event], summary: dict) -> None:

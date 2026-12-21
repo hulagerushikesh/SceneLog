@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from scenelog.pipeline import Event, check_with_vlm, write_outputs  # noqa: E402
-from scenelog.vlm import ModelSpec, Server  # noqa: E402
+from scenelog.vlm import VARIANTS, ModelSpec, Server  # noqa: E402
 
 
 def main() -> int:
@@ -35,7 +35,9 @@ def main() -> int:
     ap.add_argument("--extra", nargs="*", default=[])
     ap.add_argument("--out", required=True)
     ap.add_argument("--budget-min", type=float, default=35.0)
+    ap.add_argument("--variant", choices=sorted(VARIANTS), default="A")
     args = ap.parse_args()
+    variant = VARIANTS[args.variant]
 
     sel = json.loads((ROOT / "selection/clips.json").read_text())
     spec = ModelSpec(Path(args.model).stem, Path(args.model), Path(args.mmproj), tuple(args.extra))
@@ -60,9 +62,12 @@ def main() -> int:
                 e.person_box = tuple(e.person_box) if e.person_box else None
             video = next(Path(args.videos).glob(f"{clip}*.avi"))
             t0 = time.perf_counter()
-            check_with_vlm(str(video), events, server, (summary["width"], summary["height"]))
+            check_with_vlm(str(video), events, server, (summary["width"], summary["height"]), variant)
             summary |= {
                 "vlm": spec.name,
+                "variant": variant.name,
+                "vlm_median_s": sorted(e.vlm_seconds for e in events)[len(events) // 2] if events else None,
+                "vlm_max_s": max((e.vlm_seconds for e in events), default=None),
                 "vlm_seconds": round(time.perf_counter() - t0, 1),
                 "confirmed": sum(1 for e in events if e.vlm_verdict),
                 "rejected": sum(1 for e in events if e.vlm_verdict is False),
@@ -75,6 +80,7 @@ def main() -> int:
     peak = (server.peak_bytes or 0) / 1e9
     print(f"checked {done} clips in {(time.perf_counter() - start) / 60:.1f} min, {left} left; "
           f"server peak memory {peak:.2f} GB", flush=True)
+    (out_root / "server_peak.json").write_text(json.dumps({"peak_gb": round(peak, 3), "variant": variant.name}) + "\n")
     return 0
 
 

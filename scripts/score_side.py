@@ -69,13 +69,16 @@ def main() -> int:
             t = tally[c.kind]
             t["rules"] += 1
             t["rules_matched"] += i in pairs
-            if e.get("vlm_verdict") is not None or e.get("vlm_description"):
-                t["checked"] += 1
-            if e.get("vlm_verdict"):
+            checked = e.get("vlm_verdict") is not None or bool(e.get("vlm_description") or e.get("vlm_raw"))
+            t["checked"] += checked
+            # An alert is removed only on a clear NO (docs/WEEK2_DEV_VARIANTS.md).
+            if checked and e.get("vlm_verdict") is not False:
                 t["confirmed"] += 1
         # Confirmed-only is scored as its own list, so a rejected true candidate
         # cannot be replaced by another one.
-        kept = [i for i, e in enumerate(events) if e.get("vlm_verdict")]
+        kept = [i for i, e in enumerate(events)
+                if (e.get("vlm_verdict") is not None or e.get("vlm_description") or e.get("vlm_raw"))
+                and e.get("vlm_verdict") is not False]
         pairs_kept = match([cands[i] for i in kept], labs)
         for j in pairs_kept:
             tally[cands[kept[j]].kind]["confirmed_matched"] += 1
