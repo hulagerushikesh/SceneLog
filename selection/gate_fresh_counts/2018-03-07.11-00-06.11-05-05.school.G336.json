@@ -1,0 +1,28 @@
+{
+ "clip": "2018-03-07.11-00-06.11-05-05.school.G336",
+ "marks": [
+  {
+   "t": 114,
+   "dir": "in"
+  },
+  {
+   "t": 132,
+   "dir": "out"
+  },
+  {
+   "t": 135.5,
+   "dir": "out"
+  },
+  {
+   "t": 203.5,
+   "dir": "out"
+  },
+  {
+   "t": 232.5,
+   "dir": "out"
+  }
+ ],
+ "off_home_view": [],
+ "finished": true,
+ "note": "Builder's count for the fresh gate test, made on 2026-12-22 BEFORE the gate log was run on these clips. Crossings judged from stills at every moment with motion at the line (scripts/gate_motion.py); camera on/off home view judged from a still every 5-10 s. G339 17-35-06 stays on a different preset (bus and cones) all clip; G339 on 2018-03-11 patrols other views and never shows the home view."
+}
