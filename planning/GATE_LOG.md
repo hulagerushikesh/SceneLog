@@ -4,7 +4,9 @@
 2026-12-21; settings frozen after tuning on 2026-12-21
 ([tuning result](../docs/GATE_TUNING.md)); tested once on 2026-12-21:
 4 of 5 bars met, 10 of 10 on steady cameras
-([test result](../docs/GATE_TEST_RESULT.md)).** The numbers below are fixed before
+([test result](../docs/GATE_TEST_RESULT.md)). After the camera-moved fix, a
+fresh blind test on 6 new clips met every bar, 13 of 13
+([fresh test](../docs/GATE_FRESH_TEST.md)).** The numbers below are fixed before
 building, the same way as the research test.
 
 ## The job, in one line
