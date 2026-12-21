@@ -34,8 +34,8 @@ PAGE = """<!DOCTYPE html>
  .help { color:#5f6b73; margin:0 0 12px; max-width:90ch; }
  .row { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
  .stage { position:relative; width:960px; max-width:100%; }
- video, canvas { width:100%; display:block; border-radius:8px; }
- canvas { position:absolute; inset:0; pointer-events:none; }
+ video { width:100%; display:block; border-radius:8px; }
+ canvas { position:absolute; left:0; top:0; pointer-events:none; }
  .side { flex:1 1 280px; min-width:260px; }
  select, button { font:inherit; }
  select { padding:6px 8px; border-radius:6px; border:1px solid #c3ccd2; width:100%; }
@@ -77,7 +77,10 @@ let clip = null, data = {marks: [], finished: false};
 for (const k of CLIPS) { const o = document.createElement("option"); o.value = k; o.textContent = k; sel.appendChild(o); }
 function cam(k) { return k.slice(-4); }
 function draw() {
-  const g = GATES[cam(clip)], w = c.width = c.clientWidth, h = c.height = c.clientHeight, x = c.getContext("2d");
+  // size the drawing to the video picture itself (a canvas left to size itself
+  // defaults to 150 px tall, which squashed the line towards the top)
+  const g = GATES[cam(clip)], w = v.clientWidth, h = v.clientHeight, x = c.getContext("2d");
+  c.width = w; c.height = h; c.style.width = w + "px"; c.style.height = h + "px";
   const sx = w / 1920, sy = h / 1080; x.clearRect(0, 0, w, h);
   x.strokeStyle = "#e22"; x.lineWidth = 4; x.beginPath();
   x.moveTo(g.line[0][0] * sx, g.line[0][1] * sy); x.lineTo(g.line[1][0] * sx, g.line[1][1] * sy); x.stroke();
@@ -116,6 +119,7 @@ sel.onchange = () => load(sel.value);
 document.querySelectorAll(".speed button").forEach(b => b.onclick = () => {
   v.playbackRate = +b.dataset.s; document.querySelectorAll(".speed button").forEach(x => x.classList.remove("on")); b.classList.add("on"); });
 v.addEventListener("loadedmetadata", draw); window.addEventListener("resize", draw);
+new ResizeObserver(draw).observe(v);
 v.addEventListener("ratechange", () => {});
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "SELECT") return;

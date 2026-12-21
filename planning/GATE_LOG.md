@@ -2,8 +2,9 @@
 
 **Chosen by the owner on 2026-12-21. Status: plan approved by the owner on
 2026-12-21; settings frozen after tuning on 2026-12-21
-([tuning result](../docs/GATE_TUNING.md)); waiting for the owner's count of the
-test clips.** The numbers below are fixed before
+([tuning result](../docs/GATE_TUNING.md)); tested once on 2026-12-21:
+4 of 5 bars met, 10 of 10 on steady cameras
+([test result](../docs/GATE_TEST_RESULT.md)).** The numbers below are fixed before
 building, the same way as the research test.
 
 ## The job, in one line
@@ -50,7 +51,9 @@ activities), so a **human count** is the reference.
 
 ## Who counts
 
-- **Test clips: the owner**, using a simple page I build. It plays the clip
+- **Test clips: the owner**, using a simple page I build. *(What happened:
+  the page drew the line in the wrong place, so at the owner's request the
+  builder counted instead; see the test result.)* It plays the clip
   with the gate line drawn on it, and the owner presses **In** or **Out**
   each time a vehicle crosses. About 30–40 minutes in total. This keeps the
   check independent of the person who built the system.
