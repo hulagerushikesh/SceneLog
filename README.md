@@ -84,3 +84,9 @@ Uses the "Multiview Extended Video with Activities" (MEVA) dataset by Kitware
 Inc. and the Intelligence Advanced Research Projects Activity (IARPA), licensed
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No video is
 stored in this repository. Faces are blurred in anything published.
+
+## Licence
+
+The code is released under the [MIT licence](LICENSE). The MEVA video and
+labels are not part of this repository and keep their own CC BY 4.0 licence;
+the models used (YOLOX, Qwen3-VL) are Apache-2.0 and are downloaded separately.

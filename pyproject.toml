@@ -3,6 +3,8 @@ name = "scenelog"
 version = "0.0.1"
 description = "Fixed-camera video in, plain-language event timeline out, on a laptop"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "visiontrack-mot[video,yolox-upstream]==0.6.0",
     "pyyaml>=6",
