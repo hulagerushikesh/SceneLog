@@ -62,6 +62,9 @@ def clips_for(role: str, gates: dict) -> list[str]:
         return TEST_CLIPS
     if role == "fresh":
         return [e["clip"] for e in json.loads((ROOT / "selection/gate_fresh_test.json").read_text())["clips"]]
+    if role == "stay":  # time-stayed step: both G336 stretches, tuning stretch first
+        blocks = json.loads((ROOT / "selection/stay_blocks.json").read_text())
+        return [e["clip"] for b in ("tune", "test") for e in blocks[b]["clips"]]
     sel = json.loads((ROOT / "selection/clips.json").read_text())
     return [e["clip"] for side in ("dev", "test") for e in sel[side]
             if gates.get(e["camera"], {}).get("role") == "tune"]
@@ -69,7 +72,7 @@ def clips_for(role: str, gates: dict) -> list[str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("role", choices=["tune", "test", "fresh"])
+    ap.add_argument("role", choices=["tune", "test", "fresh", "stay"])
     ap.add_argument("--videos", nargs="+", required=True)
     ap.add_argument("--detector", required=True)
     ap.add_argument("--dets", required=True)

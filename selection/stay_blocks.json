@@ -1,0 +1,25 @@
+{
+  "_about": "Unbroken stretches of gate camera G336 used for the time-stayed step (planning/TIME_STAYED.md). Chosen 2026-12-22 before any pairing was run: the two longest unbroken stretches of G336 in MEVA on one day. The 15:20-15:30 clips do not exist in MEVA. Sizes from the public bucket listing.",
+  "tune": {
+    "camera": "G336",
+    "clips": [
+      {"clip": "2018-03-15.14-50-00.14-55-00.school.G336", "video_key": "drops-123-r13/2018-03-15/14/2018-03-15.14-50-00.14-55-00.school.G336.r13.avi", "video_bytes": 260260028},
+      {"clip": "2018-03-15.14-55-00.15-00-00.school.G336", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.14-55-00.15-00-00.school.G336.r13.avi", "video_bytes": 261620488},
+      {"clip": "2018-03-15.15-00-00.15-05-00.school.G336", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-00-00.15-05-00.school.G336.r13.avi", "video_bytes": 262410330},
+      {"clip": "2018-03-15.15-05-00.15-10-00.school.G336", "on_laptop": true},
+      {"clip": "2018-03-15.15-10-00.15-15-00.school.G336", "on_laptop": true},
+      {"clip": "2018-03-15.15-15-00.15-20-00.school.G336", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-15-00.15-20-00.school.G336.r13.avi", "video_bytes": 204256772}
+    ]
+  },
+  "test": {
+    "camera": "G336",
+    "clips": [
+      {"clip": "2018-03-15.15-30-00.15-35-00.school.G336", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-30-00.15-35-00.school.G336.r13.avi", "video_bytes": 212986856},
+      {"clip": "2018-03-15.15-35-00.15-40-00.school.G336", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-35-00.15-40-00.school.G336.r13.avi", "video_bytes": 214006292},
+      {"clip": "2018-03-15.15-40-00.15-45-00.school.G336", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-40-00.15-45-00.school.G336.r13.avi", "video_bytes": 243507678},
+      {"clip": "2018-03-15.15-45-00.15-50-00.school.G336", "on_laptop": true},
+      {"clip": "2018-03-15.15-50-00.15-55-00.school.G336", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-50-00.15-55-00.school.G336.r13.avi", "video_bytes": 252769116},
+      {"clip": "2018-03-15.15-55-00.16-00-00.school.G336", "video_key": "drops-123-r13/2018-03-15/16/2018-03-15.15-55-00.16-00-00.school.G336.r13.avi", "video_bytes": 227030628}
+    ]
+  }
+}

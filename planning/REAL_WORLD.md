@@ -64,7 +64,7 @@ with faces blurred.
 | Use case | What it needs | Status |
 |---|---|---|
 | Apartment or society gate | The gate log: each vehicle in or out, with time | **Works on test video** (fresh test 13 of 13) |
-| Warehouse or logistics yard | Gate log plus pairing each In with its Out, giving "arrived 10:02, left 10:47, stayed 45 min" | Next: small step on top of the gate log |
+| Warehouse or logistics yard | Gate log plus pairing each In with its Out, giving "arrived 10:02, left 10:47, stayed 45 min" | Started 2026-12-22: [plan and target numbers](TIME_STAYED.md) written, matching built; test video needs a download |
 | Shop or petrol-pump alerts | Alert only on a chosen rule built on the log (a vehicle after closing time, a vehicle staying too long), and learn from "this alert was useless" clicks | After the yard step |
 | Insurance or dispute check | Search the log by time ("did a car pass at 10:02?") and jump to that moment in the video | The log already holds the answer; a search page is needed (the week-3 timeline page is a start) |
 | School pickup zone | Telling that a person got into a particular car | Hardest; phase 1 found only about 1 in 5 such events. Needs better small-person detection first |
