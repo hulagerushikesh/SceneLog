@@ -1,0 +1,15 @@
+{
+ "_about": "The 10 time questions for the gate search page (planning/GATE_SEARCH.md), made on 2026-12-22 by the fixed rule from the builder's reference (selection/stay_reference/test.json) before the page existed. Times are clock times on 2018-03-15, camera G336.",
+ "questions": [
+  {"id": 1, "ask": "Did a vehicle go out between 15:30:24 and 15:32:24?", "from": "15:30:24", "to": "15:32:24", "dir": "out", "answer": "yes", "reference": "silver boxy SUV"},
+  {"id": 2, "ask": "Did a vehicle go out between 15:39:48 and 15:41:48?", "from": "15:39:48", "to": "15:41:48", "dir": "out", "answer": "yes", "reference": "silver crossover"},
+  {"id": 3, "ask": "Did a vehicle go out between 15:43:16 and 15:45:16?", "from": "15:43:16", "to": "15:45:16", "dir": "out", "answer": "yes", "reference": "navy minivan"},
+  {"id": 4, "ask": "Did a vehicle go out between 15:48:03 and 15:50:03?", "from": "15:48:03", "to": "15:50:03", "dir": "out", "answer": "yes", "reference": "silver small sedan"},
+  {"id": 5, "ask": "Did a vehicle go in between 15:53:40 and 15:55:40?", "from": "15:53:40", "to": "15:55:40", "dir": "in", "answer": "yes", "reference": "blue-grey sedan"},
+  {"id": 6, "ask": "Did any vehicle cross between 15:57:39 and 15:58:39?", "from": "15:57:39", "to": "15:58:39", "dir": "any", "answer": "no"},
+  {"id": 7, "ask": "Did any vehicle cross between 15:50:12 and 15:51:12?", "from": "15:50:12", "to": "15:51:12", "dir": "any", "answer": "no"},
+  {"id": 8, "ask": "Did any vehicle cross between 15:32:51 and 15:33:51?", "from": "15:32:51", "to": "15:33:51", "dir": "any", "answer": "no"},
+  {"id": 9, "ask": "Did any vehicle cross between 15:38:30 and 15:39:30?", "from": "15:38:30", "to": "15:39:30", "dir": "any", "answer": "no"},
+  {"id": 10, "ask": "Did any vehicle cross between 15:35:44 and 15:36:44?", "from": "15:35:44", "to": "15:36:44", "dir": "any", "answer": "no"}
+ ]
+}
