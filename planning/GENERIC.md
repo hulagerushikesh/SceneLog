@@ -2,7 +2,10 @@
 
 **Proposed 2026-12-22 after the owner said: "our solution should be generic,
 as there will be many such problems and with SceneLog we can resolve that".
-Status: plan approved by the owner on 2026-12-22 ("Approve the plan").**
+Status: plan approved by the owner on 2026-12-22 ("Approve the plan").
+Built and tested once on 2026-12-22 ([result](../docs/GENERIC_RESULT.md)): the
+gate log as a scene gives identical answers; people counting failed (8 of 15);
+the plaza stop alert was right, but there was only one stop to check.**
 
 ## The idea, in one line
 

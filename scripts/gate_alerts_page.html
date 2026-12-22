@@ -45,7 +45,7 @@
 <header>
   <h1>Alerts &middot; camera <span id="cam"></span> &middot; <span id="date"></span></h1>
   <p class="lede">Only the moments you asked about, each with a picture and a 10-second clip. Mark an alert <b>Not useful</b> to hide it and stop alerts like it (same rule, colour and direction).</p>
-  <nav><a href="index.html">&larr; Full gate log and search</a></nav>
+  <nav><a href="index.html">&larr; Full log and search</a></nav>
 </header>
 <main>
   <div id="summary"></div>
@@ -59,27 +59,29 @@
 <script>
 const DATA = __DATA__;
 const $ = id => document.getElementById(id);
+const lab = r => r.label || (r.dir === "in" ? "In" : "Out");
 const STORE = "scenelog-alerts-" + DATA.camera + "-" + DATA.date;
 let state; try { state = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { state = {}; }
 state.muted = state.muted || []; state.useful = state.useful || [];
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
 $("cam").textContent = DATA.camera; $("date").textContent = DATA.date;
-$("rules").innerHTML = DATA.rules.map(r => `<li>${esc(r.name)}${r.type === "closed" ? ` (${r.from.slice(0,5)}–${r.to.slice(0,5)})` : r.type === "busy" ? ` (${r.count} vehicles within ${r.minutes} minutes)` : ""}</li>`).join("");
+$("rules").innerHTML = DATA.rules.map(r => `<li>${esc(r.name)}${r.type === "closed" ? ` (${r.from.slice(0,5)}–${r.to.slice(0,5)})` : r.type === "busy" ? ` (${r.count} within ${r.minutes} minute${r.minutes > 1 ? "s" : ""})` : ""}</li>`).join("");
 function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 const id = a => `${a.rule}@${a.index}`;
 function describe(key) { const [rule, colour, dir] = key.split("|"); const r = DATA.rules.find(x => x.id === rule);
-  return `${r ? r.name : rule}: ${colour} going ${dir}`; }
+  const what = [colour, dir ? `going ${dir}` : ""].filter(Boolean).join(" ");
+  return `${r ? r.name : rule}${what ? ": " + what : ""}`; }
 function render() {
   const shown = DATA.alerts.filter(a => !state.muted.includes(a.key));
   const nmut = DATA.alerts.length - shown.length;
-  $("summary").innerHTML = `<b>${shown.length} alert${shown.length === 1 ? "" : "s"}</b> from ${DATA.rows.length} vehicle crossings.` +
+  $("summary").innerHTML = `<b>${shown.length} alert${shown.length === 1 ? "" : "s"}</b> from ${DATA.rows.length} logged ${DATA.rows.some(r => r.event === "stay") ? "events" : "crossings"}.` +
     (nmut ? ` ${nmut} hidden because you marked alerts like them as not useful.` : "");
   $("muted").innerHTML = state.muted.length ? "Muted: " + state.muted.map((k, i) =>
     `<span>${esc(describe(k))}<button type="button" data-undo="${i}">Undo</button></span>`).join(" &middot; ") : "";
   $("list").innerHTML = shown.length ? shown.map(a => { const r = DATA.rows[a.index]; const u = state.useful.includes(id(a));
     return `<div class="item"><img src="${r.thumb}" alt="${esc(r.colour)} vehicle going ${r.dir} at ${r.clock}, play clip" data-play="${a.index}" loading="lazy">
     <div class="info"><div class="top"><span class="when">${r.clock}</span><span class="rule">${esc(a.name)}</span></div>
-    <div class="top"><span class="badge ${r.dir}">${r.dir === "in" ? "In" : "Out"}</span><span class="badge col">${esc(r.colour)}</span></div>
+    <div class="top"><span class="badge ${r.dir || "col"}">${esc(lab(r))}</span>${r.colour ? `<span class="badge col">${esc(r.colour)}</span>` : ""}</div>
     <div class="actions"><button type="button" data-play="${a.index}">&#9654; Play</button>
     <button type="button" class="useful" aria-pressed="${u}" data-useful="${id(a)}">${u ? "Marked useful" : "Useful"}</button>
     <button type="button" data-mute="${a.key}">Not useful: fewer like this</button></div></div></div>`; }).join("")
@@ -88,7 +90,7 @@ function render() {
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-play],[data-useful],[data-mute],[data-undo]"); if (!t) return;
   if (t.dataset.play !== undefined) { const r = DATA.rows[+t.dataset.play]; $("vid").src = r.clip;
-    $("cap").textContent = `${r.clock} · ${r.dir === "in" ? "In" : "Out"} · ${r.colour} (guess)`; $("dlg").showModal(); $("vid").play().catch(() => {}); return; }
+    $("cap").textContent = `${r.clock} · ${lab(r)}${r.colour ? ` · ${r.colour} (guess)` : ""}`; $("dlg").showModal(); $("vid").play().catch(() => {}); return; }
   if (t.dataset.useful) { const k = t.dataset.useful; state.useful = state.useful.includes(k) ? state.useful.filter(x => x !== k) : [...state.useful, k]; }
   if (t.dataset.mute) { if (!state.muted.includes(t.dataset.mute)) state.muted.push(t.dataset.mute); }
   if (t.dataset.undo !== undefined) state.muted.splice(+t.dataset.undo, 1);

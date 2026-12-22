@@ -60,7 +60,8 @@ def blurred(frame_bgr: np.ndarray, persons) -> np.ndarray:
     return cv2.cvtColor(np.asarray(blur_heads(img, persons)), cv2.COLOR_RGB2BGR)
 
 
-def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, gate_line, path: Path) -> None:
+def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: Path) -> None:
+    """``shapes``: lines (2 points) and areas (3+ points) to draw on the clip."""
     w_out = CLIP_W
     h_out = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) * w_out / cap.get(cv2.CAP_PROP_FRAME_WIDTH) / 2) * 2)
     proc = subprocess.Popen(
@@ -71,7 +72,7 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, gate_line, pat
     start = max(0.0, t0)
     cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000.0)
     t_next, step = start, 1.0 / CLIP_FPS
-    (ax, ay), (bx, by) = gate_line
+    polys = [np.array(s, np.int32).reshape(-1, 1, 2) for s in shapes]
     while t_next <= t1:
         ok, frame = cap.read()
         if not ok:
@@ -80,7 +81,8 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, gate_line, pat
         if t + 0.5 / fps_src < t_next:
             continue
         frame = blurred(frame, boxes_from_tracks(tracks, t))
-        cv2.line(frame, (int(ax), int(ay)), (int(bx), int(by)), (40, 40, 230), 3)
+        for p in polys:
+            cv2.polylines(frame, [p], len(p) > 2, (40, 40, 230), 3)
         small = cv2.resize(frame, (w_out, h_out), interpolation=cv2.INTER_AREA)
         proc.stdin.write(small.tobytes())
         t_next += step
@@ -142,7 +144,7 @@ def main() -> int:
             thumb = cv2.resize(frame[y1:y2, x1:x2], (THUMB_W, int(THUMB_W / ASPECT)), interpolation=cv2.INTER_AREA)
             cv2.imwrite(str(out / "thumbs" / f"{key}.jpg"), thumb, [cv2.IMWRITE_JPEG_QUALITY, 82])
             write_clip(cap, fps_src, c["time_s"] - BEFORE_S, c["time_s"] + AFTER_S, tracks,
-                       gates[cam]["line"], out / "clips" / f"{key}.mp4")
+                       [gates[cam]["line"]], out / "clips" / f"{key}.mp4")
             rows.append({"date": clip[:10], "clock": c["clock"], "dir": c["direction"], "camera": cam,
                          "colour": colour, "colour_info": info, "thumb": f"thumbs/{key}.jpg",
                          "clip": f"clips/{key}.mp4", "clip_starts": round(max(0.0, c["time_s"] - BEFORE_S) - c["time_s"], 1)})

@@ -45,8 +45,8 @@
 </head>
 <body>
 <header>
-  <h1>Gate log &middot; camera <span id="cam"></span> &middot; <span id="date"></span></h1>
-  <p class="lede">Every vehicle that crossed the gate line, found by SceneLog. Narrow by time, direction or colour, then click a picture to watch the 10 seconds around that moment. Colours are a guess from the picture.</p>
+  <h1><span id="title">Gate log</span> &middot; camera <span id="cam"></span> &middot; <span id="date"></span></h1>
+  <p class="lede">Everything SceneLog logged here. Narrow by time, direction or colour, then click a picture to watch the 10 seconds around that moment. Colours are a guess from the picture.</p>
 </header>
 <div class="controls"><div class="controls-inner">
   <label class="field">From<input id="from" placeholder="15:30" inputmode="numeric" aria-label="From time"></label>
@@ -70,6 +70,9 @@
 <script>
 const DATA = __DATA__;
 const $ = id => document.getElementById(id);
+const lab = r => r.label || (r.dir === "in" ? "In" : "Out");
+if (DATA.title) { $("title").textContent = DATA.title; document.title = "SceneLog: " + DATA.title; }
+if (DATA.csv) $("csv").href = DATA.csv;
 $("cam").textContent = DATA.camera; $("date").textContent = DATA.date;
 const COLOURS = [...new Set(DATA.rows.map(r => r.colour))].sort();
 for (const c of COLOURS) { const o = document.createElement("option"); o.value = c; o.textContent = c; $("colour").append(o); }
@@ -102,11 +105,13 @@ function render() {
   else if (f !== null || t !== null) { lo = f ?? 0; hi = t ?? 86400; mode = "range"; }
   let rows = DATA.rows.filter(r => (!dir || r.dir === dir) && (!col || r.colour === col) && (lo === null || (r.s >= lo && r.s <= hi)));
   if (mode === "around") rows.sort((a, b) => Math.abs(a.s - ar) - Math.abs(b.s - ar));
-  const what = (dir === "in" ? "went in" : dir === "out" ? "went out" : "crossed") ;
-  const thing = col ? `${col} vehicle` : "vehicle";
+  const stays = DATA.rows.some(r => r.event === "stay"), crosses = DATA.rows.some(r => r.event !== "stay");
+  const what = dir === "in" ? "went in" : dir === "out" ? "went out" : stays && !crosses ? "stopped here" : stays ? "was seen" : "crossed";
+  const noun = stays && !crosses ? "stops" : stays ? "events" : "crossings";
+  const thing = col ? `${col} ${DATA.thing || "vehicle"}` : (DATA.thing || "vehicle");
   const ans = $("answer"); ans.className = "";
   if (lo === null) {
-    ans.textContent = `Type a time to ask "did a ${thing} cross then?". Showing all ${rows.length} crossings.`;
+    ans.textContent = `Type a time to ask "was a ${thing} here then?". Showing all ${rows.length} ${noun}.`;
   } else {
     const win = mode === "around" ? `within 2 minutes of ${fmt(ar)}` : `between ${fmt(lo)} and ${fmt(Math.min(hi, 86399))}`;
     const g = mode === "range" && (f === null || t === null) ? [] : gaps(lo, hi);
@@ -119,17 +124,21 @@ function render() {
     }
     ans.textContent = text;
   }
-  const nin = rows.filter(r => r.dir === "in").length;
-  $("summary").textContent = `${rows.length} shown: ${nin} in, ${rows.length - nin} out. Video covers ` +
+  const nin = rows.filter(r => r.dir === "in").length, nout = rows.filter(r => r.dir === "out").length;
+  const nstay = rows.filter(r => r.event === "stay").length;
+  const parts = [];
+  if (crosses) parts.push(`${nin} in, ${nout} out`);
+  if (stays) parts.push(`${nstay} stop${nstay === 1 ? "" : "s"}`);
+  $("summary").textContent = `${rows.length} shown: ${parts.join(", ")}. Video covers ` +
     spans.map(([a, b]) => `${fmt(a).slice(0, 5)}–${fmt(b).slice(0, 5)}`).join(" and ") + ".";
   $("list").innerHTML = rows.map(r => `<article data-i="${DATA.rows.indexOf(r)}" tabindex="0" aria-label="${r.clock} ${r.dir}, play clip">
     <img src="${r.thumb}" alt="${esc(r.colour)} vehicle going ${r.dir} at ${r.clock}" loading="lazy">
-    <div class="body"><span class="when">${r.clock}</span><span class="badge ${r.dir}">${r.dir === "in" ? "In" : "Out"}</span>
-    <span class="badge col">${esc(r.colour)}</span><span class="play">&#9654; Play</span></div></article>`).join("");
+    <div class="body"><span class="when">${r.clock}</span><span class="badge ${r.dir || "col"}">${esc(lab(r))}</span>
+    ${r.colour ? `<span class="badge col">${esc(r.colour)}</span>` : ""}<span class="play">&#9654; Play</span></div></article>`).join("");
 }
 function play(i) {
   const r = DATA.rows[i]; $("vid").src = r.clip;
-  $("cap").textContent = `${r.clock} · ${r.dir === "in" ? "In" : "Out"} · ${r.colour} (guess) · crossing at ${-r.clip_starts} s into the clip`;
+  $("cap").textContent = `${r.clock} · ${lab(r)}${r.colour ? ` · ${r.colour} (guess)` : ""} · the moment is ${-r.clip_starts} s into the clip`;
   $("dlg").showModal(); $("vid").play().catch(() => {});
 }
 $("list").addEventListener("click", e => { const a = e.target.closest("article"); if (a) play(+a.dataset.i); });
