@@ -1,0 +1,8 @@
+{
+ "_about": "Alert rules for the gate log (planning/GATE_ALERTS.md), fixed on 2026-12-22 before building. Times are clock times on the day of the video.",
+ "rules": [
+  {"id": "after_hours", "name": "After hours", "type": "closed", "from": "15:50:00", "to": "16:00:00"},
+  {"id": "busy", "name": "Busy gate", "type": "busy", "count": 3, "minutes": 2},
+  {"id": "watch_red_in", "name": "Watch list: red vehicle coming in", "type": "watch", "colour": "red", "dir": "in"}
+ ]
+}
