@@ -1,7 +1,9 @@
 # Warehouse job, second try: the loading-bay log
 
 **Started 2026-12-22 at the owner's go-ahead ("Start loading-bay job"). Status:
-plan and target numbers written before any video for this job was run.**
+tested once, 2026-12-22: not enough evidence (2 complete visits, both right).
+See the [result](../docs/BAY_TEST_RESULT.md).** The download was approved the
+same day; 16 clips were fetched (2.39 GB, ₹0), two were already on the laptop.
 This is the warehouse row of the aim in [REAL_WORLD.md](REAL_WORLD.md):
 *"When did the delivery truck arrive and leave?" without watching 8 hours of
 video.* The first try (pairing In and Out at a gate,
