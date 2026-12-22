@@ -1,7 +1,9 @@
 # Third step: a search page for the gate log
 
 **Started 2026-12-22 at the owner's go-ahead ("Build search page"). Status:
-plan and target numbers written before the page was built.** The owner plans
+plan and target numbers written before the page was built. Built and tested
+once on 2026-12-22: every bar met
+([test result](../docs/GATE_SEARCH_RESULT.md)).** The owner plans
 the LinkedIn post for the second week of January 2027; this page is meant to
 be ready before then.
 

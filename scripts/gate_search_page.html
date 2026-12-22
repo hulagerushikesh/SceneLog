@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SceneLog gate log</title>
+<style>
+  :root { --ink:#1d2327; --muted:#5f6b73; --line:#dde3e7; --bg:#f6f8f9; --card:#fff;
+          --in:#1f7a4d; --inbg:#e5f4ec; --out:#1d5a96; --outbg:#e4eef8; --warn:#8a5a00; --warnbg:#fdf3dc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header, main, footer { max-width:1100px; margin:0 auto; padding-left:24px; padding-right:24px; }
+  header { padding-top:24px; }
+  h1 { margin:0 0 4px; font-size:22px; }
+  .lede { margin:0; color:var(--muted); max-width:72ch; }
+  .controls { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); z-index:2; }
+  .controls-inner { max-width:1100px; margin:0 auto; padding:12px 24px; display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; }
+  .field { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  .field input, .field select { font:inherit; color:var(--ink); padding:7px 10px; border:1px solid #c3ccd2; border-radius:8px; background:#fff; }
+  .field input { width:7.5em; font-variant-numeric:tabular-nums; }
+  .field input:focus, .field select:focus, button:focus-visible { outline:2px solid #3b82c4; outline-offset:1px; }
+  .or { color:var(--muted); padding-bottom:8px; }
+  button { font:inherit; padding:7px 12px; border-radius:8px; border:1px solid #c3ccd2; background:#fff; cursor:pointer; }
+  #answer { margin:16px 0 4px; padding:12px 14px; border-radius:10px; background:#fff; border:1px solid var(--line); font-size:16px; }
+  #answer.warn { background:var(--warnbg); border-color:#f0d9a8; }
+  #summary { color:var(--muted); margin:4px 0 12px; font-size:14px; }
+  .list { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:14px; padding-bottom:32px; }
+  article { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; }
+  article:hover { border-color:#b9c4cb; }
+  article img { width:100%; aspect-ratio:16/10; object-fit:cover; display:block; background:#e9edf0; }
+  .body { padding:8px 12px 10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .when { font-weight:600; font-variant-numeric:tabular-nums; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:999px; }
+  .in { background:var(--inbg); color:var(--in); }
+  .out { background:var(--outbg); color:var(--out); }
+  .col { background:#eef1f3; color:var(--muted); }
+  .play { margin-left:auto; font-size:13px; color:var(--out); }
+  dialog { border:none; border-radius:12px; padding:0; max-width:min(960px, 96vw); background:#111; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog video { display:block; width:100%; }
+  .dlg-bar { display:flex; align-items:center; gap:10px; padding:8px 12px; color:#eee; font-size:14px; }
+  .dlg-bar button { margin-left:auto; }
+  footer { color:var(--muted); font-size:13px; padding-bottom:32px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gate log &middot; camera <span id="cam"></span> &middot; <span id="date"></span></h1>
+  <p class="lede">Every vehicle that crossed the gate line, found by SceneLog. Narrow by time, direction or colour, then click a picture to watch the 10 seconds around that moment. Colours are a guess from the picture.</p>
+</header>
+<div class="controls"><div class="controls-inner">
+  <label class="field">From<input id="from" placeholder="15:30" inputmode="numeric" aria-label="From time"></label>
+  <label class="field">To<input id="to" placeholder="15:45" inputmode="numeric" aria-label="To time"></label>
+  <span class="or">or</span>
+  <label class="field">Around<input id="around" placeholder="15:42" inputmode="numeric" aria-label="Around time, within 2 minutes"></label>
+  <label class="field">Direction<select id="dir"><option value="">In and out</option><option value="in">In only</option><option value="out">Out only</option></select></label>
+  <label class="field">Colour<select id="colour"><option value="">Any colour</option></select></label>
+  <button id="clear" type="button">Clear</button>
+  <a class="field" id="csv" href="gate_log.csv" download style="padding-bottom:8px">Download as spreadsheet</a>
+</div></div>
+<main>
+  <div id="answer" aria-live="polite"></div>
+  <div id="summary"></div>
+  <div class="list" id="list"></div>
+</main>
+<footer>People's heads are blurred in every picture and clip. Video: MEVA dataset (CC BY 4.0). Made with SceneLog.</footer>
+<dialog id="dlg"><video id="vid" controls playsinline></video>
+  <div class="dlg-bar"><span id="cap"></span><button id="close" type="button">Close</button></div></dialog>
+<script>
+const DATA = __DATA__;
+const $ = id => document.getElementById(id);
+$("cam").textContent = DATA.camera; $("date").textContent = DATA.date;
+const COLOURS = [...new Set(DATA.rows.map(r => r.colour))].sort();
+for (const c of COLOURS) { const o = document.createElement("option"); o.value = c; o.textContent = c; $("colour").append(o); }
+const secs = s => { const m = /^\s*(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*$/.exec(s || ""); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0)) : null; };
+const fmt = x => [Math.floor(x / 3600), Math.floor(x / 60) % 60, Math.round(x) % 60].map(v => String(v).padStart(2, "0")).join(":");
+for (const r of DATA.rows) r.s = secs(r.clock);
+const covered = DATA.covered.map(([a, b]) => [secs(a), secs(b)]);
+const paused = DATA.paused.map(([a, b]) => [secs(a), secs(b)]);
+const spans = [];  // covered stretches, back-to-back clips joined (gaps under 2 s ignored)
+for (const [a, b] of covered.slice().sort((x, y) => x[0] - y[0])) {
+  if (spans.length && a <= spans[spans.length - 1][1] + 2) spans[spans.length - 1][1] = Math.max(spans[spans.length - 1][1], b);
+  else spans.push([a, b]);
+}
+function gaps(a, b) {  // parts of [a, b] with no video or with the camera turned away
+  const out = []; let t = a;
+  for (const [c0, c1] of covered.slice().sort((x, y) => x[0] - y[0])) {
+    if (c1 <= t) continue; if (c0 > b) break;
+    if (c0 > t) out.push([t, Math.min(c0, b), "no video"]); t = Math.max(t, c1); if (t >= b) break;
+  }
+  if (t < b) out.push([t, b, "no video"]);
+  for (const [p0, p1] of paused) if (p1 > a && p0 < b) out.push([Math.max(a, p0), Math.min(b, p1), "camera turned away"]);
+  return out;
+}
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+function render() {
+  const f = secs($("from").value), t = secs($("to").value), ar = secs($("around").value);
+  const dir = $("dir").value, col = $("colour").value;
+  let lo = null, hi = null, mode = "";
+  if (ar !== null) { lo = ar - 120; hi = ar + 120; mode = "around"; }
+  else if (f !== null || t !== null) { lo = f ?? 0; hi = t ?? 86400; mode = "range"; }
+  let rows = DATA.rows.filter(r => (!dir || r.dir === dir) && (!col || r.colour === col) && (lo === null || (r.s >= lo && r.s <= hi)));
+  if (mode === "around") rows.sort((a, b) => Math.abs(a.s - ar) - Math.abs(b.s - ar));
+  const what = (dir === "in" ? "went in" : dir === "out" ? "went out" : "crossed") ;
+  const thing = col ? `${col} vehicle` : "vehicle";
+  const ans = $("answer"); ans.className = "";
+  if (lo === null) {
+    ans.textContent = `Type a time to ask "did a ${thing} cross then?". Showing all ${rows.length} crossings.`;
+  } else {
+    const win = mode === "around" ? `within 2 minutes of ${fmt(ar)}` : `between ${fmt(lo)} and ${fmt(Math.min(hi, 86399))}`;
+    const g = mode === "range" && (f === null || t === null) ? [] : gaps(lo, hi);
+    let text = rows.length
+      ? `Yes: ${rows.length} ${thing}${rows.length > 1 ? "s" : ""} ${what} ${win}.`
+      : `No ${thing} ${what} ${win}.`;
+    if (g.length) {
+      ans.className = "warn";
+      text += " But the gate was not watched for part of this time: " + g.map(([a, b, why]) => `${fmt(a)}–${fmt(b)} (${why})`).join(", ") + ".";
+    }
+    ans.textContent = text;
+  }
+  const nin = rows.filter(r => r.dir === "in").length;
+  $("summary").textContent = `${rows.length} shown: ${nin} in, ${rows.length - nin} out. Video covers ` +
+    spans.map(([a, b]) => `${fmt(a).slice(0, 5)}–${fmt(b).slice(0, 5)}`).join(" and ") + ".";
+  $("list").innerHTML = rows.map(r => `<article data-i="${DATA.rows.indexOf(r)}" tabindex="0" aria-label="${r.clock} ${r.dir}, play clip">
+    <img src="${r.thumb}" alt="${esc(r.colour)} vehicle going ${r.dir} at ${r.clock}" loading="lazy">
+    <div class="body"><span class="when">${r.clock}</span><span class="badge ${r.dir}">${r.dir === "in" ? "In" : "Out"}</span>
+    <span class="badge col">${esc(r.colour)}</span><span class="play">&#9654; Play</span></div></article>`).join("");
+}
+function play(i) {
+  const r = DATA.rows[i]; $("vid").src = r.clip;
+  $("cap").textContent = `${r.clock} · ${r.dir === "in" ? "In" : "Out"} · ${r.colour} (guess) · crossing at ${-r.clip_starts} s into the clip`;
+  $("dlg").showModal(); $("vid").play().catch(() => {});
+}
+$("list").addEventListener("click", e => { const a = e.target.closest("article"); if (a) play(+a.dataset.i); });
+$("list").addEventListener("keydown", e => { const a = e.target.closest("article"); if (a && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); play(+a.dataset.i); } });
+$("close").onclick = () => $("dlg").close();
+$("dlg").addEventListener("close", () => $("vid").pause());
+for (const id of ["from", "to", "around", "dir", "colour"]) $(id).addEventListener("input", render);
+$("around").addEventListener("input", () => { if ($("around").value) { $("from").value = ""; $("to").value = ""; } });
+for (const id of ["from", "to"]) $(id).addEventListener("input", () => { if ($(id).value) $("around").value = ""; });
+$("clear").onclick = () => { for (const id of ["from", "to", "around"]) $(id).value = ""; $("dir").value = ""; $("colour").value = ""; render(); };
+render();
+</script>
+</body>
+</html>
