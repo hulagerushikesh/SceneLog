@@ -116,7 +116,8 @@ def _jump(a, b) -> float:
 
 
 def visits(events: list[dict], block_start_s: float, block_end_s: float, min_s: float = 60.0,
-           same_spot_px: float = 40.0, same_spot_gap_s: float = 600.0, edge_s: float = 15.0) -> list[dict]:
+           same_spot_px: float = 40.0, same_spot_gap_s: float = 600.0, edge_s: float = 15.0,
+           frame_w: float = 1920.0, drove_px: float = 100.0) -> list[dict]:
     """Turn joined area stays (from ``join_clips``) into visits for a log of
     arrivals and departures (planning/LOADING_BAY.md).
 
@@ -126,22 +127,35 @@ def visits(events: list[dict], block_start_s: float, block_end_s: float, min_s: 
     A visit "arrived" if it started after the video began and "left" if it
     ended before the video ended; otherwise that time is unknown. Vehicles can
     come in at the frame edge inside the area, so crossing the area's outline
-    is not needed. Visits shorter than ``min_s`` are dropped."""
+    is not needed. Visits shorter than ``min_s`` are dropped.
+
+    A stay whose last piece drove more than ``drove_px`` and ended partly out
+    of the frame (wider than ``frame_w``) has left; nothing is joined onto it,
+    so a car passing later at the frame edge is not taken for its return."""
     stays = sorted((dict(e) for e in events if e["event"] == "stay"), key=lambda e: e["start_s"])
     out: list[dict] = []
+
+    def drove_out(p: dict) -> bool:
+        b = p["end_box"]
+        return (b[0] < 0 or b[2] > frame_w) and _jump(p["seg_box"], b) > drove_px
+
     for s in stays:
+        s["seg_box"] = s["box"]
         prev = None
         for p in out:
             gap = s["start_s"] - p["end_s"]
             if p["place"] == s["place"] and p["kind"] == s["kind"] and 0 < gap <= same_spot_gap_s \
+                    and not drove_out(p) \
                     and _jump(p["end_box"], s["box"]) <= same_spot_px and (prev is None or p["end_s"] > prev["end_s"]):
                 prev = p
         if prev:
-            prev.update(end_s=s["end_s"], end_box=s["end_box"], track_ids=prev["track_ids"] + s["track_ids"])
+            prev.update(end_s=s["end_s"], end_box=s["end_box"], seg_box=s["box"],
+                        track_ids=prev["track_ids"] + s["track_ids"])
         else:
             out.append(s)
     res = []
     for v in out:
+        v.pop("seg_box")
         v["duration"] = round(v["end_s"] - v["start_s"], 1)
         v["arrived"] = v["start_s"] > block_start_s + edge_s
         v["departed"] = v["end_s"] < block_end_s - edge_s

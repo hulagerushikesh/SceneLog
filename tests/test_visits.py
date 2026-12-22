@@ -28,6 +28,14 @@ def test_clips_that_overlap_a_moment_are_joined():
     assert len(v) == 1 and v[0]["start_s"] == 200 and v[0]["end_s"] == 700
 
 
+def test_car_that_drove_out_of_frame_is_not_joined_to_a_later_car():
+    gone = stay(0.4, 120, [600, 300, 800, 400])
+    gone["end_box"] = [-90, 300, 110, 400]  # drove off the left edge
+    passer = stay(200, 300.2, [-80, 300, 120, 400])
+    v = visits(join_clips([(0, 300, [gone, passer])]), 0, 300)
+    assert len(v) == 2 and v[0]["departed"] and v[0]["end_s"] == 120
+
+
 def test_short_stays_are_not_visits():
     ev = join_clips([(0, 300, [stay(100, 130, B)])])
     assert visits(ev, 0, 300) == []

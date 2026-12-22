@@ -1,0 +1,24 @@
+{
+  "_about": "Second loading-bay test video, camera G424 on 2018-03-15 at school pickup time (planning/LOADING_BAY.md, second test). Chosen 2026-12-22 before any download, from MEVA's labels (45 vehicle stops in the 20 labelled minutes) and the public bucket listing. The bucket has no G424 video for 15:20-15:30, so the test is two blocks: A 14:55-15:20 and B 15:30-16:00 (55 minutes). Download approved by the owner on 2026-12-22 (11 clips, 1.24 GB, Rs 0). Tuning stays on 2018-03-13 (bay_blocks.json).",
+  "tune": {"camera": "G424", "clips": []},
+  "test": {
+    "camera": "G424",
+    "blocks": {
+      "A": ["2018-03-15.14-55-00.15-00-00.school.G424", "2018-03-15.15-00-00.15-05-00.school.G424", "2018-03-15.15-05-00.15-10-00.school.G424", "2018-03-15.15-10-00.15-15-00.school.G424", "2018-03-15.15-15-00.15-20-00.school.G424"],
+      "B": ["2018-03-15.15-30-00.15-35-00.school.G424", "2018-03-15.15-35-00.15-40-00.school.G424", "2018-03-15.15-40-00.15-45-00.school.G424", "2018-03-15.15-45-00.15-50-00.school.G424", "2018-03-15.15-50-00.15-55-00.school.G424", "2018-03-15.15-55-00.16-00-00.school.G424"]
+    },
+    "clips": [
+      {"clip": "2018-03-15.14-55-00.15-00-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.14-55-00.15-00-00.school.G424.r13.avi", "video_bytes": 113076492},
+      {"clip": "2018-03-15.15-00-00.15-05-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-00-00.15-05-00.school.G424.r13.avi", "video_bytes": 122558408},
+      {"clip": "2018-03-15.15-05-00.15-10-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-05-00.15-10-00.school.G424.r13.avi", "video_bytes": 110789362},
+      {"clip": "2018-03-15.15-10-00.15-15-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-10-00.15-15-00.school.G424.r13.avi", "video_bytes": 113676638},
+      {"clip": "2018-03-15.15-15-00.15-20-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-15-00.15-20-00.school.G424.r13.avi", "video_bytes": 92024426},
+      {"clip": "2018-03-15.15-30-00.15-35-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-30-00.15-35-00.school.G424.r13.avi", "video_bytes": 108905064},
+      {"clip": "2018-03-15.15-35-00.15-40-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-35-00.15-40-00.school.G424.r13.avi", "video_bytes": 102091542},
+      {"clip": "2018-03-15.15-40-00.15-45-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-40-00.15-45-00.school.G424.r13.avi", "video_bytes": 108370346},
+      {"clip": "2018-03-15.15-45-00.15-50-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-45-00.15-50-00.school.G424.r13.avi", "video_bytes": 132022612},
+      {"clip": "2018-03-15.15-50-00.15-55-00.school.G424", "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-50-00.15-55-00.school.G424.r13.avi", "video_bytes": 125825900},
+      {"clip": "2018-03-15.15-55-00.16-00-00.school.G424", "video_key": "drops-123-r13/2018-03-15/16/2018-03-15.15-55-00.16-00-00.school.G424.r13.avi", "video_bytes": 111933934}
+    ]
+  }
+}

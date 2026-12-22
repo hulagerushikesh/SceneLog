@@ -10,7 +10,9 @@ Usage::
     $HOME/miniforge3/bin/python3 -I scripts/fetch_stay.py VIDEO_DIR [BLOCKS_FILE]
 
 Also fetches the loading-bay clips (selection/bay_blocks.json), approved by the
-owner on 2026-12-22 (16 clips, 2.39 GB, ₹0; two more were already local).
+owner on 2026-12-22 (16 clips, 2.39 GB, ₹0; two more were already local),
+and the second loading-bay test (selection/bay_blocks2.json), approved by the
+owner on 2026-12-22 (11 clips, 1.24 GB, ₹0).
 """
 from __future__ import annotations
 
