@@ -53,6 +53,25 @@ video never leaves the building, and there is no running cost.
    owner's own "this alert was useless" clicks, the way a fraud rule is
    tuned from feedback.
 
+## How each use case is approached (2026-12-22)
+
+One job at a time, each built from the same parts: find and follow
+vehicles and people, a line or zone drawn once per camera, a written log, and
+the camera-moved pause. Every job gets the same treatment: write the numbers
+for "useful" first, then test on video never used for tuning, on the laptop,
+with faces blurred.
+
+| Use case | What it needs | Status |
+|---|---|---|
+| Apartment or society gate | The gate log: each vehicle in or out, with time | **Works on test video** (fresh test 13 of 13) |
+| Warehouse or logistics yard | Gate log plus pairing each In with its Out, giving "arrived 10:02, left 10:47, stayed 45 min" | Next: small step on top of the gate log |
+| Shop or petrol-pump alerts | Alert only on a chosen rule built on the log (a vehicle after closing time, a vehicle staying too long), and learn from "this alert was useless" clicks | After the yard step |
+| Insurance or dispute check | Search the log by time ("did a car pass at 10:02?") and jump to that moment in the video | The log already holds the answer; a search page is needed (the week-3 timeline page is a start) |
+| School pickup zone | Telling that a person got into a particular car | Hardest; phase 1 found only about 1 in 5 such events. Needs better small-person detection first |
+
+The order goes from what already works toward what is hardest, so each step
+reuses the last one.
+
 ## Order of work
 
 1. Pick the first job: **the vehicle gate log** (owner, 2026-12-21; see [GATE_LOG.md](GATE_LOG.md)).
