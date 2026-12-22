@@ -1,0 +1,25 @@
+{
+ "_about": "Builder's reference for the loading-bay test (planning/LOADING_BAY.md), G424, 2018-03-11 11:15:01-12:00:01. Made on 2026-12-22 from stills (every 15 s, then every 2-6 s around each change, bay drawn on each), with MEVA's own stop/start labels used only as pointers to where to look. Made BEFORE SceneLog ran on any test clip. Not independent of the builder. Times are when the vehicle enters or leaves the bay area, about +-3 s.",
+ "scene": "selection/scenes/g424_bay.json",
+ "block": {"start": "11:15:01", "end": "12:00:01"},
+ "complete_visits": [
+  {"id": "V1", "what": "white SUV", "arrived": "11:30:50", "left": "11:52:17", "note": "comes in at the right edge, parks top right; leaves across the lot to the bottom left"},
+  {"id": "V2", "what": "red sedan", "arrived": "11:33:36", "left": "11:58:32", "note": "comes in at the right edge, parks left of the orange lift; leaves to the bottom left"}
+ ],
+ "partial_visits": [
+  {"id": "P1", "what": "maroon SUV", "arrived": null, "left": "11:16:39", "note": "parked near the camera at the start; people get in; leaves about +-5 s"},
+  {"id": "P2", "what": "grey sedan", "arrived": null, "left": "11:18:17", "note": "parked at the left edge at the start; leaves about +-8 s"},
+  {"id": "P3", "what": "white sedan", "arrived": null, "left": "11:18:21", "note": "parked right of the lift at the start; leaves about +-8 s"},
+  {"id": "P4", "what": "silver sedan", "arrived": null, "left": "11:18:39", "note": "parked left of the lift at the start; leaves about +-8 s"},
+  {"id": "P5", "what": "dark sedan", "arrived": "11:56:03", "left": null, "note": "parks top right; still there at the end"}
+ ],
+ "whole_time": [
+  {"what": "red pickup", "note": "left side, there the whole 45 minutes"},
+  {"what": "black SUV (Hummer)", "note": "near the camera, whole time"},
+  {"what": "beige SUV", "note": "bottom left, partly out of frame, whole time"},
+  {"what": "orange lift", "note": "a machine on wheels; counted as a parked vehicle if logged"}
+ ],
+ "either_way": "Cars at the far right edge (x above about 1700, at the top line of the bay) and at the far left edge, partly out of frame, may be logged or not; a logged stay for them is counted real, a missing one is not counted.",
+ "not_visits": "Vehicles that only drive through (white SUV 11:16:03-11:16:17, dark car 11:38:31-11:38:40, maroon SUV 11:59:15 area) are under 1 minute and are not visits. A logged visit of 1 minute or more for one of them is not real.",
+ "evidence": "2 complete visits. The plan's rule says fewer than 6 complete visits in the 45 minutes means 'not enough evidence', whatever SceneLog scores. Known before SceneLog ran."
+}

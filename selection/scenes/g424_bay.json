@@ -1,0 +1,12 @@
+{
+ "_about": "Loading-bay job (planning/LOADING_BAY.md): vehicles parking in the near lot at G424, standing in for a warehouse bay. Area drawn on 2026-12-22 on one still of the tuning video (2018-03-13 16:01) before any counting or running. It covers the near lot and the row of spaces in the middle; the far row and the road behind it are left out.",
+ "camera": "G424",
+ "places": [
+  {"name": "bay", "type": "area",
+   "polygon": [[0, 480], [860, 470], [1100, 440], [1920, 400], [1920, 1100], [0, 1100]],
+   "look_for": ["vehicle"]}
+ ],
+ "rules": [
+  {"id": "parked_long", "name": "Parked in the bay over 30 minutes", "type": "stay_longer", "minutes": 30, "place": "bay"}
+ ]
+}

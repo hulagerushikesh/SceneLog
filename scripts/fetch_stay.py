@@ -7,7 +7,10 @@ by the owner on 2026-12-22 (9 clips, 2.14 GB, ₹0).
 
 Usage::
 
-    $HOME/miniforge3/bin/python3 -I scripts/fetch_stay.py VIDEO_DIR
+    $HOME/miniforge3/bin/python3 -I scripts/fetch_stay.py VIDEO_DIR [BLOCKS_FILE]
+
+Also fetches the loading-bay clips (selection/bay_blocks.json), approved by the
+owner on 2026-12-22 (16 clips, 2.39 GB, ₹0; two more were already local).
 """
 from __future__ import annotations
 
@@ -44,8 +47,8 @@ def resume_download(url: str, dest: Path) -> tuple[int, str]:
     return dest.stat().st_size, h.hexdigest()
 
 
-def main(video_dir: str) -> int:
-    blocks = json.loads((ROOT / "selection/stay_blocks.json").read_text())
+def main(video_dir: str, blocks_file: str = "selection/stay_blocks.json") -> int:
+    blocks = json.loads((ROOT / blocks_file).read_text())
     clips = [e for b in ("tune", "test") for e in blocks[b]["clips"] if "video_key" in e]
     names = {Path(e["video_key"]).name for e in clips}
     p = Path(video_dir).expanduser().resolve()
@@ -71,7 +74,7 @@ def main(video_dir: str) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         print(__doc__)
         sys.exit(2)
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(*sys.argv[1:]))
