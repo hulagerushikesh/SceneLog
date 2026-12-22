@@ -61,6 +61,7 @@ class GateConfig:
     min_track_s: float = 1.0  # ignore very short vehicle tracks
     dedupe_s: float = 2.0  # same direction within this time and distance -> one crossing
     dedupe_px: float = 150.0
+    kinds: tuple[str, ...] = ("vehicle",)  # what to look for: "vehicle", "person" or both
 
 
 @dataclass
@@ -96,7 +97,7 @@ def _crossing_time(t0: float, d0: float, t1: float, d1: float) -> float:
 
 
 def track_crossings(tr: Track, gate: Gate, cfg: GateConfig) -> list[Crossing]:
-    if tr.kind != "vehicle" or tr.end - tr.start < cfg.min_track_s:
+    if tr.kind not in cfg.kinds or tr.end - tr.start < cfg.min_track_s:
         return []
     pts = foot(tr.boxes)
     d = gate.signed(pts)
@@ -127,7 +128,8 @@ def track_crossings(tr: Track, gate: Gate, cfg: GateConfig) -> list[Crossing]:
 
 def joined_crossings(tracks: list[Track], gate: Gate, cfg: GateConfig) -> list[Crossing]:
     """Crossings made by a track that ends near the line and another that starts across it."""
-    vt = [t for t in tracks if t.kind == "vehicle" and len(t.times) >= 2]
+    vt = [t for t in tracks if t.kind in cfg.kinds and len(t.times) >= 2]
+    vt_kind = {t.track_id: t.kind for t in vt}
     out = []
     for e in vt:
         pe = foot(e.boxes[-1:])
@@ -136,7 +138,7 @@ def joined_crossings(tracks: list[Track], gate: Gate, cfg: GateConfig) -> list[C
             continue
         best = None
         for s in vt:
-            if s is e or not (0 < s.start - e.end <= cfg.join_gap_s):
+            if s is e or vt_kind[s.track_id] != vt_kind[e.track_id] or not (0 < s.start - e.end <= cfg.join_gap_s):
                 continue
             ps = foot(s.boxes[:1])
             ds = float(gate.signed(ps)[0])

@@ -1,0 +1,16 @@
+{
+ "scene": "g336_plaza.json",
+ "note": "Builder's list of vehicles stopped on the drop-off plaza, 2018-03-15 15:30:00-16:00:00, made on 2026-12-22 BEFORE SceneLog ran on this scene. Method: a still of the plaza every 15 seconds, then every 2-4 seconds around each vehicle that stayed, judged by eye. Times are when the vehicle's wheels came onto and left the drawn area (to within about 3 s; vehicles at the left edge of the picture are partly out of view). Only one stop is clearly over 1 minute. One is within a few seconds of 1 minute; for it, an alert and no alert are both accepted.",
+ "over_1_min": [
+  {"vehicle": "red sedan", "from": "15:37:06", "to": "15:40:21"}
+ ],
+ "borderline": [
+  {"vehicle": "navy minivan", "from": "15:49:12", "to": "15:50:10", "note": "about 58 s"}
+ ],
+ "under_1_min": [
+  {"vehicle": "navy minivan", "from": "15:41:02", "to": "15:41:40"},
+  {"vehicle": "red sedan", "from": "15:41:22", "to": "15:41:46"},
+  {"vehicle": "black SUV", "from": "15:52:45", "to": "15:53:20"},
+  {"vehicle": "silver SUV", "from": "15:52:55", "to": "15:53:35"}
+ ]
+}

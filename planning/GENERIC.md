@@ -78,6 +78,16 @@ or running:
     lists each vehicle that stays over 1 minute, with when it arrived and left.
   - An alert counts as real when it falls inside a reference stop (with 10 s
     slack), each stop used once.
+- **Made while counting, before running (2026-12-22):**
+  - On the footpath, a crowd stood on the line from 15:38:40 to 15:39:55 and
+    could not be counted reliably. That span is left out of the score on
+    both sides.
+  - On the plaza, only **one** stop in the test half-hour is clearly over
+    1 minute, and one more is borderline (about 58 s). So the plaza result
+    will be **too little evidence** to show 90%, whatever it scores. It
+    will still show any false alerts.
+  - References: [footpath](../selection/scene_reference/footpath_test.json),
+    [plaza](../selection/scene_reference/plaza_test.json).
 - The gate scene, [selection/scenes/g336_gate.json](../selection/scenes/g336_gate.json),
   must give the same log as the gate log does now.
 

@@ -44,11 +44,16 @@ def main() -> int:
     ap.add_argument("video")
     ap.add_argument("camera")
     ap.add_argument("out")
+    ap.add_argument("--scene", help="use the first line in this scene file instead of the camera's gate")
     args = ap.parse_args()
     import imageio_ffmpeg
 
-    gates = json.loads((ROOT / "selection/gates.json").read_text())
-    gate = Gate.from_json(args.camera, gates[args.camera])
+    if args.scene:
+        place = next(p for p in json.loads(Path(args.scene).read_text())["places"] if p["type"] == "line")
+        gate = Gate.from_json(args.camera, place)
+    else:
+        gates = json.loads((ROOT / "selection/gates.json").read_text())
+        gate = Gate.from_json(args.camera, gates[args.camera])
     info = probe(args.video)
     scale = SMALL_W / info.width
     sw, sh = SMALL_W, int(round(info.height * scale / 2)) * 2

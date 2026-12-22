@@ -1,0 +1,22 @@
+{
+ "scene": "g336_footpath.json",
+ "note": "Builder's count of people whose feet cross the footpath line, 2018-03-15 15:35:00-15:45:00, made on 2026-12-22 BEFORE SceneLog ran on this scene. Method: a still of the line area every 2 seconds (every 1 second in busy moments), judged by eye. 'in' = toward the building (walking down the path), 'out' = away. A cyclist counts as a person. People standing or wheeling bikes below the line without crossing are not counted. Left out: 15:38:40-15:39:55, when a crowd (parents with a pram, about 8 people with bikes) stood on and around the line and the builder could not count crossings reliably; SceneLog entries in that span are left out of the score too. Unsure: at 15:41:46-15:41:50 a faint see-through figure (a video artifact or a small child) moves beside the woman going away; only the woman is counted.",
+ "excluded": [["15:38:40", "15:39:55"]],
+ "marks": [
+  {"clock": "15:35:19", "dir": "in"},
+  {"clock": "15:35:25", "dir": "out", "note": "person in white, partly washed out in the video"},
+  {"clock": "15:35:35", "dir": "in"},
+  {"clock": "15:35:56", "dir": "in"},
+  {"clock": "15:35:56", "dir": "in", "note": "walking together with the one above, pulling a suitcase"},
+  {"clock": "15:36:13", "dir": "in"},
+  {"clock": "15:37:15", "dir": "in"},
+  {"clock": "15:37:15", "dir": "in", "note": "pair walking together"},
+  {"clock": "15:38:13", "dir": "in", "note": "cyclist"},
+  {"clock": "15:40:31", "dir": "in"},
+  {"clock": "15:41:49", "dir": "out"},
+  {"clock": "15:42:45", "dir": "out"},
+  {"clock": "15:42:45", "dir": "out", "note": "pair walking together"},
+  {"clock": "15:44:03", "dir": "in"},
+  {"clock": "15:44:23", "dir": "out"}
+ ]
+}
