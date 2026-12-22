@@ -55,6 +55,32 @@ on video already on the laptop (₹0):
 The exact video, areas and counting rules get written down before any of it
 runs, as before.
 
+## The two new jobs, fixed before counting (2026-12-22)
+
+Both are on camera G336, drawn on stills of 15:15–15:20 before any counting
+or running:
+
+- **Job 1, people on the footpath:** [selection/scenes/g336_footpath.json](../selection/scenes/g336_footpath.json),
+  a line across the footpath where it comes down to the building.
+  - Tune: 15:15–15:20.
+  - Test: 15:35–15:45 (10 minutes).
+  - Reference: the builder counts every person whose feet cross the line,
+    and which way, from stills, before SceneLog runs on these places.
+  - Pairing: the same as the gate test (at most 5 s apart).
+- **Job 2, stopped too long on the drop-off plaza:** [selection/scenes/g336_plaza.json](../selection/scenes/g336_plaza.json),
+  the brick plaza in front of the building, with an alert when a vehicle stays
+  over 1 minute.
+  - Tune: 14:50–15:20.
+  - Test: **15:30–16:00**. This is 30 minutes, not the 10 in the table above,
+    because stops over 1 minute are rare and 10 minutes would hold only one
+    or two.
+  - Reference: the builder looks at a still of the plaza every 5 seconds and
+    lists each vehicle that stays over 1 minute, with when it arrived and left.
+  - An alert counts as real when it falls inside a reference stop (with 10 s
+    slack), each stop used once.
+- The gate scene, [selection/scenes/g336_gate.json](../selection/scenes/g336_gate.json),
+  must give the same log as the gate log does now.
+
 ## What generic does **not** cover (honest list)
 
 - Anything that needs to know two sightings are the **same vehicle or

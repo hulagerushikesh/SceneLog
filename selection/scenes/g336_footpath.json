@@ -1,0 +1,12 @@
+{
+ "_about": "New job 1 (planning/GENERIC.md): people counting on the footpath at G336. Line drawn on 2026-12-22 on stills of 15:15-15:20 before any counting or running. 'toward building' = walking down the path toward the camera's building.",
+ "camera": "G336",
+ "home_view": "selection/gate_views/G336.npy",
+ "places": [
+  {"name": "footpath", "type": "line", "line": [[1000, 600], [1200, 600]], "in_point": [1100, 700],
+   "look_for": ["person"], "in_word": "toward building", "out_word": "away from building"}
+ ],
+ "rules": [
+  {"id": "busy_path", "name": "Busy footpath", "type": "busy", "count": 5, "minutes": 1, "place": "footpath"}
+ ]
+}

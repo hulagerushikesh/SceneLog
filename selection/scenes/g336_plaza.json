@@ -1,0 +1,13 @@
+{
+ "_about": "New job 2 (planning/GENERIC.md): vehicles stopped too long on the drop-off plaza at G336. Area drawn on 2026-12-22 on stills of 15:15-15:20 before any counting or running.",
+ "camera": "G336",
+ "home_view": "selection/gate_views/G336.npy",
+ "places": [
+  {"name": "drop-off plaza", "type": "area",
+   "polygon": [[0, 800], [450, 735], [750, 700], [1350, 700], [1920, 720], [1920, 1080], [0, 1080]],
+   "look_for": ["vehicle"]}
+ ],
+ "rules": [
+  {"id": "stayed_long", "name": "Stopped on the plaza over 1 minute", "type": "stay_longer", "minutes": 1, "place": "drop-off plaza"}
+ ]
+}

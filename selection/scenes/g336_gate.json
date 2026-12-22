@@ -1,0 +1,14 @@
+{
+ "_about": "The vehicle gate log as a scene (planning/GENERIC.md). Same line and settings as selection/gates.json; must give the same log as before.",
+ "camera": "G336",
+ "home_view": "selection/gate_views/G336.npy",
+ "places": [
+  {"name": "main gate", "type": "line", "line": [[600, 380], [600, 560]], "in_point": [300, 470],
+   "look_for": ["vehicle"], "in_word": "in", "out_word": "out"}
+ ],
+ "rules": [
+  {"id": "after_hours", "name": "After hours", "type": "closed", "from": "15:50:00", "to": "16:00:00", "place": "main gate"},
+  {"id": "busy", "name": "Busy gate", "type": "busy", "count": 3, "minutes": 2, "place": "main gate"},
+  {"id": "watch_red_in", "name": "Watch list: red vehicle coming in", "type": "watch", "colour": "red", "dir": "in", "place": "main gate"}
+ ]
+}
