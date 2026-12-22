@@ -1,7 +1,10 @@
 # Second job: how long each vehicle stayed (the warehouse step)
 
 **Started 2026-12-22 at the owner's go-ahead ("yes start it"). Status: plan
-and target numbers written before any pairing code was run on real video.**
+and target numbers written before any pairing code was run on real video.
+Tested once on 2026-12-22: not enough evidence (only 2 true pairs), and the
+matching found neither of them ([test result](../docs/STAY_TEST_RESULT.md)).
+The gate log got all 27 crossings of the test half-hour right.**
 The numbers below are fixed now, the same way as the gate log and the
 research test.
 
