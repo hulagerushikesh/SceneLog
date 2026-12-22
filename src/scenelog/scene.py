@@ -91,7 +91,7 @@ def join_clips(clip_events: list[tuple[float, float, list[dict]]], max_gap_s: fl
                 prev = None
                 if not e["entered"] and e["start"] <= max_gap_s:
                     cands = [p for p in open_stays if p["place"] == e["place"] and p["kind"] == e["kind"]
-                             and 0 <= c0 - p["end_s"] <= max_gap_s + 0.5
+                             and -1.5 <= c0 - p["end_s"] <= max_gap_s + 0.5  # clips can overlap by a moment
                              and _jump(p["end_box"], e["box"]) <= max_jump_px and p not in carried]
                     prev = min(cands, key=lambda p: _jump(p["end_box"], e["box"])) if cands else None
                 if prev:
@@ -113,3 +113,38 @@ def join_clips(clip_events: list[tuple[float, float, list[dict]]], max_gap_s: fl
 
 def _jump(a, b) -> float:
     return float(((a[0] + a[2]) / 2 - (b[0] + b[2]) / 2) ** 2 + (a[3] - b[3]) ** 2) ** 0.5
+
+
+def visits(events: list[dict], block_start_s: float, block_end_s: float, min_s: float = 60.0,
+           same_spot_px: float = 40.0, same_spot_gap_s: float = 600.0, edge_s: float = 15.0) -> list[dict]:
+    """Turn joined area stays (from ``join_clips``) into visits for a log of
+    arrivals and departures (planning/LOADING_BAY.md).
+
+    A parked vehicle's track can drop out for a while (hidden, or cut by the
+    frame edge) and come back in the same spot; such stays are one visit when
+    the new one starts within ``same_spot_gap_s`` where the old one ended.
+    A visit "arrived" if it started after the video began and "left" if it
+    ended before the video ended; otherwise that time is unknown. Vehicles can
+    come in at the frame edge inside the area, so crossing the area's outline
+    is not needed. Visits shorter than ``min_s`` are dropped."""
+    stays = sorted((dict(e) for e in events if e["event"] == "stay"), key=lambda e: e["start_s"])
+    out: list[dict] = []
+    for s in stays:
+        prev = None
+        for p in out:
+            gap = s["start_s"] - p["end_s"]
+            if p["place"] == s["place"] and p["kind"] == s["kind"] and 0 < gap <= same_spot_gap_s \
+                    and _jump(p["end_box"], s["box"]) <= same_spot_px and (prev is None or p["end_s"] > prev["end_s"]):
+                prev = p
+        if prev:
+            prev.update(end_s=s["end_s"], end_box=s["end_box"], track_ids=prev["track_ids"] + s["track_ids"])
+        else:
+            out.append(s)
+    res = []
+    for v in out:
+        v["duration"] = round(v["end_s"] - v["start_s"], 1)
+        v["arrived"] = v["start_s"] > block_start_s + edge_s
+        v["departed"] = v["end_s"] < block_end_s - edge_s
+        if v["duration"] >= min_s:
+            res.append(v)
+    return res

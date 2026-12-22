@@ -19,7 +19,8 @@
   {"what": "beige SUV", "note": "bottom left, partly out of frame, whole time"},
   {"what": "orange lift", "note": "a machine on wheels; counted as a parked vehicle if logged"}
  ],
- "either_way": "Cars at the far right edge (x above about 1700, at the top line of the bay) and at the far left edge, partly out of frame, may be logged or not; a logged stay for them is counted real, a missing one is not counted.",
+ "either_way_count": 4,
+ "either_way":"Cars at the far right edge (x above about 1700, at the top line of the bay) and at the far left edge, partly out of frame, may be logged or not; a logged stay for them is counted real, a missing one is not counted.",
  "not_visits": "Vehicles that only drive through (white SUV 11:16:03-11:16:17, dark car 11:38:31-11:38:40, maroon SUV 11:59:15 area) are under 1 minute and are not visits. A logged visit of 1 minute or more for one of them is not real.",
  "evidence": "2 complete visits. The plan's rule says fewer than 6 complete visits in the 45 minutes means 'not enough evidence', whatever SceneLog scores. Known before SceneLog ran."
 }

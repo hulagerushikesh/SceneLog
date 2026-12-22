@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
 from scenelog.meva import Clip  # noqa: E402
-from scenelog.scene import join_clips, load_scene, scene_events  # noqa: E402
+from scenelog.scene import join_clips, load_scene, scene_events, visits  # noqa: E402
 from scenelog.tracking import Detections, detect_clip, track_detections  # noqa: E402
 from scenelog.view import off_view_spans, view_scores  # noqa: E402
 
@@ -106,6 +106,13 @@ def main() -> int:
     (out / "all_events.json").write_text(json.dumps(
         {"scene": Path(args.scene).name, "camera": scene["camera"], "date": args.clips[0][:10],
          "clips": args.clips, "events": joined}, indent=1) + "\n")
+    if any(p["type"] == "area" for p in scene["places"]):  # a log of visits: arrived, left, stayed
+        vis = visits(joined, per_clip[0][0], per_clip[-1][1])
+        for v in vis:
+            v["clock"], v["end_clock"] = hms(v["start_s"]), hms(v["end_s"])
+        (out / "visits.json").write_text(json.dumps(
+            {"scene": Path(args.scene).name, "camera": scene["camera"], "date": args.clips[0][:10],
+             "start": hms(per_clip[0][0]), "end": hms(per_clip[-1][1]), "visits": vis}, indent=1) + "\n")
     rows = joined
     with open(out / "events.csv", "w", newline="") as fh:
         w = csv.writer(fh)
