@@ -4,7 +4,22 @@ SceneLog turns fixed-camera video into a plain-language timeline of events,
 such as "14:02, a white van stopped at the gate". It runs on an 8 GB MacBook
 Air M2 with no GPU and no paid services.
 
-**Status:** week 3 of 3. [Project summary](docs/PROJECT_PAGE.md). The pipeline runs end to end on 1 hour of MEVA dev
+**Phase 2 (now): one real job, the vehicle gate log.** A line is drawn once
+across a gate; SceneLog writes down each vehicle going in or out, with the
+time, and pauses (saying so) when the camera turns away. On a fresh blind
+test (30 minutes of new video, 2 cameras) it logged **13 of 13 crossings** in
+the right direction within 3 seconds, with no false entries, faster than real
+time. The test is small and daylight only, and the count was made by the
+builder before the log ran, not by an independent person. See
+[the plan](planning/GATE_LOG.md), [the fresh test](docs/GATE_FRESH_TEST.md)
+and [how each real-world use case is approached](planning/REAL_WORLD.md).
+
+```bash
+.venv/bin/python -I scripts/gate_side.py fresh --videos VIDEO_DIR \
+    --detector yolox_s.onnx --dets runs/gate_dets --out runs/gate_fresh
+```
+
+**Phase 1 (done):** [Project summary](docs/PROJECT_PAGE.md). The pipeline runs end to end on 1 hour of MEVA dev
 video; detector (YOLOX-S), model (Qwen3-VL 2B) and the way the model is asked
 are chosen on dev by rules fixed in advance. The
 [test protocol](docs/TEST_PROTOCOL.md) was frozen with the owner's yes and run
