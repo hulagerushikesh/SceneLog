@@ -41,6 +41,19 @@ def test_broken_track_joined_and_occupancy():
     assert occupancy(s, np.array([1.0, 5.0, 30.0])).tolist() == [0, 1, 0]
 
 
+def test_join_clips_joins_a_stay_cut_by_the_clip_boundary():
+    from scenelog.scene import join_clips
+
+    box = [100, 100, 200, 200]
+    a = {"event": "stay", "place": "bay", "kind": "vehicle", "time_s": 250, "start": 250, "end": 299.8,
+         "duration": 49.8, "entered": True, "left": False, "track_ids": [1], "box": box, "end_box": box}
+    b = {"event": "stay", "place": "bay", "kind": "vehicle", "time_s": 0.2, "start": 0.2, "end": 30,
+         "duration": 29.8, "entered": False, "left": True, "track_ids": [7], "box": box, "end_box": box}
+    out = join_clips([(1000, 1300, [a]), (1300, 1600, [b])])
+    assert len(out) == 1 and out[0]["start_s"] == 1250 and out[0]["end_s"] == 1330
+    assert out[0]["duration"] == 80 and out[0]["left"] and out[0]["track_ids"] == [1, 7]
+
+
 def test_scene_file_and_events(tmp_path):
     scene = {"camera": "X", "places": [
         {"name": "gate", "type": "line", "line": [[150, 0], [150, 400]], "in_point": [300, 200], "look_for": ["person"],

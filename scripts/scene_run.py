@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
 from scenelog.meva import Clip  # noqa: E402
-from scenelog.scene import load_scene, scene_events  # noqa: E402
+from scenelog.scene import join_clips, load_scene, scene_events  # noqa: E402
 from scenelog.tracking import Detections, detect_clip, track_detections  # noqa: E402
 from scenelog.view import off_view_spans, view_scores  # noqa: E402
 
@@ -88,6 +88,25 @@ def main() -> int:
              "paused": [[round(a, 1), round(b, 1)] for a, b in paused], "events": events}, indent=1) + "\n")
         rows += events
         print(json.dumps({"clip": clip, "events": len(events), **info_s}), flush=True)
+    # one clock for all clips, stays cut by a clip boundary joined
+    per_clip = []
+    for clip in args.clips:
+        ev = json.loads((out / clip / "events.json").read_text())["events"]
+        c = Clip.parse(clip)
+        c0 = c.start_time.hour * 3600 + c.start_time.minute * 60 + c.start_time.second
+        e0 = dt.datetime.strptime(c.end, "%H-%M-%S")
+        c1 = e0.hour * 3600 + e0.minute * 60 + e0.second
+        per_clip.append((c0, c1, ev))
+    joined = join_clips(per_clip)
+    hms = lambda s: f"{int(s) // 3600:02d}:{int(s) // 60 % 60:02d}:{int(s) % 60:02d}"  # noqa: E731
+    for e in joined:
+        e["clock"] = hms(e["s"])
+        if e["event"] == "stay":
+            e["end_clock"] = hms(e["end_s"])
+    (out / "all_events.json").write_text(json.dumps(
+        {"scene": Path(args.scene).name, "camera": scene["camera"], "date": args.clips[0][:10],
+         "clips": args.clips, "events": joined}, indent=1) + "\n")
+    rows = joined
     with open(out / "events.csv", "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["date", "time", "place", "what", "event", "direction", "until", "minutes", "camera"])

@@ -19,6 +19,16 @@ from .events import Track
 from .gate import Gate, GateConfig, gate_log
 
 
+# Line settings that differ by what is being looked for (tuned on G336 15:15-15:20,
+# planning/GENERIC.md). People walk side by side (so two people close together are
+# two crossings), and are often hidden right at the line, so a person first seen
+# just past the line walking away from it counts as crossing.
+KIND_LINE_SETTINGS = {
+    "vehicle": {},
+    "person": {"dedupe_px": 40.0, "edge_px": 70.0, "edge_move_px": 5.0},
+}
+
+
 def load_scene(path: str | Path) -> dict:
     scene = json.loads(Path(path).read_text())
     names = [p["name"] for p in scene["places"]]
@@ -42,9 +52,12 @@ def scene_events(scene: dict, tracks: list[Track], paused: list[tuple[float, flo
         kinds = tuple(p.get("look_for", ["vehicle"]))
         if p["type"] == "line":
             gate = Gate.from_json(scene["camera"], p)
-            cfg = replace(gate_cfg or GateConfig(), kinds=kinds)
             kind_of = {t.track_id: t.kind for t in tracks}
-            for c in gate_log(tracks, gate, cfg, paused):
+            found = []
+            for kind in kinds:  # each kind with its own settings
+                cfg = replace(gate_cfg or GateConfig(), kinds=(kind,), **KIND_LINE_SETTINGS[kind])
+                found += gate_log(tracks, gate, cfg, paused)
+            for c in sorted(found, key=lambda c: c.time_s):
                 out.append({"place": p["name"], "type": "line", "event": "cross", "kind": kind_of[c.track_ids[0]],
                             "time_s": round(c.time_s, 2), "dir": c.direction,
                             "dir_word": p.get("in_word" if c.direction == "in" else "out_word", c.direction),
@@ -55,6 +68,48 @@ def scene_events(scene: dict, tracks: list[Track], paused: list[tuple[float, flo
                 out.append({"place": p["name"], "type": "area", "event": "stay", "kind": s.kind,
                             "time_s": round(s.start, 2), "start": round(s.start, 2), "end": round(s.end, 2),
                             "duration": round(s.duration, 1), "entered": s.entered, "left": s.left,
-                            "track_ids": list(s.track_ids), "box": [round(v, 1) for v in s.box]})
+                            "track_ids": list(s.track_ids), "box": [round(v, 1) for v in s.box],
+                            "end_box": [round(v, 1) for v in s.end_box]})
     out.sort(key=lambda e: e["time_s"])
     return out
+
+
+def join_clips(clip_events: list[tuple[float, float, list[dict]]], max_gap_s: float = 2.0,
+               max_jump_px: float = 150.0) -> list[dict]:
+    """Put the events of back-to-back clips on one clock and join stays cut by a
+    clip boundary. ``clip_events``: (clip start, clip end, events) with times in
+    seconds since midnight; events have ``time_s`` relative to their clip.
+    Returns events with ``s`` (and ``start_s`` / ``end_s`` for stays) on that clock."""
+    out: list[dict] = []
+    open_stays: list[dict] = []  # stays still inside when their clip ended
+    for c0, c1, events in sorted(clip_events, key=lambda x: x[0]):
+        carried, open_next = [], []
+        for e in sorted(events, key=lambda e: e["time_s"]):
+            e = dict(e, s=round(c0 + e["time_s"], 2))
+            if e["event"] == "stay":
+                e["start_s"], e["end_s"] = round(c0 + e["start"], 2), round(c0 + e["end"], 2)
+                prev = None
+                if not e["entered"] and e["start"] <= max_gap_s:
+                    cands = [p for p in open_stays if p["place"] == e["place"] and p["kind"] == e["kind"]
+                             and 0 <= c0 - p["end_s"] <= max_gap_s + 0.5
+                             and _jump(p["end_box"], e["box"]) <= max_jump_px and p not in carried]
+                    prev = min(cands, key=lambda p: _jump(p["end_box"], e["box"])) if cands else None
+                if prev:
+                    prev.update(end_s=e["end_s"], end_box=e["end_box"], left=e["left"],
+                                duration=round(e["end_s"] - prev["start_s"], 1),
+                                track_ids=prev["track_ids"] + e["track_ids"])
+                    carried.append(prev)
+                    e = prev
+                else:
+                    out.append(e)
+                if not e["left"] and c1 - e["end_s"] <= max_gap_s:
+                    open_next.append(e)
+            else:
+                out.append(e)
+        open_stays = open_next
+    out.sort(key=lambda e: e["s"])
+    return out
+
+
+def _jump(a, b) -> float:
+    return float(((a[0] + a[2]) / 2 - (b[0] + b[2]) / 2) ** 2 + (a[3] - b[3]) ** 2) ** 0.5

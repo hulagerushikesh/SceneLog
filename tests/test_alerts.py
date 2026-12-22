@@ -33,6 +33,17 @@ def test_busy_rearms_when_count_dropped_between_crossings():
     assert busy == [2, 5]
 
 
+def test_stay_longer_and_place_filter():
+    rules = [{"id": "long", "name": "Long stop", "type": "stay_longer", "minutes": 1, "place": "bay"},
+             {"id": "late", "name": "Late", "type": "closed", "from": "15:00", "to": "16:00", "place": "gate"}]
+    ev = [{"s": 100, "event": "stay", "place": "bay", "start_s": 100, "duration": 75, "dir": "", "colour": ""},
+          {"s": 200, "event": "stay", "place": "bay", "start_s": 200, "duration": 59, "dir": "", "colour": ""},
+          {"s": clock_s("15:30"), "event": "cross", "place": "gate", "dir": "in", "colour": "red"},
+          {"s": clock_s("15:31"), "event": "cross", "place": "other", "dir": "in", "colour": "red"}]
+    got = [(a["rule"], a["index"], a["s"]) for a in alerts(ev, rules)]
+    assert got == [("long", 0, 160), ("late", 2, clock_s("15:30"))]
+
+
 def test_not_useful_mutes_only_alerts_like_it():
     cs = [x("15:51:00", "in", "red"), x("15:52:00", "in", "red"), x("15:53:00", "out", "red")]
     muted = {like_key("after_hours", cs[0])}

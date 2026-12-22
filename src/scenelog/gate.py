@@ -62,6 +62,8 @@ class GateConfig:
     dedupe_s: float = 2.0  # same direction within this time and distance -> one crossing
     dedupe_px: float = 150.0
     kinds: tuple[str, ...] = ("vehicle",)  # what to look for: "vehicle", "person" or both
+    edge_px: float = 0.0  # >0: also log objects first/last seen this close past the line (edge_crossings)
+    edge_move_px: float = 15.0  # ... that move at least this much away from / toward it
 
 
 @dataclass
@@ -155,12 +157,48 @@ def joined_crossings(tracks: list[Track], gate: Gate, cfg: GateConfig) -> list[C
     return out
 
 
+def edge_crossings(tracks: list[Track], gate: Gate, cfg: GateConfig, already: list[Crossing]) -> list[Crossing]:
+    """Objects first seen just past the line walking away from it, or last seen
+    just before it walking toward it. Used for people, who are often hidden
+    right at the line (by a pole, or too small to detect on the far side).
+    Off unless ``edge_px`` is set."""
+    used = {i for c in already for i in c.track_ids}
+    out = []
+    for tr in tracks:
+        if tr.kind not in cfg.kinds or tr.track_id in used or tr.end - tr.start < cfg.min_track_s:
+            continue
+        pts = foot(tr.boxes)
+        d, u = gate.signed(pts), gate.along(pts)
+        for end in ("start", "end"):
+            if end == "start":
+                win = tr.times <= tr.start + cfg.min_side_s * 2
+                i = 0
+            else:
+                win = tr.times >= tr.end - cfg.min_side_s * 2
+                i = len(d) - 1
+            if not (cfg.min_offset_px < abs(d[i]) <= cfg.edge_px) or not (-cfg.along_slack <= u[i] <= 1 + cfg.along_slack):
+                continue
+            seg = d[win]
+            moving = seg[-1] - seg[0]  # signed change over the first / last stretch
+            side = np.sign(d[i])
+            # start: moving further from the line on its side; end: moving toward the line
+            if end == "start" and np.sign(moving) == side and abs(moving) >= cfg.edge_move_px:
+                out.append(Crossing(float(tr.times[0]), "in" if side > 0 else "out", (tr.track_id,),
+                                    tuple(float(v) for v in tr.boxes[0])))
+            if end == "end" and np.sign(moving) == -side and abs(moving) >= cfg.edge_move_px:
+                out.append(Crossing(float(tr.times[-1]), "out" if side > 0 else "in", (tr.track_id,),
+                                    tuple(float(v) for v in tr.boxes[-1])))
+    return out
+
+
 def gate_log(tracks: list[Track], gate: Gate, cfg: GateConfig | None = None,
              paused: list[tuple[float, float]] | None = None) -> list[Crossing]:
     """Crossings, in time order. ``paused``: time spans when the camera was not
     on its home view (``scenelog.view``); nothing is logged inside them."""
     cfg = cfg or GateConfig()
     found = [c for t in tracks for c in track_crossings(t, gate, cfg)] + joined_crossings(tracks, gate, cfg)
+    if cfg.edge_px > 0:
+        found += edge_crossings(tracks, gate, cfg, found)
     if paused:
         found = [c for c in found if not any(a <= c.time_s <= b for a, b in paused)]
     found.sort(key=lambda c: c.time_s)
