@@ -65,7 +65,7 @@ with faces blurred.
 |---|---|---|
 | Apartment or society gate | The gate log: each vehicle in or out, with time | **Works on test video** (fresh test 13 of 13) |
 | Warehouse or logistics yard | Gate log plus pairing each In with its Out, giving "arrived 10:02, left 10:47, stayed 45 min" | Tried 2026-12-22, **does not work yet** ([result](../docs/STAY_TEST_RESULT.md)): telling the same car apart going in (front) and out (back) failed, and the test road was a loop, not a one-gate yard. Needs one-gate video and a better vehicle matcher |
-| Shop or petrol-pump alerts | Alert only on a chosen rule built on the log (a vehicle after closing time, a vehicle staying too long), and learn from "this alert was useless" clicks | After the yard step |
+| Shop or petrol-pump alerts | Alert only on a chosen rule built on the log (a vehicle after closing time, a vehicle staying too long), and learn from "this alert was useless" clicks | **Simple alerts built and tested 2026-12-22** ([result](../docs/GATE_ALERTS_RESULT.md)): 19 of 19 on the test half-hour, "Not useful" mutes alerts like it. Not live yet |
 | Insurance or dispute check | Search the log by time ("did a car pass at 10:02?") and jump to that moment in the video | **Search page built and tested 2026-12-22** ([result](../docs/GATE_SEARCH_RESULT.md)): 10 of 10 time questions right, click to watch the moment. Earlier note: the log already holds the answer; a search page is needed (the week-3 timeline page is a start) |
 | School pickup zone | Telling that a person got into a particular car | Hardest; phase 1 found only about 1 in 5 such events. Needs better small-person detection first |
 

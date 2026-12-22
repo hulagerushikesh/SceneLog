@@ -157,6 +157,7 @@ def main() -> int:
             w.writerow([r["date"], r["clock"], r["dir"].capitalize(), r["colour"], r["camera"]])
     data = {"rows": rows, "covered": covered, "paused": paused_all, "camera": "G336",
             "date": clips[0][:10]}
+    (out / "data.json").write_text(json.dumps(data) + "\n")  # for the alerts page
     page = PAGE.read_text().replace("__DATA__", json.dumps(data))
     (out / "index.html").write_text(page)
     secs = time.perf_counter() - t_start

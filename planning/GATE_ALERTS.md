@@ -1,7 +1,9 @@
 # Fourth step: simple alerts on the gate log
 
 **Started 2026-12-22 at the owner's choice ("simple alerts"). Status: rules
-and target numbers written before building.**
+and target numbers written before building. Built and tested once on
+2026-12-22: every bar met, 19 of 19 alerts
+([test result](../docs/GATE_ALERTS_RESULT.md)).**
 
 ## The job, in one line
 
