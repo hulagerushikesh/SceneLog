@@ -56,6 +56,15 @@ now:
 | navy, dark blue | blue or black |
 | tan, champagne | beige or silver/grey |
 
+**Change made while tuning (2026-12-22, before the test half-hour was
+checked):** on this camera white and silver vehicles could not be told apart
+(shadows give everything a blue cast), so they became one colour, "white or
+silver". The six colours are now five: white or silver, beige, red, blue,
+black. In the table above, "white" and "silver/grey" both now mean "white or
+silver". This makes the check easier for white vehicles than first planned,
+and the result will say so. On the 22 tuning crossings the final rules got
+22 right; they are frozen from here.
+
 ## What "useful" means (fixed now)
 
 | Measure | Must reach |
