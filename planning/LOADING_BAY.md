@@ -1,7 +1,8 @@
 # Warehouse job, second try: the loading-bay log
 
 **Started 2026-12-22 at the owner's go-ahead ("Start loading-bay job"). Status:
-tested once, 2026-12-22: not enough evidence (2 complete visits, both right).
+tested once, 2026-12-22: not enough evidence (2 complete visits, both right);
+a second, busier-looking video held no complete visits, so it was not run.
 See the [result](../docs/BAY_TEST_RESULT.md).** The download was approved the
 same day; 16 clips were fetched (2.39 GB, ₹0), two were already on the laptop.
 This is the warehouse row of the aim in [REAL_WORLD.md](REAL_WORLD.md):
@@ -61,6 +62,26 @@ A **visit** is a vehicle that stays in the bay at least 1 minute. A
 
 **Too little evidence rule:** if the 45 minutes of test video hold fewer than **6
 complete visits**, the result is "not enough evidence", not a pass.
+
+## Second test video (2026-12-22): stopped before running
+
+Chosen because MEVA's labels showed 45 vehicle stops in 20 labelled minutes
+of school pickup on 2018-03-15 (14:55–15:20 and 15:30–16:00, 55 minutes, 11
+clips, 1.24 GB, approved and fetched). Before running anything, the builder
+checked every clip on stills taken every 20 seconds, helped by a simple
+"did the parked scene change here?" pointer (it found the known departures
+on the first test video). Result: **no complete visits** in the bay.
+The labelled "stops" were cars pausing on the road and short staged scenes;
+the bay held the same all-day cars, a few of which left near the end and
+two arrived in the last two minutes. As promised, SceneLog was **not run**.
+
+The same-spot fix (a car that drove off the frame is no longer joined onto a
+later car) was made on the tuning video, which it leaves unchanged, and
+frozen with this video's list before any look at it.
+
+Across all G424 video on the laptop (2 h 20 min) there are 3 complete
+visits. This camera cannot reach the 6 needed in 45 minutes; the bay log
+needs video with real comings and goings.
 
 ## Steps
 
