@@ -579,7 +579,7 @@ $("which").onchange = () => {  // a camera that has not moved can use its last d
   const c = cams.find(x => x.name === $("which").value); $("new-name").hidden = !!c; if (!c) return;
   const old = c.drawing, [w, h] = draw.video.size; if (old.size && (old.size[0] !== w || old.size[1] !== h)) return;
   draw.places = old.places.map(p => {
-    const n = Object.assign(place(p.type), { name:p.name, points:(p.line || p.polygon).map(x => x.slice()), look:(p.look_for || []).length > 1 ? "both" : (p.look_for || ["vehicle"])[0] });
+    const n = Object.assign(place(p.type), { name:p.name, points:(p.line || p.polygon).map(([x, y]) => [Math.min(w, Math.max(0, x)), Math.min(h, Math.max(0, y))]), look:(p.look_for || []).length > 1 ? "both" : (p.look_for || ["vehicle"])[0] });
     if (p.line) { const i = inPoint(n), [a, b] = p.line, side = q => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]); n.flip = side(i) * side(p.in_point) < 0; }
     const r = (old.rules || []).find(r => r.place === p.name && (r.type === "stay_longer" || r.type === "closed"));
     if (r) Object.assign(n, { alert:true }, r.type === "closed" ? { from:r.from.slice(0, 5), to:r.to.slice(0, 5) } : { minutes:r.minutes });

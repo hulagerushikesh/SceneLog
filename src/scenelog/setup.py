@@ -18,6 +18,7 @@ from .phone import VideoFacts, video_facts
 
 VIDEO = {".mov", ".mp4", ".m4v", ".avi", ".mkv"}
 KINDS = {"vehicle", "person"}
+EDGE_SHARE = 0.02  # a corner this close to the picture's edge means "up to the edge"
 MIN_LINE_PX, MIN_AREA_SHARE, MAX_POINTS, MAX_PLACES = 40, 0.002, 24, 8
 
 
@@ -87,6 +88,15 @@ def _points(raw, size, what: str) -> list[list[float]]:
     return pts
 
 
+def _to_edge(pts, size) -> list[list[float]]:
+    """Push corners drawn at the picture's edge a little outside it. The box of a vehicle that is
+    partly out of the picture touches the ground at, or just past, the edge; it is still in the bay."""
+    def push(v, full):
+        near = EDGE_SHARE * full
+        return -near if v <= near else full + near if v >= full - near else v
+    return [[push(x, size[0]), push(y, size[1])] for x, y in pts]
+
+
 def _place(d: dict, size) -> dict:
     name = str(d.get("name", "")).strip()[:60]
     if not name:
@@ -115,7 +125,7 @@ def _place(d: dict, size) -> dict:
     x, y = np.array(pts).T
     if abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2 < MIN_AREA_SHARE * size[0] * size[1]:
         raise SetupProblem(f"{name} is too small to see anything stop in it")
-    return {"name": name, "type": "area", "polygon": pts, "look_for": look}
+    return {"name": name, "type": "area", "polygon": _to_edge(pts, size), "look_for": look}
 
 
 def _rule(d: dict, place: dict, i: int) -> list[dict]:

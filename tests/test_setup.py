@@ -1,10 +1,12 @@
 import datetime as dt
 import sqlite3
 
+import numpy as np
 import pytest
 
 import scenelog.setup as setup
 from scenelog.alerts import alerts
+from scenelog.areas import Area
 from scenelog.gate import Gate
 from scenelog.phone import VideoFacts
 from scenelog.store import SCHEMA, Store
@@ -24,6 +26,12 @@ def test_a_drawing_becomes_the_same_settings_the_runs_use():
     assert [p["name"] for p in s["places"]] == ["Bay 1", "Gate"] and s["places"][1]["look_for"] == ["person", "vehicle"]
     assert [(r["type"], r["place"]) for r in s["rules"]] == [("stay_longer", "Bay 1"), ("closed", "Gate")]
     assert Gate.from_json("Yard", s["places"][1]).in_point == (300.0, 470.0)
+
+
+def test_an_area_drawn_to_the_edge_holds_vehicles_cut_by_the_edge():
+    a = scene(BAY | {"polygon": [[5, 500], [900, 500], [900, 1078], [0, 1080]]})["places"][0]
+    inside = Area("bay", tuple(tuple(p) for p in a["polygon"])).contains(np.array([[400.0, 1081.0], [-3.0, 700.0], [950.0, 700.0]]))
+    assert inside.tolist() == [True, True, False] and a["polygon"][1] == [900.0, 500.0]
 
 
 @pytest.mark.parametrize("change, says", [
