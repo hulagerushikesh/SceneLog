@@ -104,3 +104,21 @@ def test_a_failed_video_says_so_and_does_not_block_the_next(work):
     until(lambda: state(store, good)["state"] == "done")
     assert state(store, bad)["state"] == "failed" and "error" in state(store, bad)["note"]
     assert json.dumps(state(store, bad)["scene"])  # the drawing is kept to try again
+
+
+def test_a_reader_that_cannot_start_is_reported_and_the_line_moves_on(work, monkeypatch):
+    store, add, new, _ = work
+    first, second = add("a_0_.mov"), add("b_0_.mov")
+    import scenelog.runner as runner
+    real, calls = runner.subprocess.Popen, []
+
+    def popen(cmd, *a, **k):
+        if "-I" in cmd and not calls:
+            calls.append(1)
+            raise OSError("no room")
+        return real(cmd, *a, **k)
+
+    monkeypatch.setattr(runner.subprocess, "Popen", popen)
+    new()
+    until(lambda: state(store, second)["state"] == "done")
+    assert state(store, first)["state"] == "failed" and "no room" in state(store, first)["note"]

@@ -72,7 +72,12 @@ class Runner:
             try:
                 line = [j for j in store.jobs() if j["state"] == "waiting"]
                 if line:
-                    self._read(store, line[-1])  # oldest first
+                    job = line[-1]  # oldest first
+                    try:
+                        self._read(store, job)
+                    except Exception as e:  # noqa: BLE001 - one bad video must not stop the ones after it
+                        self._job = None
+                        store.update_job(job["id"], state="failed", note=f"Reading could not start: {e}")
             finally:
                 store.close()
 
