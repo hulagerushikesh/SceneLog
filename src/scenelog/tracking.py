@@ -7,9 +7,11 @@ one small frame. YOLOX finds objects; VisionTrack's ByteTracker
 """
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -73,19 +75,41 @@ def detect_size(info: VideoInfo, input_size: int) -> tuple[int, int]:
     return w, h
 
 
-def make_detector(model_path: str, conf_threshold: float = 0.1):
-    from pathlib import Path
+CHIPS = ("cpu", "graphics")
+DEFAULT_CHIP = "cpu"
 
+
+def detector_session(model_path: str, chip: str | None = None):
+    """The model, loaded on the main processor ("cpu") or the Mac's graphics chip ("graphics").
+
+    ``chip`` falls back to the ``SCENELOG_CHIP`` setting, then ``DEFAULT_CHIP``.
+    On a machine without Apple's Core ML, "graphics" quietly becomes "cpu".
+    """
+    import onnxruntime as ort
+
+    chip = chip or os.environ.get("SCENELOG_CHIP") or DEFAULT_CHIP
+    if chip not in CHIPS:
+        raise ValueError(f"unknown chip {chip!r}; expected one of {CHIPS}")
+    providers: list = ["CPUExecutionProvider"]
+    if chip == "graphics" and "CoreMLExecutionProvider" in ort.get_available_providers():
+        providers.insert(0, ("CoreMLExecutionProvider", {
+            "ModelFormat": "MLProgram", "MLComputeUnits": "CPUAndGPU", "RequireStaticInputShapes": "1"}))
+    return ort.InferenceSession(model_path, providers=providers)
+
+
+def make_detector(model_path: str, conf_threshold: float = 0.1, chip: str | None = None):
     from visiontrack.detection.yolox_onnx import YoloxDetector
 
     name = Path(model_path).name
     if name not in DETECTORS:
         raise ValueError(f"unknown detector {name}; expected one of {sorted(DETECTORS)}")
+    # VisionTrack on its own always uses the main processor, so SceneLog hands it a loaded model
     return YoloxDetector(
         model_path,
         input_size=DETECTORS[name],
         conf_threshold=conf_threshold,
         class_filter=COCO_PERSON | COCO_VEHICLE,
+        session=detector_session(model_path, chip),
         preprocessing="upstream",
     )
 
