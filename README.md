@@ -4,7 +4,17 @@ SceneLog turns fixed-camera video into a plain-language timeline of events,
 such as "14:02, a white van stopped at the gate". It runs on an 8 GB MacBook
 Air M2 with no GPU and no paid services.
 
-**Phase 2 (now): one real job, the vehicle gate log.** A line is drawn once
+**The app (in progress, [two-week plan](planning/TWO_WEEK_PLAN.md)).** On a Mac,
+double-click `SceneLog.command`. Add a video, draw a loading bay or a gate on
+a still, and SceneLog reads the video by itself, with pause and carry on. You
+get a diary you can search by time, a clip behind every line, "fix this" for
+wrong lines (SceneLog's own version is kept beside yours), alerts, and a
+one-page daily report with a spreadsheet. It opens only on your own computer;
+nothing is uploaded, and heads are blurred wherever a person is found. It
+needs the set-up below, `ffmpeg`, and the detector file from
+`scripts/fetch_weights.py`.
+
+**Phase 2: the first real job, the vehicle gate log.** A line is drawn once
 across a gate; SceneLog writes down each vehicle going in or out, with the
 time, and pauses (saying so) when the camera turns away. On a fresh blind
 test (30 minutes of new video, 2 cameras) it logged **13 of 13 crossings** in

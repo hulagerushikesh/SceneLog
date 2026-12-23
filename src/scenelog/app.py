@@ -1,10 +1,11 @@
 """The SceneLog app: one address on this laptop with the diary, alerts and cameras.
 
 A small web server from Python's own library over the one memory file
-(``scenelog.store``). It listens on this laptop only. Two checks keep other
+(``scenelog.store``). It listens on this laptop only. Three checks keep other
 web pages out: requests must be addressed to this laptop by name (so an
-outside site cannot point its own name here), and anything that changes the
-diary must carry a header that only the app's own page sends.
+outside site cannot point its own name here), a request the browser marks as
+coming from another site is refused, and anything that changes the diary must
+carry a header that only the app's own page sends.
 
 Pictures and clips are made when first asked for, with heads blurred, and
 kept in a folder next to the memory file.
@@ -255,7 +256,7 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
         def _send(self, status: int, body: bytes, kind: str, extra: dict | None = None):
             self.send_response(status)
             for k, v in {"Content-Type": kind, "Content-Length": str(len(body)), "Cache-Control": "no-store",
-                         "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+                         "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin", "Referrer-Policy": "no-referrer",
                          "Content-Security-Policy": CSP, **(extra or {})}.items():
                 self.send_header(k, v)
             self.end_headers()
@@ -271,6 +272,8 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 host = self.headers.get("Host", "")
                 if (host.rsplit(":", 1)[0] if not host.endswith("]") else host) not in HOSTS:
                     raise Problem(403, "SceneLog answers only on this laptop")
+                if self.headers.get("Sec-Fetch-Site", "none") not in ("none", "same-origin"):
+                    raise Problem(403, "Another web page asked for this")
                 store = Store(store_path)
                 work(store)
             except Problem as e:
@@ -391,6 +394,7 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
                 script: Path | None = None) -> AppServer:
     """``script`` reads videos (``scripts/phone_run.py``); without it the app only shows the diary."""
     store_path = Path(store_path)
+    store_path.parent.mkdir(parents=True, exist_ok=True)
     Store(store_path).close()  # made now if new, and refused now if from another version
     pictures = Pictures(store_path.with_suffix(".pictures"))
     setup = Setup(store_path.with_suffix(".videos"), store_path.with_suffix(".views"), pictures.folder, detector)

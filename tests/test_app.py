@@ -81,6 +81,7 @@ def test_a_missed_line_can_be_added_only_where_there_is_video(app):
 
 def test_other_sites_cannot_read_or_change_the_diary(app):
     assert app("GET", DAY, Host="evil.example")[0].status == 403
+    assert app("GET", "/media/1/start.jpg", **{"Sec-Fetch-Site": "cross-site"})[0].status == 403
     a = app("GET", DAY)[1]["alerts"][0]
     assert app("POST", "/api/click", {"alert": a["id"], "useful": True})[0].status == 403
     assert app("GET", DAY)[1]["alerts"][0]["useful"] is None
