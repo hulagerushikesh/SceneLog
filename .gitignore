@@ -5,6 +5,11 @@ models/
 *.avi
 *.mp4
 *.mov
+*.MOV
+*.MP4
+*.m4v
+*.heic
+*.HEIC
 *.gguf
 *.onnx
 *.safetensors

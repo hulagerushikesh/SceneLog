@@ -1,0 +1,138 @@
+"""Run SceneLog on one long phone recording (planning/PHONE_READY.md).
+
+The video is read in 5-minute parts. Each part's detections are saved as soon
+as it is done, so a run that stops (laptop closed, power cut) carries on from
+the next part instead of starting again. The laptop works at most
+``--work-min`` minutes in a row, then rests ``--rest-min`` minutes. When every
+part is done, the detections of the whole recording are tracked in one go (no
+seams between parts) and turned into the scene's log on the clock the video
+was filmed.
+
+Usage (isolated, it reads a video file)::
+
+    .venv/bin/python -I scripts/phone_run.py --scene selection/scenes/phone_bay.json \
+        --video ~/Downloads/IMG_1234.MOV --out runs/phone_bay
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
+from scene_run import write_log  # noqa: E402
+from scenelog.phone import parts, video_facts  # noqa: E402
+from scenelog.scene import load_scene, scene_events  # noqa: E402
+from scenelog.tracking import Detections, VideoInfo, detect_size, frames, make_detector, track_detections  # noqa: E402
+from scenelog.view import edges, match, off_view_spans  # noqa: E402
+
+DETECTOR = ROOT.parent / "scenelog-data/models/detector/yolox_s.onnx"
+
+
+def detect_part(video: str, detector, size: tuple[int, int], scale: np.ndarray, start: float, length: float,
+                fps: float, ref: np.ndarray | None) -> dict:
+    """Detections (times from the start of the video) and, with a home view, how well each frame matches it."""
+    rows, times, views = [], [], []
+    for n, frame in enumerate(frames(video, fps, size, start_s=start, duration_s=length)):
+        t = start + n / fps
+        times.append(t)
+        rows += [[t, d.class_id, d.score, *(d.xyxy * scale)] for d in detector.detect(frame)]
+        if ref is not None and n % max(1, int(round(fps / 2))) == 0:  # about 2 view checks a second
+            views.append((t, match(edges(frame), ref)))
+    v = np.array(views, dtype=float).reshape(-1, 2)
+    return {"rows": np.array(rows, dtype=float).reshape(-1, 7), "frame_times": np.array(times, dtype=float),
+            "view_times": v[:, 0], "view_scores": v[:, 1]}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scene", required=True)
+    ap.add_argument("--video", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--detector", default=str(DETECTOR))
+    ap.add_argument("--start", help="when recording started, 'YYYY-MM-DD HH:MM:SS' (default: from the file)")
+    ap.add_argument("--fps", type=float, default=5.0)
+    ap.add_argument("--part-min", type=float, default=5.0)
+    ap.add_argument("--work-min", type=float, default=35.0, help="longest stretch of work before a rest")
+    ap.add_argument("--rest-min", type=float, default=5.0)
+    args = ap.parse_args()
+
+    scene = load_scene(args.scene)
+    facts = video_facts(args.video)
+    started = dt.datetime.fromisoformat(args.start) if args.start else facts.started
+    if started is None:
+        print("The file does not say when recording started; give --start 'YYYY-MM-DD HH:MM:SS'.")
+        return 2
+    out = Path(args.out)
+    (out / "dets").mkdir(parents=True, exist_ok=True)
+    plan = parts(facts.duration_s, args.part_min * 60)
+    about = {"video": Path(args.video).name, "size": [facts.width, facts.height], "codec": facts.codec,
+             "fps": round(facts.fps, 2), "variable_fps": facts.variable_fps, "rotation": facts.rotation,
+             "hdr": facts.hdr, "minutes": round(facts.duration_s / 60, 1), "started": started.isoformat(sep=" "),
+             "parts": len(plan), "warnings": facts.warnings}
+    (out / "video.json").write_text(json.dumps(about, indent=1) + "\n")
+    print(json.dumps(about), flush=True)
+
+    ref = None
+    if scene.get("home_view"):
+        hv = Path(scene["home_view"])
+        ref = np.load(hv if hv.is_absolute() else ROOT / hv).astype(np.float32)
+    detector = make_detector(args.detector)
+    size = detect_size(VideoInfo(facts.width, facts.height, facts.fps, facts.duration_s), detector.input_size)
+    scale = np.array([facts.width / size[0], facts.height / size[1]] * 2)
+
+    worked = 0.0  # seconds of work since the last rest
+    t_all = time.perf_counter()
+    for i, (start, length) in enumerate(plan):
+        f = out / "dets" / f"part-{i:03d}.npz"
+        if f.exists():
+            continue  # done in an earlier run
+        if worked >= args.work_min * 60:
+            print(json.dumps({"rest_minutes": args.rest_min}), flush=True)
+            time.sleep(args.rest_min * 60)
+            worked = 0.0
+        t0 = time.perf_counter()
+        part = detect_part(args.video, detector, size, scale, start, length, args.fps, ref)
+        tmp = f.with_name(f.stem + ".tmp.npz")
+        np.savez_compressed(tmp, **part)
+        os.replace(tmp, f)  # a part is either fully saved or not there
+        took = time.perf_counter() - t0
+        worked += took
+        print(json.dumps({"part": i + 1, "of": len(plan), "seconds": round(took, 1),
+                          "frames": len(part["frame_times"])}), flush=True)
+
+    # whole recording, tracked in one go
+    zs = [np.load(out / "dets" / f"part-{i:03d}.npz") for i in range(len(plan))]
+    dets = Detections(np.concatenate([z["rows"] for z in zs]), np.concatenate([z["frame_times"] for z in zs]))
+    paused = []
+    if ref is not None:
+        paused = off_view_spans(np.concatenate([z["view_times"] for z in zs]),
+                                np.concatenate([z["view_scores"] for z in zs]), VIEW_THRESHOLD)
+    tracks = track_detections(dets, gate_tracker_config())
+    events = scene_events(scene, tracks, paused)
+    date = started.date().isoformat()
+    label = f"{date}.phone.{Path(args.video).stem}"
+    c0 = started.hour * 3600 + started.minute * 60 + started.second + started.microsecond / 1e6
+    for e in events:
+        e["clip"] = label
+    write_log(scene, Path(args.scene).name, date, [label], [(c0, c0 + facts.duration_s, events)], out,
+              (facts.width, facts.height))
+    (out / "run.json").write_text(json.dumps(
+        {**about, "paused": [[round(a, 1), round(b, 1)] for a, b in paused], "tracks": len(tracks),
+         "events": len(events), "minutes_this_run": round((time.perf_counter() - t_all) / 60, 1)}, indent=1) + "\n")
+    print(f"done in {(time.perf_counter() - t_all) / 60:.1f} min", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -45,13 +45,17 @@ def probe(path: str) -> VideoInfo:
     return VideoInfo(int(w), int(h), float(meta["fps"]), float(meta.get("duration") or 0.0))
 
 
-def frames(path: str, sample_fps: float, out_wh: tuple[int, int]) -> Iterator[np.ndarray]:
-    """Yield RGB frames sampled at ``sample_fps`` and resized to ``out_wh``."""
+def frames(path: str, sample_fps: float, out_wh: tuple[int, int], start_s: float | None = None,
+           duration_s: float | None = None) -> Iterator[np.ndarray]:
+    """Yield RGB frames sampled at ``sample_fps`` and resized to ``out_wh``,
+    optionally only ``duration_s`` seconds from ``start_s`` (frame 0 is at ``start_s``).
+    ffmpeg turns phone video the right way up, so ``out_wh`` is the size as shown."""
     import imageio_ffmpeg
 
     w, h = out_wh
     gen = imageio_ffmpeg.read_frames(
-        path, output_params=["-vf", f"fps={sample_fps},scale={w}:{h}"]
+        path, input_params=["-ss", f"{start_s:.3f}"] if start_s else None,
+        output_params=(["-t", f"{duration_s:.3f}"] if duration_s else []) + ["-vf", f"fps={sample_fps},scale={w}:{h}"],
     )
     try:
         next(gen)  # metadata
