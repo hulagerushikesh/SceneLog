@@ -113,3 +113,24 @@ def test_tracks_cut_by_video_start_or_end_are_ignored():
     cands = propose([car, at_start, at_end], FRAME, clip_len_s=20)
     assert not [c for c in cands if c.kind == "person_exits_vehicle" and c.person_track_id == 2]
     assert not [c for c in cands if c.kind == "person_enters_vehicle" and c.person_track_id == 3]
+
+
+PICKUP = RuleConfig(rejoin_s=8.0, rejoin_heights=2.0, rejoin_vehicle=True, max_end_speed=0.75, vehicle_margin=0.1)
+
+
+def test_person_who_stops_at_the_door_and_vanishes_gets_in():
+    car = car_track(1, [600.0] * 100)
+    walk = list(500.0 + 8.0 * np.arange(15)) + [612.0] * 10  # walks up, stands, vanishes
+    t = 2.0 + np.arange(len(walk)) / FPS
+    xs = np.asarray(walk)
+    person = Track(2, "person", t, np.stack([xs, np.full_like(xs, 480.0), xs + 40, np.full_like(xs, 600.0)], axis=1))
+    enters = [c for c in propose([car, person], FRAME, 20, PICKUP) if c.kind == "person_enters_vehicle"]
+    assert len(enters) == 1
+
+
+def test_person_walking_behind_a_car_is_not_getting_in():
+    car = car_track(1, [600.0] * 100)
+    before = person_track(2, t0=2.0, n=20, x=500.0, dx=8.0)  # still walking when hidden
+    after = person_track(3, t0=7.0, n=20, x=760.0, dx=8.0)  # comes out on the other side
+    cands = propose([car, before, after], FRAME, 20, PICKUP)
+    assert not [c for c in cands if c.kind in ("person_enters_vehicle", "person_exits_vehicle")]

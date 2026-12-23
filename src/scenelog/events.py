@@ -42,6 +42,24 @@ class RuleConfig:
     min_person_track_s: float = 1.0
     # Look this far around the person's first/last moment for a still vehicle.
     vehicle_time_slack_s: float = 1.0
+    # A broken person track is not a get-in/get-out: drop a "gets in" when
+    # another person track starts within rejoin_s after, closer than
+    # rejoin_heights person heights (and a "gets out" when one ended just
+    # before, nearby). 0 turns this off (phase-1 behaviour).
+    rejoin_s: float = 0.0
+    rejoin_heights: float = 1.0
+    # Several get-ins (or get-outs) at the same vehicle within merge_s are one
+    # moment: the first get-out and the last get-in are kept. 0 turns it off.
+    merge_s: float = 0.0
+    # Someone walking behind a car vanishes and comes back on its other side:
+    # with this on, a track picking up anywhere in the same grown vehicle box
+    # within rejoin_s also counts as a break.
+    rejoin_vehicle: bool = False
+    # Getting in or out happens standing at the door: drop it when the person
+    # moves faster than this many own heights per second over the last (or
+    # first) end_window_s. 0 turns it off.
+    max_end_speed: float = 0.0
+    end_window_s: float = 1.0
 
 
 @dataclass
@@ -188,6 +206,48 @@ def _still_vehicle_near(
     return best
 
 
+def _rejoined(p: Track, idx: int, persons: list[Track], cfg: RuleConfig, vbox=None) -> bool:
+    """True when ``p``'s end (idx -1) or start (idx 0) is a track break: another
+    person track picks up (or left off) close by in place and time, or, with
+    ``vbox`` given, anywhere in that grown vehicle box."""
+    box = p.boxes[idx]
+    t = float(p.times[idx])
+    feet = np.array([(box[0] + box[2]) / 2, box[3]])
+    reach = cfg.rejoin_heights * (box[3] - box[1])
+    for q in persons:
+        if q is p:
+            continue
+        j = 0 if idx == -1 else -1  # the other track's start after an end, or end before a start
+        tq = float(q.times[j])
+        gap = tq - t if idx == -1 else t - tq
+        if not (0 <= gap <= cfg.rejoin_s):
+            continue
+        qb = q.boxes[j]
+        qf = np.array([(qb[0] + qb[2]) / 2, qb[3]])
+        if float(np.hypot(*(qf - feet))) <= reach:
+            return True
+        if vbox is not None:
+            bw, bh = vbox[2] - vbox[0], vbox[3] - vbox[1]
+            m = cfg.vehicle_margin
+            if vbox[0] - m * bw <= qf[0] <= vbox[2] + m * bw and vbox[1] - m * bh <= qf[1] <= vbox[3] + m * bh:
+                return True
+    return False
+
+
+def _end_speed(p: Track, idx: int, window_s: float) -> float:
+    """How fast the person moves near the track's end (idx -1) or start (idx 0),
+    in own heights per second."""
+    t = p.times[idx]
+    sel = (p.times >= t - window_s) if idx == -1 else (p.times <= t + window_s)
+    if sel.sum() < 2:
+        return 0.0
+    b, ts = p.boxes[sel], p.times[sel]
+    feet = np.stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]], axis=1)
+    h = float(np.median(b[:, 3] - b[:, 1])) or 1.0
+    span = float(ts[-1] - ts[0]) or 1.0
+    return float(np.hypot(*(feet[-1] - feet[0]))) / h / span
+
+
 def person_vehicle_events(
     persons: list[Track], vehicles: list[Track], frame_wh: tuple[int, int],
     clip_len_s: float, cfg: RuleConfig,
@@ -211,10 +271,30 @@ def person_vehicle_events(
             if hit is None:
                 continue
             v, vbox = hit
+            if cfg.rejoin_s > 0 and _rejoined(p, idx, persons, cfg, vbox if cfg.rejoin_vehicle else None):
+                continue
+            if cfg.max_end_speed > 0 and _end_speed(p, idx, cfg.end_window_s) > cfg.max_end_speed:
+                continue
             out.append(Candidate(kind, t, v.track_id, p.track_id,
                                  vehicle_box=tuple(float(x) for x in vbox),
                                  person_box=tuple(float(x) for x in pbox)))
+    if cfg.merge_s > 0:
+        out = _merge(out, cfg.merge_s)
     return out
+
+
+def _merge(cands: list[Candidate], window_s: float) -> list[Candidate]:
+    """One candidate per burst of the same kind at the same vehicle."""
+    kept: list[Candidate] = []
+    for c in sorted(cands, key=lambda c: c.time_s):
+        last = next((k for k in reversed(kept) if k.kind == c.kind
+                     and k.vehicle_track_id == c.vehicle_track_id), None)
+        if last is not None and c.time_s - last.time_s <= window_s:
+            if c.kind == "person_enters_vehicle":  # keep the last get-in
+                kept[kept.index(last)] = c
+            continue
+        kept.append(c)
+    return kept
 
 
 def propose(

@@ -1,0 +1,13 @@
+{
+  "_about": "Get-in/get-out settings for the school-pickup test (planning/SCHOOL_PICKUP.md), frozen 2026-12-23 on the tuning clips only, before the test was run. No setting reached both 70% bars on tuning (best: 73% found at 32% real, or 69% real at 42% found), so the most balanced one was chosen (largest F1): 50% found, 62% real on tuning (13 of 26 found, 13 of 21 logged real). Tuning reference: MEVA labels.",
+  "settings": {
+    "rejoin_s": 8.0,
+    "rejoin_heights": 2.0,
+    "rejoin_vehicle": true,
+    "min_person_track_s": 1.0,
+    "vehicle_margin": 0.1,
+    "max_end_speed": 0.75,
+    "merge_s": 0.0
+  },
+  "tuning_score": {"labelled": 26, "logged": 21, "matched": 13, "found": 0.5, "real": 0.619}
+}
