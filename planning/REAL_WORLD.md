@@ -73,8 +73,8 @@ The order goes from what already works toward what is hardest, so each step
 reuses the last one.
 
 **From 24 December to 6 January** all five jobs move into one app; see
-[the two-week product plan](TWO_WEEK_PLAN.md) (drafted 2026-12-23, waiting for
-the owner's yes).
+[the two-week product plan](TWO_WEEK_PLAN.md) (approved by the owner on
+2026-12-23).
 
 ## Order of work
 

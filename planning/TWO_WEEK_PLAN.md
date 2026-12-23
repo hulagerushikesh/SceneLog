@@ -1,6 +1,7 @@
 # SceneLog: the two-week product plan (24 December to 6 January)
 
-**Drafted 2026-12-23. Status: waiting for the owner's yes.** 12 working days
+**Drafted and approved by the owner on 2026-12-23 ("Approve the plan"), with
+small warehouses as the first customer.** 12 working days
 of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 11–15 January. Cost: ₹0.
 
