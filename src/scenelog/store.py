@@ -18,7 +18,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2
 REMATCH_S = 5.0
 FIELDS = ("start_s", "end_s", "direction", "what", "removed")  # what a person may correct
 
@@ -44,6 +44,13 @@ CREATE TABLE clicks (
   id INTEGER PRIMARY KEY, alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
   useful INTEGER NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL);
 """
+JOBS = """
+CREATE TABLE jobs (
+  id INTEGER PRIMARY KEY, camera_id INTEGER NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
+  scene TEXT NOT NULL, video TEXT NOT NULL, started TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'waiting',
+  done INTEGER NOT NULL DEFAULT 0, parts INTEGER, note TEXT, added_at TEXT NOT NULL);
+"""
+CHANGES = {1: SCHEMA, 2: JOBS}  # what each version added; an older file is brought up step by step
 
 
 def _now() -> str:
@@ -57,11 +64,9 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys = ON")
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            with self.db:
-                self.db.executescript(SCHEMA)
-                self.db.execute(f"PRAGMA user_version = {VERSION}")
-        elif version != VERSION:
+        for v in range(version + 1, VERSION + 1):
+            self.db.executescript(f"BEGIN; {CHANGES[v]} PRAGMA user_version = {v}; COMMIT;")
+        if version > VERSION:
             raise ValueError(f"{self.path.name} was made by another version of SceneLog ({version}, not {VERSION})")
 
     def close(self) -> None:
@@ -84,6 +89,18 @@ class Store:
                 (camera_id, date, start_s, end_s, json.dumps(sources), _now()))
         return self.db.execute("SELECT id FROM recordings WHERE camera_id = ? AND date = ? AND start_s = ?",
                                (camera_id, date, start_s)).fetchone()[0]
+
+    # -- videos to read --------------------------------------------------------------
+    def add_job(self, camera_id: int, scene: dict, video: str, started: str) -> int:
+        """Put a video in line to be read; it keeps the drawing it was added with."""
+        with self.db:
+            return self.db.execute("INSERT INTO jobs (camera_id, scene, video, started, added_at) VALUES (?, ?, ?, ?, ?)",
+                                   (camera_id, json.dumps(scene), video, started, _now())).lastrowid
+
+    def jobs(self) -> list[dict]:
+        rows = self.db.execute("SELECT j.*, c.name AS camera FROM jobs j JOIN cameras c ON c.id = j.camera_id "
+                               "ORDER BY j.id DESC").fetchall()
+        return [dict(r) | {"scene": json.loads(r["scene"])} for r in rows]
 
     # -- entries -------------------------------------------------------------------
     def save_entries(self, recording_id: int, entries: list[dict]) -> list[int]:

@@ -54,6 +54,27 @@
   .cam h3 { margin:0; font-size:18px; line-height:1.4; }
   .cam p { margin:4px 0 0; color:var(--ink-2); max-width:65ch; }
   .days { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .main { min-height:44px; padding:0 20px; border:1px solid var(--accent); border-radius:8px; background:var(--accent); color:var(--on-accent); font-weight:600; }
+  .main:hover { filter:brightness(1.1); }
+  button:disabled { opacity:.6; cursor:default; }
+  [hidden] { display:none !important; }
+  .step { padding:0 0 32px; }
+  .step h2 { margin:0 0 4px; font-size:18px; color:var(--ink); }
+  .step p { margin:0 0 16px; color:var(--ink-2); max-width:65ch; }
+  .row { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; }
+  .row input[type=text] { width:14em; } .row input[type=date], .row input[type=time] { width:auto; } .row input[type=number] { width:6em; }
+  .row .tick { display:flex; flex-direction:row; align-items:center; gap:8px; min-height:44px; font-size:16px; color:var(--ink); }
+  .tick input { width:20px; height:20px; min-height:0; margin:0; accent-color:var(--accent); }
+  .video { display:grid; gap:4px; width:100%; text-align:left; padding:12px 16px; margin-top:8px; border:1px solid var(--edge); border-radius:8px; background:var(--surface); }
+  .video:hover { background:var(--sunk); }
+  .video b { overflow-wrap:anywhere; }
+  .board { position:relative; background:#0f1519; border-radius:8px; overflow:hidden; line-height:0; }
+  .board img { width:100%; height:auto; display:block; }
+  .board svg { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; touch-action:none; }
+  .board svg [data-i] { cursor:grab; outline-offset:0; }
+  .slide { flex:1 1 240px; } .slide input { width:100%; min-height:24px; padding:0; border:0; accent-color:var(--accent); }
+  .place { padding:16px 0; border-top:1px solid var(--rule); display:grid; gap:12px; }
+  #trouble { color:var(--warn); font-weight:500; margin:16px 0 0; }
   footer.wrap { padding-top:48px; padding-bottom:32px; font-size:14px; color:var(--ink-3); }
   dialog { width:min(960px, 94vw); padding:0; border:0; border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 4px 8px rgba(0,0,0,.06), 0 12px 24px rgba(0,0,0,.12); }
   dialog::backdrop { background:rgba(12,18,22,.6); }
@@ -94,6 +115,48 @@
   </div>
   <p id="answer" aria-live="polite"></p>
   <div id="list"></div>
+  <div id="setup" hidden>
+    <section class="step" id="s-pick">
+      <h2>1. Choose the video</h2>
+      <p>Put the video file in SceneLog's folder, then choose it here. It is not sent anywhere.</p>
+      <div class="row"><button class="plain" type="button" id="folder">Open the folder</button><button class="plain" type="button" id="again">Look again</button></div>
+      <div id="videos"></div>
+    </section>
+    <div id="s-draw" hidden>
+      <section class="step">
+        <h2>2. Draw where to look</h2>
+        <p id="how"></p>
+        <div class="board" id="board"><img id="still" alt="A still from the video, to draw on"><svg id="svg" role="group" aria-label="Your drawing"></svg></div>
+        <div class="row" style="margin-top:12px">
+          <button class="plain" type="button" id="undo">Undo last corner</button>
+          <button class="plain" type="button" id="corner">Add a corner</button>
+          <button class="plain" type="button" id="swap">Swap in and out</button>
+          <label class="slide">Show another moment<input type="range" id="at" min="0" step="1"></label>
+        </div>
+      </section>
+      <section class="step">
+        <h2>3. Name it</h2>
+        <p>Each place gets its own lines in the diary.</p>
+        <div id="places"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="plain" type="button" id="more-area">Add an area</button>
+          <button class="plain" type="button" id="more-line">Add a line</button>
+        </div>
+      </section>
+      <section class="step">
+        <h2>4. Which camera, and when</h2>
+        <p id="when-note"></p>
+        <div class="row">
+          <label>Camera<select id="which"></select></label>
+          <label id="new-name">Name<input type="text" id="cam-name" placeholder="Loading bay" maxlength="60" autocomplete="off"></label>
+          <label>Day<input type="date" id="day"></label>
+          <label>Filming started at<input type="time" id="time" step="1"></label>
+        </div>
+        <p id="trouble" role="alert"></p>
+        <div class="row" style="margin-top:16px"><button class="main" type="button" id="save">Save this camera</button><button class="plain" type="button" id="cancel">Cancel</button></div>
+      </section>
+    </div>
+  </div>
 </main>
 <footer class="wrap">Everything stays on this laptop. Heads are blurred wherever SceneLog finds a person; someone very small or far away can be missed.</footer>
 <dialog id="dlg" aria-labelledby="cap">
@@ -244,25 +307,34 @@ function alerts() {
     li.append(e ? shot(e, false) : el("div"), mid, acts); return li;
   });
 }
-function cameras() {
+async function cameras() {
+  let jobs = [];
+  try { jobs = (await ask("/api/jobs")).filter(j => j.state !== "done"); } catch (e) { return say(e.message, true); }
+  if (tab !== "cameras") return;
   const box = $("list"); box.replaceChildren();
-  say(cams.length ? `${many(cams.length, "camera")} in this diary.` : "");
+  say(cams.length ? `${many(cams.length, "camera")} in this diary.` : "No cameras yet. Add a video to start.");
+  const top = el("div", "days"); top.style.marginBottom = "24px"; top.append(start()); box.append(top);
   for (const c of cams) {
     const d = el("section", "cam"), days = el("div", "days");
     d.append(el("h3", "", c.name), el("p", "", `Watches ${c.places.map(p => p.name).join(", ")}.${c.rules.length ? ` Alerts: ${c.rules.join("; ")}.` : ""}`));
+    for (const j of jobs.filter(j => j.camera === c.name)) d.append(el("p", "", `${j.video}, filmed from ${j.started}. ${STATES[j.state] || j.state}`));
     for (const x of c.days) {
       const b = el("button", "plain", `${x.date} · ${many(x.lines, "line")}`); b.type = "button";
       b.onclick = async () => { $("camera").value = c.name; fillDays(x.date); show("diary"); await load(); }; days.append(b);
     }
-    d.append(days); box.append(d);
+    if (c.days.length) d.append(days);
+    box.append(d);
   }
 }
 function show(name) {
   if (name) tab = name;
   for (const b of document.querySelectorAll("nav button")) if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
-  $("controls").hidden = tab === "cameras"; $("controls").style.display = tab === "cameras" ? "none" : "";
+  const own = tab === "cameras" || tab === "setup";
+  $("controls").hidden = own; $("setup").hidden = tab !== "setup"; $("list").hidden = tab === "setup";
+  if (tab === "cameras" || tab === "setup") document.querySelector("nav [data-tab=cameras]").setAttribute("aria-current", "page");
   for (const n of document.querySelectorAll(".d")) n.style.display = tab === "diary" ? "" : "none";
-  if (!cams.length) { say(""); $("list").replaceChildren(el("p", "empty", "The diary is empty. Once a camera's video has been read, its vehicles appear here, line by line.")); return; }
+  if (tab === "setup") return setup();
+  if (!cams.some(c => c.days.length) && tab !== "cameras") { say(""); $("list").replaceChildren(el("p", "empty", "The diary is empty. Once a camera's video has been read, its vehicles appear here, line by line."), start()); return; }
   if (tab === "cameras") cameras(); else if (data) (tab === "diary" ? diary : alerts)();
 }
 function fillDays(pick) {
@@ -279,6 +351,138 @@ async function load() {  // the last camera or day picked wins, and nothing of t
     if (mine === turn) { data = got; show(); }
   } catch (e) { if (mine === turn) say(e.message, true); }
 }
+const start = () => { const b = el("button", "main", "Add a video"); b.type = "button"; b.onclick = () => show("setup"); return b; };
+const STATES = { waiting:"Waiting to be read." };
+
+// ---- adding a video: choose it, draw on a still, name the places ----
+const draw = { video:null, places:[], on:0 };
+const NS = "http://www.w3.org/2000/svg";
+const shape = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+const place = type => ({ type, name:"", points:[], flip:false, look:"vehicle", alert:false, minutes:30, from:"20:00", to:"06:00" });
+
+async function setup() {
+  say(""); $("s-draw").hidden = !draw.video; $("s-pick").hidden = !!draw.video;
+  if (draw.video) return;
+  let list;
+  try { list = (await ask("/api/videos")).videos; } catch (e) { return say(e.message, true); }
+  $("videos").replaceChildren(...(list.length ? list.map(v => {
+    const b = el("button", "video"); b.type = "button"; b.append(el("b", "", v.name));
+    b.append(el("span", "more", v.problem || `${long(v.seconds)} · ${v.size[0]}×${v.size[1]} · ${v.started ? "filmed from " + v.started.replace("T", ", ") : "start time not in the file"}`));
+    for (const n of v.notes || []) b.append(el("span", "more", n[0].toUpperCase() + n.slice(1) + "."));
+    b.disabled = !!v.problem; b.onclick = () => begin(v); return b;
+  }) : [el("p", "empty", "The folder is empty. Open it, drop a video in, then press Look again.")]));
+}
+function begin(v) {
+  Object.assign(draw, { video:v, places:[place("area")], on:0 });
+  $("which").replaceChildren(new Option("New camera", ""), ...cams.map(c => new Option(c.name, c.name)));
+  $("cam-name").value = ""; $("new-name").hidden = false; $("trouble").textContent = "";
+  $("day").value = v.started ? v.started.slice(0, 10) : ""; $("time").value = v.started ? v.started.slice(11, 19) : "";
+  $("when-note").textContent = v.started ? "The time comes from the video file. Change it if the camera's clock was wrong." : "The file does not say when filming started, so type it.";
+  $("at").max = Math.max(0, Math.floor(v.seconds) - 1); $("at").value = Math.min(60, Math.floor(v.seconds / 2));
+  $("svg").setAttribute("viewBox", `0 0 ${v.size[0]} ${v.size[1]}`); const b = $("board").style; b.aspectRatio = `${v.size[0]} / ${v.size[1]}`; b.maxWidth = `${Math.round(75 * v.size[0] / v.size[1])}vh`;
+  still(); setup(); fields(); paint(); window.scrollTo(0, 0);
+}
+function still() { $("still").src = `/setup/still.jpg?video=${encodeURIComponent(draw.video.name)}&at=${$("at").value}`; }
+const inPoint = p => {  // a point on the "in" side of a line
+  const [[ax, ay], [bx, by]] = p.points, n = Math.hypot(bx - ax, by - ay) || 1, k = p.flip ? -1 : 1, far = draw.video.size[0] / 14;
+  return [(ax + bx) / 2 + k * (by - ay) / n * far, (ay + by) / 2 - k * (bx - ax) / n * far];
+};
+function paint() {
+  const svg = $("svg"), W = draw.video.size[0], u = W / (svg.clientWidth || 900), held = document.activeElement?.dataset?.i;
+  svg.replaceChildren();
+  draw.places.forEach((p, n) => {
+    const on = n === draw.on, pts = p.points.join(" "), colour = on ? "#ffd84a" : "#d5dde2";
+    if (p.points.length > 1) for (const [c, w] of [["#10161a", 6], [colour, 3]])
+      svg.append(shape(p.type === "area" ? "polygon" : "polyline", { points:pts, stroke:c, "stroke-width":w * u, "stroke-linejoin":"round", fill:p.type === "area" && c === colour ? "rgba(255,216,74,.16)" : "none" }));
+    if (p.type === "line" && p.points.length === 2) {
+      const [a, b] = p.points, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], i = inPoint(p);
+      svg.append(shape("line", { x1:m[0], y1:m[1], x2:i[0], y2:i[1], stroke:colour, "stroke-width":3 * u }), shape("circle", { cx:i[0], cy:i[1], r:5 * u, fill:colour }));
+      const t = shape("text", { x:i[0] + 10 * u, y:i[1] + 6 * u, fill:colour, stroke:"#10161a", "stroke-width":4 * u, "paint-order":"stroke", "font-size":18 * u, "font-weight":600 }); t.textContent = "in"; svg.append(t);
+    }
+    if (on) p.points.forEach(([x, y], i) => {
+      const g = shape("g", { "data-i":i, tabindex:0, role:"button", "aria-label":`Corner ${i + 1}. Arrow keys move it, Delete removes it` });
+      g.append(shape("circle", { cx:x, cy:y, r:22 * u, fill:"transparent" }), shape("circle", { cx:x, cy:y, r:8 * u, fill:"#ffd84a", stroke:"#10161a", "stroke-width":2 * u })); svg.append(g);
+    });
+  });
+  if (held !== undefined) svg.querySelector(`[data-i="${held}"]`)?.focus();
+  const p = draw.places[draw.on], left = p.type === "line" ? 2 - p.points.length : 3 - p.points.length;
+  $("how").textContent = p.type === "area" ? `Click the corners of the ground to watch, one after another, such as a loading bay. ${left > 0 ? `At least ${many(left, "more corner")}.` : "Drag a corner to move it."}`
+    : `Click the two ends of a line right across the way in. ${left > 0 ? `${many(left, "end")} to go.` : "The arrow points in. Drag an end to move it."}`;
+  $("undo").disabled = !p.points.length; $("swap").hidden = p.type !== "line"; $("corner").disabled = p.type === "line" && left <= 0;
+}
+function fields() {
+  $("places").replaceChildren(...draw.places.map((p, n) => {
+    const d = el("div", "place"), one = el("div", "row"), two = el("div", "row");
+    const name = el("input"); name.type = "text"; name.value = p.name; name.maxLength = 60; name.placeholder = p.type === "area" ? "Bay 1" : "Main gate"; name.oninput = () => { p.name = name.value; };
+    const l1 = el("label", "", p.type === "area" ? "Area name" : "Line name"); l1.append(name);
+    const look = el("select"); look.append(new Option("Vehicles", "vehicle"), new Option("People", "person"), new Option("Vehicles and people", "both")); look.value = p.look; look.onchange = () => { p.look = look.value; };
+    const l2 = el("label", "", "Look for"); l2.append(look); one.append(l1, l2);
+    if (draw.places.length > 1) {
+      const pick = el("button", "plain", n === draw.on ? "Drawing this" : "Draw this"); pick.type = "button"; pick.setAttribute("aria-pressed", String(n === draw.on)); pick.onclick = () => { draw.on = n; fields(); paint(); };
+      const gone = el("button", "plain", "Remove"); gone.type = "button"; gone.onclick = () => { draw.places.splice(n, 1); draw.on = 0; fields(); paint(); }; one.append(pick, gone);
+    }
+    const tick = el("label", "tick"), box = el("input"); box.type = "checkbox"; box.checked = p.alert;
+    tick.append(box, p.type === "area" ? "Alert me when something stays longer than" : "Alert me when it is used between"); two.append(tick);
+    const small = (type, key, label) => { const i = el("input"); i.type = type; i.value = p[key]; i.disabled = !p.alert; i.setAttribute("aria-label", label); i.oninput = () => { p[key] = i.value; }; two.append(i); return i; };
+    const parts = p.type === "area" ? [small("number", "minutes", "Minutes")] : [small("time", "from", "From"), small("time", "to", "To")];
+    if (p.type === "area") { parts[0].min = 1; parts[0].max = 1440; two.append(el("span", "tick", "minutes")); }
+    box.onchange = () => { p.alert = box.checked; for (const i of parts) i.disabled = !p.alert; };
+    d.append(one, two); return d;
+  }));
+}
+const more = type => { draw.places.push(place(type)); draw.on = draw.places.length - 1; fields(); paint(); $("board").scrollIntoView({ block:"center" }); };
+{
+  const svg = $("svg"); let drag = null;
+  const at = ev => { const r = svg.getBoundingClientRect(), [w, h] = draw.video.size; return [Math.round(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * w), Math.round(Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) * h)]; };
+  const room = p => p.points.length < (p.type === "line" ? 2 : 24);
+  svg.onpointerdown = ev => {
+    const p = draw.places[draw.on], hit = ev.target.closest("[data-i]");
+    if (hit) drag = +hit.dataset.i; else if (room(p)) { p.points.push(at(ev)); drag = p.points.length - 1; } else return;
+    ev.preventDefault(); svg.setPointerCapture(ev.pointerId); paint();
+  };
+  svg.onpointermove = ev => { if (drag !== null) { draw.places[draw.on].points[drag] = at(ev); paint(); } };
+  svg.onpointerup = svg.onpointercancel = () => { drag = null; };
+  svg.onkeydown = ev => {
+    const i = ev.target.dataset?.i, p = draw.places[draw.on], step = ev.shiftKey ? 25 : 5; if (i === undefined) return;
+    const by = { ArrowLeft:[-step, 0], ArrowRight:[step, 0], ArrowUp:[0, -step], ArrowDown:[0, step] }[ev.key];
+    if (by) p.points[i] = p.points[i].map((v, k) => Math.min(draw.video.size[k], Math.max(0, v + by[k])));
+    else if (ev.key === "Delete" || ev.key === "Backspace") p.points.splice(i, 1); else return;
+    ev.preventDefault(); paint();
+  };
+  $("corner").onclick = () => { const p = draw.places[draw.on], [w, h] = draw.video.size; if (!room(p)) return; p.points.push([Math.round(w / 2 + 60 * p.points.length), Math.round(h / 2)]); paint(); svg.querySelector(`[data-i="${p.points.length - 1}"]`).focus(); };
+}
+$("undo").onclick = () => { draw.places[draw.on].points.pop(); paint(); };
+$("swap").onclick = () => { const p = draw.places[draw.on]; p.flip = !p.flip; paint(); };
+$("at").onchange = still; $("more-area").onclick = () => more("area"); $("more-line").onclick = () => more("line");
+$("still").onerror = () => { $("trouble").textContent = "The still could not be made. Choose another moment, or another video."; };
+$("again").onclick = setup; $("folder").onclick = () => ask("/api/open-folder", {}).catch(e => say(e.message, true));
+$("cancel").onclick = () => { draw.video = null; show("cameras"); };
+$("which").onchange = () => {  // a camera that has not moved can use its last drawing
+  const c = cams.find(x => x.name === $("which").value); $("new-name").hidden = !!c; if (!c) return;
+  const old = c.drawing, [w, h] = draw.video.size; if (old.size && (old.size[0] !== w || old.size[1] !== h)) return;
+  draw.places = old.places.map(p => {
+    const n = Object.assign(place(p.type), { name:p.name, points:(p.line || p.polygon).map(x => x.slice()), look:(p.look_for || []).length > 1 ? "both" : (p.look_for || ["vehicle"])[0] });
+    if (p.line) { const i = inPoint(n), [a, b] = p.line, side = q => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]); n.flip = side(i) * side(p.in_point) < 0; }
+    const r = (old.rules || []).find(r => r.place === p.name && (r.type === "stay_longer" || r.type === "closed"));
+    if (r) Object.assign(n, { alert:true }, r.type === "closed" ? { from:r.from.slice(0, 5), to:r.to.slice(0, 5) } : { minutes:r.minutes });
+    return n;
+  });
+  draw.on = 0; fields(); paint();
+};
+$("save").onclick = async () => {
+  $("trouble").textContent = ""; $("save").disabled = true;
+  const places = draw.places.map(p => ({ type:p.type, name:p.name, look_for:p.look === "both" ? ["vehicle", "person"] : [p.look],
+    ...(p.type === "area" ? { polygon:p.points } : { line:p.points, in_point:p.points.length === 2 ? inPoint(p) : [0, 0] }),
+    alert:!p.alert ? null : p.type === "area" ? { minutes:+p.minutes } : { from:p.from, to:p.to } }));
+  try {
+    await ask("/api/setup", { video:draw.video.name, at:+$("at").value, camera:$("which").value || $("cam-name").value, existing:!!$("which").value, places,
+      started:$("day").value && $("time").value ? `${$("day").value}T${$("time").value}` : null });
+    draw.video = null; cams = await ask("/api/cameras"); show("cameras"); window.scrollTo(0, 0);
+  } catch (e) { $("trouble").textContent = e.message; }
+  $("save").disabled = false;
+};
+window.addEventListener("resize", () => { if (draw.video && tab === "setup") paint(); });
+
 let current = null;
 function play(e, end) {
   current = e; const v = $("vid"), url = `/media/${e.id}/${end ? "end" : "start"}.mp4?v=${named(e)}`;
@@ -302,7 +506,8 @@ $("clear").onclick = () => { for (const i of ["around", "from", "to"]) $(i).valu
 (async () => {
   try { cams = await ask("/api/cameras"); } catch (e) { say(e.message, true); return; }
   if (!cams.length) return show();
-  $("camera").replaceChildren(...cams.map(c => new Option(c.name, c.name))); fillDays(); await load();
+  const read = cams.filter(c => c.days.length); if (!read.length) return show();
+  $("camera").replaceChildren(...read.map(c => new Option(c.name, c.name))); fillDays(); await load();
 })();
 </script>
 </body>

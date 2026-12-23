@@ -72,3 +72,27 @@ def test_wrong_requests_get_a_clear_answer(app):
     assert app("GET", "/media/../../etc/passwd")[0].status == 404
     assert app("POST", "/api/correct", {"entry": 99, "field": "end_s", "value": 1}, **MINE)[0].status == 400
     assert app("POST", "/api/click", {"alert": 99, "useful": True}, **MINE)[0].status == 404
+
+
+def test_saving_a_drawing_puts_the_video_in_line(tmp_path, monkeypatch):
+    import numpy as np
+
+    import scenelog.app as appmod
+    from scenelog.phone import VideoFacts
+
+    facts = VideoFacts("a.mov", 1920, 1080, 3600.0, "hevc", 30.0, False, 0, False, None)
+    monkeypatch.setattr(appmod, "facts_of", lambda p: facts)
+    monkeypatch.setattr(appmod, "picture", lambda p, at: np.zeros((1080, 1920, 3), np.uint8))
+    s = Store(tmp_path / "s.db")
+    busy = {"id": "busy", "name": "Busy", "type": "busy", "count": 3, "minutes": 2, "place": "gate"}
+    s.camera("Yard", {"places": [], "rules": [busy]})
+    up = appmod.Setup(tmp_path / "in", tmp_path / "views", tmp_path / "stills", None)
+    (tmp_path / "in/a.mov").write_bytes(b"x")
+    body = {"video": "a.mov", "camera": "yard", "started": "2026-12-30T09:00:00", "places": [
+        {"type": "line", "name": "gate", "line": [[600, 380], [600, 560]], "in_point": [300, 470]}]}
+    with pytest.raises(appmod.SetupProblem, match="already a camera"):
+        up.save(s, body)
+    up.save(s, body | {"existing": True})
+    (job,) = s.jobs()
+    assert (job["camera"], job["started"], job["state"]) == ("Yard", "2026-12-30 09:00:00", "waiting")
+    assert job["scene"]["rules"] == [busy] and np.load(job["scene"]["home_view"]).shape == (90, 160)

@@ -6,7 +6,7 @@ gate-log crossings without ``event`` are crossings), ``dir``, ``colour`` and,
 when there is more than one place, ``place``. A rule with ``place`` only looks
 at events there.
 
-* ``closed``: any crossing between ``from`` and ``to``.
+* ``closed``: any crossing between ``from`` and ``to`` (past midnight when ``to`` is earlier).
 * ``busy``: the crossing that makes ``count`` crossings within ``minutes``;
   no new busy alert until the count in that window drops below ``count``.
 * ``watch``: a crossing with the given colour (and direction, if set).
@@ -48,7 +48,8 @@ def alerts(events: list[dict], rules: list[dict], muted: set[str] | None = None)
         raised: list[tuple[int, float]] = []
         if kind == "closed":
             a, b = clock_s(rule["from"]), clock_s(rule["to"])
-            raised = [(i, events[i]["s"]) for i in cross if a <= events[i]["s"] <= b]
+            raised = [(i, events[i]["s"]) for i in cross
+                      if (a <= events[i]["s"] <= b if a <= b else events[i]["s"] >= a or events[i]["s"] <= b)]
         elif kind == "watch":
             raised = [(i, events[i]["s"]) for i in cross if events[i].get("colour") == rule["colour"]
                       and (not rule.get("dir") or events[i]["dir"] == rule["dir"])]

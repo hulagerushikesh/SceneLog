@@ -13,11 +13,15 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
+import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from .setup import SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
 
 PAGE = Path(__file__).with_name("app_page.html")
@@ -102,7 +106,69 @@ def day(store: Store, camera: str, date: str) -> dict:
                        for a, b in s.get("paused", [])]}
 
 
-def make_handler(store_path: Path, pictures: Pictures):
+class Setup:
+    """The folder new videos go in, and stills to draw on (heads blurred, like every other picture)."""
+
+    def __init__(self, folder: Path, views: Path, stills: Path, detector_path: str | None):
+        self.folder, self.views, self.stills, self.detector_path = Path(folder), Path(views), Path(stills), detector_path
+        for d in (self.folder, self.views, self.stills):
+            d.mkdir(parents=True, exist_ok=True)
+        self._detector = None
+        self._lock = threading.Lock()
+
+    def still(self, name: str, at_s: float) -> Path:
+        import cv2
+
+        from .media import blurred
+        from .redact import boxes_from_detector
+        from .tracking import make_detector
+
+        path = pick(self.folder, name)
+        out = self.stills / f"setup_{path.stem}_{path.stat().st_mtime_ns}_{int(at_s)}.jpg"
+        with self._lock:
+            if not out.exists():
+                if not self.detector_path or not Path(self.detector_path).exists():
+                    raise Problem(500, "The people finder is missing, so heads cannot be blurred")
+                self._detector = self._detector or make_detector(self.detector_path, chip="cpu")
+                rgb = picture(path, at_s)
+                bgr = blurred(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), boxes_from_detector(self._detector, rgb))
+                cv2.imwrite(str(out), bgr, [cv2.IMWRITE_JPEG_QUALITY, 88])
+        return out
+
+    def save(self, store: Store, body: dict) -> int:
+        """Keep the camera with its drawing and home view, and put the video in line to be read."""
+        import numpy as np
+        from PIL import Image
+
+        from .tracking import VideoInfo, detect_size
+        from .view import edges
+
+        path = pick(self.folder, body["video"])
+        facts = facts_of(path)
+        scene, started = scene_from(body, (facts.width, facts.height)), start_of(body, facts)
+        cams = {c["name"].lower(): c for c in store.cameras()}
+        old = cams.get(scene["camera"].lower())
+        if old:
+            if not body.get("existing"):
+                raise SetupProblem("There is already a camera with this name. Choose it from the list, or use another name")
+            scene["camera"] = old["name"]
+            places = {p["name"] for p in scene["places"]}  # alerts the drawing screen does not offer are kept
+            scene["rules"] += [r for r in old["scene"].get("rules", [])
+                               if r["type"] not in ("stay_longer", "closed") and r.get("place") in places]
+        small = detect_size(VideoInfo(facts.width, facts.height, facts.fps, facts.duration_s), 640)  # what a run looks at
+        still = Image.fromarray(picture(path, float(body.get("at") or 0)))
+        view = self.views / f"{re.sub(r'[^a-z0-9]+', '-', scene['camera'].lower()).strip('-') or 'camera'}-{time.time_ns()}.npy"
+        np.save(view, edges(np.asarray(still.resize(small, Image.BILINEAR))))
+        scene["home_view"] = str(view.resolve())
+        return store.add_job(store.camera(scene["camera"], scene), scene, str(path.resolve()), started.isoformat(sep=" "))
+
+    def show_folder(self) -> None:
+        if sys.platform != "darwin":
+            raise Problem(501, f"Open this folder yourself: {self.folder.resolve()}")
+        subprocess.run(["open", str(self.folder.resolve())], check=False)
+
+
+def make_handler(store_path: Path, pictures: Pictures, setup: Setup):
     class Handler(BaseHTTPRequestHandler):
         server_version, sys_version = "SceneLog", ""
 
@@ -156,7 +222,15 @@ def make_handler(store_path: Path, pictures: Pictures):
             if url.path == "/api/cameras":
                 return self._json([{"name": c["name"], "days": c["days"], "places": [
                     {"name": p["name"], "type": p["type"]} for p in c["scene"].get("places", [])],
-                    "rules": [r["name"] for r in c["scene"].get("rules", [])]} for c in store.cameras()])
+                    "rules": [r["name"] for r in c["scene"].get("rules", [])],
+                    "drawing": {k: c["scene"].get(k) for k in ("size", "places", "rules")}} for c in store.cameras()])
+            if url.path == "/api/videos":
+                return self._json({"videos": videos(setup.folder)})
+            if url.path == "/setup/still.jpg":
+                return self._file(setup.still(q["video"], float(q.get("at", 0))), "image/jpeg")
+            if url.path == "/api/jobs":
+                return self._json([{k: j[k] for k in ("id", "camera", "started", "state", "done", "parts", "note")}
+                                   | {"video": Path(j["video"]).name} for j in store.jobs()])
             if url.path == "/api/day":
                 return self._json(day(store, q["camera"], q["date"]))
             m = MEDIA.match(url.path)
@@ -192,6 +266,10 @@ def make_handler(store_path: Path, pictures: Pictures):
                 store.correct(int(body["entry"]), body["field"], body["value"], "owner")
             elif self.path == "/api/undo":
                 store.undo(int(body["entry"]))
+            elif self.path == "/api/setup":
+                return self._json({"ok": True, "job": setup.save(store, body)})
+            elif self.path == "/api/open-folder":
+                setup.show_folder()
             else:
                 raise Problem(404, "There is no such page")
             self._json({"ok": True})
@@ -199,8 +277,9 @@ def make_handler(store_path: Path, pictures: Pictures):
     return Handler
 
 
-def make_server(store_path: Path, port: int = 8780) -> ThreadingHTTPServer:
+def make_server(store_path: Path, port: int = 8780, detector: str | None = None) -> ThreadingHTTPServer:
     store_path = Path(store_path)
     Store(store_path).close()  # made now if new, and refused now if from another version
     pictures = Pictures(store_path.with_suffix(".pictures"))
-    return ThreadingHTTPServer(("127.0.0.1", port), make_handler(store_path, pictures))
+    setup = Setup(store_path.with_suffix(".videos"), store_path.with_suffix(".views"), pictures.folder, detector)
+    return ThreadingHTTPServer(("127.0.0.1", port), make_handler(store_path, pictures, setup))

@@ -1,0 +1,161 @@
+"""Set up a camera from the app: choose a video, look at a still, draw where to look.
+
+Turns what was drawn on the still into the same scene settings the runs have
+always used (``scenelog.scene``), and says in plain words what is wrong when a
+drawing cannot work. Stills shown for drawing have heads blurred too.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from .alerts import clock_s
+from .phone import VideoFacts, video_facts
+
+VIDEO = {".mov", ".mp4", ".m4v", ".avi", ".mkv"}
+KINDS = {"vehicle", "person"}
+MIN_LINE_PX, MIN_AREA_SHARE, MAX_POINTS, MAX_PLACES = 40, 0.002, 24, 8
+
+
+class SetupProblem(ValueError):
+    """Something the person can fix; the text is shown as it is."""
+
+
+@lru_cache(maxsize=200)
+def _facts(path: str, changed: int, size: int) -> VideoFacts:
+    return video_facts(path)
+
+
+def facts_of(path: Path) -> VideoFacts:
+    st = path.stat()
+    return _facts(str(path), st.st_mtime_ns, st.st_size)
+
+
+def videos(folder: Path) -> list[dict]:
+    """The videos in the folder, newest first, with what matters before drawing."""
+    files = [p for p in Path(folder).iterdir()
+             if p.suffix.lower() in VIDEO and p.is_file() and not p.name.startswith(".")]
+    out = []
+    for p in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True):
+        one = {"name": p.name, "gb": round(p.stat().st_size / 1e9, 2)}
+        try:
+            f = facts_of(p)
+        except Exception:  # noqa: BLE001 - a half-copied or damaged file must not hide the others
+            out.append(one | {"problem": "This file cannot be read. If it is still being copied, look again in a moment."})
+            continue
+        # the length warning is about testing with 6 visits, not about using the app
+        notes = [w for w in f.warnings if not w.startswith("the video is only")]
+        out.append(one | {"minutes": round(f.duration_s / 60, 1), "seconds": f.duration_s, "size": [f.width, f.height],
+                          "started": f.started.isoformat(timespec="seconds") if f.started else None, "notes": notes})
+    return out
+
+
+def pick(folder: Path, name: str) -> Path:
+    """The named video; only files directly in the folder can be asked for."""
+    p = Path(folder) / name
+    if p.name != name or name.startswith(".") or p.suffix.lower() not in VIDEO or not p.is_file():
+        raise SetupProblem("That video is no longer in the folder")
+    return p
+
+
+def picture(path: Path, at_s: float) -> np.ndarray:
+    """One full-size RGB picture, turned the right way up."""
+    from .tracking import frames
+
+    f = facts_of(path)
+    at = min(max(0.0, at_s), max(0.0, f.duration_s - 1))
+    got = next(frames(str(path), 1.0, (f.width, f.height), start_s=at, duration_s=1.5), None)
+    if got is None:
+        raise SetupProblem("No picture could be read at that moment; choose another")
+    return got
+
+
+def _crosses(p, q, r, s) -> bool:
+    def side(a, b, c):
+        return np.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+    return side(p, q, r) * side(p, q, s) < 0 and side(r, s, p) * side(r, s, q) < 0
+
+
+def _points(raw, size, what: str) -> list[list[float]]:
+    pts = [[float(x), float(y)] for x, y in raw]
+    if any(not (0 <= x <= size[0] and 0 <= y <= size[1]) for x, y in pts):
+        raise SetupProblem(f"{what} goes outside the picture")
+    return pts
+
+
+def _place(d: dict, size) -> dict:
+    name = str(d.get("name", "")).strip()[:60]
+    if not name:
+        raise SetupProblem("Give every place a name, such as bay 1 or main gate")
+    look = sorted(set(d.get("look_for") or ["vehicle"]))
+    if not set(look) <= KINDS:
+        raise SetupProblem("SceneLog can look for vehicles and people")
+    if d.get("type") == "line":
+        pts = _points(d.get("line", []), size, name)
+        if len(pts) != 2 or np.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) < MIN_LINE_PX:
+            raise SetupProblem(f"Draw {name} as a line with two ends, right across the way in")
+        (ax, ay), (bx, by) = pts
+        ix, iy = (float(v) for v in d["in_point"])
+        if abs((bx - ax) * (iy - ay) - (by - ay) * (ix - ax)) < MIN_LINE_PX:
+            raise SetupProblem(f"Say which side of {name} is in")
+        return {"name": name, "type": "line", "line": pts, "in_point": [ix, iy], "look_for": look,
+                "in_word": "in", "out_word": "out"}
+    if d.get("type") != "area":
+        raise SetupProblem("A place is an area or a line")
+    pts = _points(d.get("polygon", []), size, name)
+    if not 3 <= len(pts) <= MAX_POINTS:
+        raise SetupProblem(f"{name} needs at least 3 corners" if len(pts) < 3 else f"{name} has too many corners")
+    n = len(pts)
+    if any(_crosses(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n]) for i in range(n) for j in range(i + 1, n)):
+        raise SetupProblem(f"The sides of {name} cross each other; drag a corner until they do not")
+    x, y = np.array(pts).T
+    if abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2 < MIN_AREA_SHARE * size[0] * size[1]:
+        raise SetupProblem(f"{name} is too small to see anything stop in it")
+    return {"name": name, "type": "area", "polygon": pts, "look_for": look}
+
+
+def _rule(d: dict, place: dict, i: int) -> list[dict]:
+    a = d.get("alert") or {}
+    if place["type"] == "area" and a.get("minutes"):
+        minutes = float(a["minutes"])
+        if not 0 < minutes <= 24 * 60:
+            raise SetupProblem("An alert time must be between 1 minute and 24 hours")
+        return [{"id": f"long_{i}", "name": f"In {place['name']} over {minutes:g} minutes", "type": "stay_longer",
+                 "minutes": minutes, "place": place["name"]}]
+    if place["type"] == "line" and a.get("from") and a.get("to"):
+        if not all(re.fullmatch(r"\d{2}:\d{2}", str(a[k])) for k in ("from", "to")) or clock_s(a["from"]) == clock_s(a["to"]):
+            raise SetupProblem("Give the alert hours as two different times, like 20:00 and 06:00")
+        return [{"id": f"hours_{i}", "name": f"{place['name']} used between {a['from']} and {a['to']}", "type": "closed",
+                 "from": a["from"], "to": a["to"], "place": place["name"]}]
+    return []
+
+
+def scene_from(body: dict, size: tuple[int, int]) -> dict:
+    """The camera's scene settings from what was drawn; ``SetupProblem`` when it cannot work."""
+    camera = str(body.get("camera", "")).strip()[:60]
+    if not camera:
+        raise SetupProblem("Give the camera a name, such as Loading bay")
+    drawn = body.get("places") or []
+    if not 1 <= len(drawn) <= MAX_PLACES:
+        raise SetupProblem("Draw at least one place to watch" if not drawn else "That is too many places for one camera")
+    places = [_place(d, size) for d in drawn]
+    if len({p["name"].lower() for p in places}) < len(places):
+        raise SetupProblem("Two places have the same name")
+    rules = [r for i, (d, p) in enumerate(zip(drawn, places, strict=True), 1) for r in _rule(d, p, i)]
+    return {"camera": camera, "size": [int(size[0]), int(size[1])], "places": places, "rules": rules}
+
+
+def start_of(body: dict, facts: VideoFacts) -> dt.datetime:
+    """When filming started: what the person typed, else what the file says."""
+    try:
+        typed = dt.datetime.fromisoformat(body["started"]) if body.get("started") else None
+    except ValueError:
+        typed = None
+    start = typed or facts.started
+    if start is None:
+        raise SetupProblem("Give the day and time when filming started")
+    return start.replace(tzinfo=None)
