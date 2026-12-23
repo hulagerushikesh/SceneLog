@@ -20,6 +20,12 @@ def test_crossings_and_visits_become_diary_lines_with_their_alerts():
     assert bay["alerts"] == [{"rule": "long", "name": "Stayed long", "s": 40631.0}]
 
 
+def test_a_long_visit_hidden_for_a_while_still_raises_its_alert():
+    pieces = [STAY | {"end_s": 40571.0, "duration": 60.0}, STAY | {"s": 40651.0, "start_s": 40651.0, "duration": 60.0}]
+    (bay,) = entries_from(pieces, [VISIT], RULES)  # neither piece is 2 minutes long, the visit is
+    assert [a["s"] for a in bay["alerts"]] == [40631.0]
+
+
 def test_without_a_visit_log_stays_are_shown():
     assert [e["kind"] for e in entries_from([STAY], None, [])] == ["stay"]
 

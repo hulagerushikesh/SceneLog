@@ -5,6 +5,17 @@ small warehouses as the first customer.** 12 working days
 of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 11–15 January. Cost: ₹0.
 
+## Where we are (updated 2026-12-23)
+
+- **Gate 1: yes.** The faster chip gives the same answers with no heat warning
+  ([result](../docs/FAST_CHIP_RESULT.md)).
+- **Built early:** D1 to D7, so the app already goes from video to diary,
+  alerts and daily report. The owner has not tried it yet.
+- **R2 started:** vehicles are found well; small, far people are the gap
+  ([by size](../docs/MISSED_BY_SIZE.md)).
+- **Left:** the rest of R2, R3 to R6, D8 privacy, D9 live camera, D10 clean
+  start. The freed days go to testing, not to more features.
+
 ## 1. The plan in one minute
 
 - **Today SceneLog is a set of tested parts that only run from typed

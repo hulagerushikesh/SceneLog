@@ -31,11 +31,17 @@ def entries_from(events: list[dict], visits: list[dict] | None, rules: list[dict
         out.append({"place": v["place"], "kind": "visit", "what": v["kind"], "start_s": v["start_s"],
                     "end_s": v["end_s"], "arrival_seen": v["arrived"], "leaving_seen": v["departed"],
                     "detail": {k: v[k] for k in ("box", "end_box", "clip") if k in v} | {"clip_s": v["time_s"]}})
+    # An area's stays come in pieces when a vehicle is hidden for a while; a visit is the whole of it.
+    # So "longer than 30 minutes" is asked of the visits wherever there is a visit log.
+    if visits is not None:
+        events = [e for e in events if e["event"] == "cross"] + [
+            {"event": "stay", "place": v["place"], "s": v["start_s"], "start_s": v["start_s"], "end_s": v["end_s"],
+             "duration": v["end_s"] - v["start_s"], "line": i} for i, v in enumerate(visits, len(out) - len(visits))]
+    lines = list(out)
     for a in alerts(events, rules):
         src = events[a["index"]]
-        home = next((x for x in out if x["place"] == src["place"] and (
-            x["start_s"] == src["s"] if src["event"] == "cross" else
-            x["kind"] != "crossing" and x["start_s"] <= a["s"] <= x["end_s"])), None)
+        home = lines[src["line"]] if "line" in src else next(
+            (x for x in lines if x["place"] == src["place"] and x["start_s"] == src["s"]), None)
         if home is not None and all(b["rule"] != a["rule"] for b in home.setdefault("alerts", [])):
             home["alerts"].append({"rule": a["rule"], "name": a["name"], "s": a["s"]})
     return sorted(out, key=lambda x: x["start_s"])

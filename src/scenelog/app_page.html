@@ -414,7 +414,7 @@ function reading(j, box = el("div", "job")) {
   const said = JSON.stringify(j); if (box.dataset.said === said) return box;
   const held = box.contains(document.activeElement) ? document.activeElement.textContent : null;
   const left = j.parts && j.part_s ? (j.parts - j.done) * j.part_s : null, parts = j.parts ? `${j.done} of ${j.parts} parts done` : "";
-  const state = { waiting:"Waiting to be read", running:parts ? `Reading, ${parts}${left ? `, about ${long(Math.max(60, left))} left` : ""}` : "Starting to read",
+  const state = { waiting:"Waiting to be read", running:j.parts && j.done >= j.parts ? "Every part is read. Writing the diary" : parts ? `Reading, ${parts}${left ? `, about ${long(Math.max(60, left))} left` : ""}` : "Starting to read",
     resting:`Resting until ${j.note} so the laptop stays cool, ${parts}`, paused:`Paused${parts ? ", " + parts : ""}`, failed:j.note || "Reading stopped with an error" }[j.state] || j.state;
   box.dataset.said = said; box.dataset.job = j.id; box.replaceChildren(el("p", "", `${j.video}, filmed from ${j.started}`), el("p", j.state === "failed" ? "flag" : "", state));
   if (j.parts) { const bar = el("progress"); bar.max = j.parts; bar.value = j.done; bar.setAttribute("aria-label", `Reading ${j.video}`); box.append(bar); }

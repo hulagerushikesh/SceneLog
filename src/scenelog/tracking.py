@@ -76,7 +76,7 @@ def detect_size(info: VideoInfo, input_size: int) -> tuple[int, int]:
 
 
 CHIPS = ("cpu", "graphics")
-DEFAULT_CHIP = "cpu"
+DEFAULT_CHIP = "graphics"  # same answers, over four times faster (docs/FAST_CHIP_RESULT.md)
 
 
 def detector_session(model_path: str, chip: str | None = None):
