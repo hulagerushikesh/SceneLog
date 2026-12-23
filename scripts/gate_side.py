@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from scenelog.gate import Gate, GateConfig, gate_log  # noqa: E402
 from scenelog.meva import Clip  # noqa: E402
-from scenelog.tracking import Detections, detect_clip, track_detections  # noqa: E402
+from scenelog.tracking import Detections, detect_clip, gate_tracker_config, track_detections  # noqa: E402
 from scenelog.view import off_view_spans, view_scores  # noqa: E402
 
 VIEW_THRESHOLD = 0.3  # home-view match below this = camera looking elsewhere (docs/GATE_TUNING.md)
@@ -42,19 +42,6 @@ TEST_CLIPS = [  # fixed in planning/GATE_LOG.md before any counting
     "2018-03-15.15-10-00.15-15-00.school.G336",
     "2018-03-15.15-05-00.15-10-00.school.G336",
 ]
-
-
-def gate_tracker_config():
-    """ByteTracker settings for the gate log, fixed on the tuning clips.
-
-    The default motion gate refuses a new track's second sighting when a
-    vehicle moves far between frames (a car passing close to the camera moves
-    over 100 pixels per frame at 5 frames per second), so passing cars were
-    never tracked. The gate log turns that gate off.
-    """
-    from visiontrack import TrackerConfig
-
-    return TrackerConfig(use_mahalanobis_gating=False)
 
 
 def clips_for(role: str, gates: dict) -> list[str]:

@@ -26,10 +26,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from build_gate_search import ASPECT, THUMB_W, blurred, context_box, write_clip  # noqa: E402
 from gate_side import gate_tracker_config  # noqa: E402
 from scenelog.alerts import alerts  # noqa: E402
 from scenelog.colour import vehicle_colour  # noqa: E402
+from scenelog.media import ASPECT, THUMB_W, blurred, context_box, write_clip  # noqa: E402
 from scenelog.meva import Clip  # noqa: E402
 from scenelog.redact import boxes_from_tracks  # noqa: E402
 from scenelog.scene import load_scene  # noqa: E402

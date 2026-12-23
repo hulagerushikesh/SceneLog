@@ -32,7 +32,9 @@ def main() -> int:
     args = ap.parse_args()
     store = Store(args.store)
     for name, scene, run in PAST:
-        _, n = remember_run(store, ROOT / "runs" / run, load_scene(ROOT / f"selection/scenes/{scene}.json"), name)
+        _, n = remember_run(store, ROOT / "runs" / run, load_scene(ROOT / f"selection/scenes/{scene}.json"), name,
+                            videos=sorted((ROOT.parent / "scenelog-data").glob("meva-video-*")),
+                            dets=[ROOT / "runs/gate_dets", ROOT / "runs/bay_dets"])
         print(json.dumps({"camera": name, "run": run, "diary_lines": n}))
     print(json.dumps({"diary_lines": len(store.diary()), "alerts": len(store.alerts())}))
     store.close()

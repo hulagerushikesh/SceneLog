@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SceneLog</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#f4f6f7; --surface:#fcfdfd; --sunk:#e9edef;
+    --ink:#182025; --ink-2:#4a565e; --ink-3:#66727a;
+    --rule:rgba(24,32,37,.10); --edge:#84919a;
+    --accent:#14577f; --accent-soft:#e0edf5; --on-accent:#fcfdfd;
+    --in:#17683f; --warn:#7a4d00; --warn-soft:#fbf0d6;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; padding:0 24px; }
+  header.wrap { padding-top:24px; }
+  main.wrap { padding-top:16px; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:16px 24px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:20px; line-height:1.3; letter-spacing:-.01em; }
+  nav { display:flex; gap:4px; }
+  nav button { border:0; background:none; min-height:44px; padding:0 16px; border-radius:8px; color:var(--ink-2); font-weight:500; }
+  nav button:hover { background:var(--sunk); }
+  nav button[aria-current="page"] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  button, input, select { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  button:active { transform:scale(.98); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .controls { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end; padding:8px 0 16px; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:14px; color:var(--ink-2); }
+  input, select { min-height:44px; padding:0 12px; border:1px solid var(--edge); border-radius:8px; background:var(--surface); color:var(--ink); font-size:16px; }
+  input { width:7em; font-variant-numeric:tabular-nums; }
+  .plain { min-height:44px; padding:0 16px; border:1px solid var(--edge); border-radius:8px; background:var(--surface); font-weight:500; }
+  .plain:hover { background:var(--sunk); }
+  .plain[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  #answer { margin:0 0 24px; font-size:18px; line-height:1.5; max-width:60ch; }
+  #answer.warn { background:var(--warn-soft); color:var(--warn); padding:12px 16px; border-radius:8px; }
+  h2 { margin:32px 0 8px; font-size:14px; font-weight:600; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  ol { list-style:none; margin:0; padding:0; }
+  .line { display:grid; grid-template-columns:112px 1fr auto; gap:16px; align-items:center; padding:12px 0; border-top:1px solid var(--rule); }
+  .shot { position:relative; width:112px; height:70px; padding:0; border:0; border-radius:6px; overflow:hidden; background:var(--sunk); }
+  .shot img { width:100%; height:100%; object-fit:cover; display:block; }
+  .shot:disabled { cursor:default; }
+  .none { font-size:12px; line-height:1.4; color:var(--ink-2); padding:8px; }
+  .what { font-weight:600; }
+  .what time { font-variant-numeric:tabular-nums; margin-right:8px; }
+  .more { font-size:14px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .flag { font-size:14px; color:var(--warn); font-weight:500; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .empty { padding:48px 0; max-width:52ch; color:var(--ink-2); }
+  .cam { padding:16px 0; border-top:1px solid var(--rule); }
+  .cam h3 { margin:0; font-size:18px; line-height:1.4; }
+  .cam p { margin:4px 0 0; color:var(--ink-2); max-width:65ch; }
+  .days { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  footer.wrap { padding-top:48px; padding-bottom:32px; font-size:14px; color:var(--ink-3); }
+  dialog { width:min(960px, 94vw); padding:0; border:0; border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 4px 8px rgba(0,0,0,.06), 0 12px 24px rgba(0,0,0,.12); }
+  dialog::backdrop { background:rgba(12,18,22,.6); }
+  .screen { position:relative; background:#0f1519; aspect-ratio:16/9; }
+  video { width:100%; height:100%; display:block; }
+  #wait { position:absolute; inset:0; display:grid; place-items:center; color:#dfe6ea; padding:24px; text-align:center; }
+  #wait[hidden] { display:none; }
+  .bar { display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:16px; }
+  .bar .acts { margin-left:auto; }
+  @media (max-width:640px) {
+    .wrap { padding:0 16px; }
+    .line { grid-template-columns:96px 1fr; }
+    .shot { width:96px; height:60px; }
+    .line .acts { grid-column:1 / -1; justify-content:flex-start; }
+    nav button { padding:0 12px; }
+  }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="top">
+    <h1>SceneLog</h1>
+    <nav aria-label="Sections">
+      <button type="button" data-tab="diary">Diary</button>
+      <button type="button" data-tab="alerts">Alerts</button>
+      <button type="button" data-tab="cameras">Cameras</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="controls" id="controls">
+    <label>Camera<select id="camera"></select></label>
+    <label>Day<select id="date"></select></label>
+    <label class="d">Around<input id="around" placeholder="11:30" inputmode="numeric" autocomplete="off"></label>
+    <label class="d">From<input id="from" placeholder="11:00" inputmode="numeric" autocomplete="off"></label>
+    <label class="d">To<input id="to" placeholder="12:00" inputmode="numeric" autocomplete="off"></label>
+    <button class="plain d" id="clear" type="button">Clear</button>
+  </div>
+  <p id="answer" aria-live="polite"></p>
+  <div id="list"></div>
+</main>
+<footer class="wrap">Everything stays on this laptop. Heads are blurred wherever SceneLog finds a person; someone very small or far away can be missed.</footer>
+<dialog id="dlg" aria-labelledby="cap">
+  <div class="screen"><video id="vid" controls playsinline></video><div id="wait">Getting the clip ready…</div></div>
+  <div class="bar"><span id="cap"></span><div class="acts">
+    <button class="plain" id="first" type="button">Arriving</button>
+    <button class="plain" id="last" type="button">Leaving</button>
+    <button class="plain" id="close" type="button">Close</button></div></div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+const secs = s => { const m = /^\s*(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*$/.exec(s || ""); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0) : null; };
+const clock = x => { const t = Math.floor(x); return [t / 3600, t / 60 % 60, t % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":"); };
+const long = s => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s / 60) % 60} min`;
+const many = (n, one, more) => `${n} ${n === 1 ? one : more || one + "s"}`;
+let cams = [], data = null, tab = "diary";
+
+async function ask(url, body) {
+  let r;
+  try { r = await fetch(url, body ? { method:"POST", headers:{ "Content-Type":"application/json", "X-SceneLog":"1" }, body:JSON.stringify(body) } : {}); }
+  catch (e) { throw new Error("SceneLog is not running. Start it again, then reload this page."); }
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "SceneLog could not answer that.");
+  return j;
+}
+const say = (text, warn) => { $("answer").textContent = text; $("answer").className = warn ? "warn" : ""; };
+
+function title(e) {
+  const thing = e.what === "person" ? "Person" : e.what ? e.what[0].toUpperCase() + e.what.slice(1) : "Vehicle";
+  if (e.kind === "crossing") return `${thing} went ${e.word || e.direction}`;
+  if (e.arrival_seen === 0 && e.leaving_seen === 0) return `${thing} was here`;
+  if (e.kind === "visit" && e.arrival_seen && e.leaving_seen) return `${thing} stayed ${long(e.end_s - e.start_s)}`;
+  if (e.kind === "visit") return e.arrival_seen ? `${thing} arrived` : `${thing} left`;
+  return `${thing} stopped for ${long(e.end_s - e.start_s)}`;
+}
+function details(e) {
+  if (e.kind === "crossing") return e.place;
+  if (e.kind === "stay") return `${e.place} · until ${clock(e.end_s)}`;
+  const came = e.arrival_seen ? `Arrived ${clock(e.start_s)}` : e.from_start ? "Already here when the video began" : `Arrival not seen (first noticed ${clock(e.start_s)})`;
+  const ends = data.covered.length && e.end_s >= Math.max(...data.covered.map(c => c[1])) - 15;
+  const went = e.leaving_seen ? `left ${clock(e.end_s)}` : ends ? "still here when the video ended" : `leaving not seen (last noticed ${clock(e.end_s)})`;
+  return `${came} · ${went}`;
+}
+const named = e => encodeURIComponent([data.camera, data.date, e.place, e.start_s]);  // so a kept picture is never shown for another moment
+// Pictures are made one by one the first time they are seen. Asking for a few at a time keeps
+// the browser free to answer clicks meanwhile (it allows only six requests at once).
+const waiting = []; let busy = 0;
+const seen = new IntersectionObserver(all => {
+  for (const x of all) if (x.isIntersecting) { seen.unobserve(x.target); waiting.push(x.target); }
+  fetchPictures();
+}, { rootMargin:"200px" });
+function fetchPictures() {
+  while (busy < 3 && waiting.length) {
+    const i = waiting.shift(); if (!i.isConnected) continue;
+    const done = () => { busy--; fetchPictures(); };
+    busy++; i.addEventListener("load", done, { once:true }); i.addEventListener("error", done, { once:true });
+    i.src = i.dataset.src;
+  }
+}
+function shot(e, end) {
+  const b = el("button", "shot"); b.type = "button";
+  if (!e.picture) { b.disabled = true; b.append(el("div", "none", "No video kept")); return b; }
+  b.setAttribute("aria-label", `Play the clip: ${title(e)}, ${clock(e.start_s)}`);
+  const i = el("img"); i.alt = ""; i.dataset.src = `/media/${e.id}/${end ? "end" : "start"}.jpg?v=${named(e)}`;
+  i.onerror = () => { i.remove(); b.append(el("div", "none", "No picture")); };
+  seen.observe(i); b.append(i); b.onclick = () => play(e, end); return b;
+}
+function line(e) {
+  const li = el("li", "line"), mid = el("div");
+  const onlyLeft = e.kind === "visit" && !e.arrival_seen && e.leaving_seen;
+  const what = el("div", "what"); what.append(el("time", "", clock(onlyLeft ? e.end_s : e.start_s)), title(e));
+  mid.append(what, el("div", "more", details(e)));
+  for (const a of e.alerts) mid.append(el("div", "flag", `Alert: ${a}`));
+  if (e.corrected_by) mid.append(el("div", "more", "Corrected by a person"));
+  li.append(shot(e, onlyLeft), mid); return li;
+}
+function grouped(rows, at, make) {
+  const box = $("list"); box.replaceChildren(); let hour = null, ol;
+  for (const r of rows) {
+    const h = Math.floor(at(r) / 3600);
+    if (h !== hour) { hour = h; ol = el("ol"); box.append(el("h2", "", `${String(h).padStart(2, "0")}:00`), ol); }
+    ol.append(make(r));
+  }
+}
+function unwatched(a, b) {
+  const out = []; let t = a;
+  for (const [c0, c1] of data.covered.slice().sort((x, y) => x[0] - y[0])) {
+    if (c1 <= t) continue; if (c0 > b) break;
+    if (c0 > t + 2) out.push(`${clock(t)}–${clock(Math.min(c0, b))} (no video)`);
+    t = Math.max(t, c1); if (t >= b) break;
+  }
+  if (t + 2 < b) out.push(`${clock(t)}–${clock(b)} (no video)`);
+  for (const [p, q] of data.paused) if (q > a && p < b) out.push(`${clock(Math.max(a, p))}–${clock(Math.min(b, q))} (camera turned away)`);
+  return out;
+}
+const shownAt = e => e.kind === "visit" && !e.arrival_seen && e.leaving_seen ? e.end_s : e.start_s;
+
+function diary() {
+  if (!data) return;
+  const typed = ["around", "from", "to"].filter(i => $(i).value.trim());
+  const bad = typed.filter(i => secs($(i).value) === null);
+  const ar = secs($("around").value), f = secs($("from").value), t = secs($("to").value);
+  let lo = null, hi = null;
+  if (ar !== null) { lo = ar - 120; hi = ar + 120; } else if (f !== null || t !== null) { lo = f ?? 0; hi = t ?? 86399; }
+  let rows = data.entries.slice();
+  if (lo !== null) rows = rows.filter(e => (e.kind === "crossing" ? e.start_s : e.end_s) >= lo && e.start_s <= hi);
+  rows.sort((a, b) => shownAt(a) - shownAt(b));
+  if (bad.length) say("Type a time as hours and minutes, like 11:30.", true);
+  else if (lo === null) {
+    const spans = []; for (const [a, b] of data.covered) { const s = spans[spans.length - 1]; if (s && a <= s[1] + 2) s[1] = Math.max(s[1], b); else spans.push([a, b]); }
+    say(`${many(rows.length, "line")} in the diary. The video covers ${spans.map(([a, b]) => `${clock(a).slice(0, 5)}–${clock(b).slice(0, 5)}`).join(" and ")}.`);
+  } else {
+    const when = ar !== null ? `within 2 minutes of ${clock(ar).slice(0, 5)}` : `between ${clock(lo).slice(0, 5)} and ${clock(hi).slice(0, 5)}`;
+    const visits = rows.filter(e => e.kind === "visit"), count = (list, word) => list.length ? `${list.length} ${word}` : "";
+    const came = visits.filter(e => e.arrival_seen && e.start_s >= lo), went = visits.filter(e => e.leaving_seen && e.end_s <= hi);
+    const parts = [count(rows.filter(e => e.kind === "crossing" && e.direction === "in"), "went in"),
+      count(rows.filter(e => e.kind === "crossing" && e.direction !== "in"), "went out"),
+      count(rows.filter(e => e.kind === "stay"), "stopped"), count(came, "arrived"), count(went, "left"),
+      count(visits.filter(e => !came.includes(e) && !went.includes(e)), "parked there, not seen arriving or leaving then")];
+    let text = rows.length ? `Yes, ${when}: ${parts.filter(Boolean).join(", ")}.` : `Nothing in the diary ${when}.`;
+    const g = ar !== null || (f !== null && t !== null) ? unwatched(lo, hi) : [];
+    if (g.length) text += ` Not watched: ${g.join(", ")}.`;
+    say(text, g.length > 0);
+  }
+  grouped(rows, shownAt, line);
+}
+function alerts() {
+  if (!data) return;
+  const byId = new Map(data.entries.map(e => [e.id, e]));
+  const rows = data.alerts;
+  if (!rows.length) { say("No alerts on this day."); $("list").replaceChildren(el("p", "empty", "Alerts come from the camera's rules, such as a vehicle after closing time or one that stays too long.")); return; }
+  const count = () => { const left = rows.filter(a => a.useful === null).length; say(`${many(rows.length, "alert")}. ${left ? `${left} not marked yet. Your marks are kept, so alerts can learn from them.` : "All marked."}`); };
+  count();
+  grouped(rows, a => a.s, a => {
+    const e = byId.get(a.entry_id), li = el("li", "line"), mid = el("div"), what = el("div", "what");
+    what.append(el("time", "", clock(a.s)), a.name); mid.append(what, el("div", "more", e ? `${title(e)} · ${e.place}` : ""));
+    const acts = el("div", "acts");
+    for (const [word, v] of [["Useful", true], ["Not useful", false]]) {
+      const b = el("button", "plain", word); b.type = "button"; b.setAttribute("aria-pressed", String(a.useful === v));
+      b.onclick = async () => {
+        const before = a.useful; a.useful = v; for (const o of acts.children) o.setAttribute("aria-pressed", String(o === b)); count();
+        try { await ask("/api/click", { alert:a.id, useful:v }); }
+        catch (x) { a.useful = before; alerts(); say(x.message, true); }
+      };
+      acts.append(b);
+    }
+    li.append(e ? shot(e, false) : el("div"), mid, acts); return li;
+  });
+}
+function cameras() {
+  const box = $("list"); box.replaceChildren();
+  say(cams.length ? `${many(cams.length, "camera")} in this diary.` : "");
+  for (const c of cams) {
+    const d = el("section", "cam"), days = el("div", "days");
+    d.append(el("h3", "", c.name), el("p", "", `Watches ${c.places.map(p => p.name).join(", ")}.${c.rules.length ? ` Alerts: ${c.rules.join("; ")}.` : ""}`));
+    for (const x of c.days) {
+      const b = el("button", "plain", `${x.date} · ${many(x.lines, "line")}`); b.type = "button";
+      b.onclick = async () => { $("camera").value = c.name; fillDays(x.date); show("diary"); await load(); }; days.append(b);
+    }
+    d.append(days); box.append(d);
+  }
+}
+function show(name) {
+  if (name) tab = name;
+  for (const b of document.querySelectorAll("nav button")) if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  $("controls").hidden = tab === "cameras"; $("controls").style.display = tab === "cameras" ? "none" : "";
+  for (const n of document.querySelectorAll(".d")) n.style.display = tab === "diary" ? "" : "none";
+  if (!cams.length) { say(""); $("list").replaceChildren(el("p", "empty", "The diary is empty. Once a camera's video has been read, its vehicles appear here, line by line.")); return; }
+  if (tab === "cameras") cameras(); else if (data) (tab === "diary" ? diary : alerts)();
+}
+function fillDays(pick) {
+  const c = cams.find(x => x.name === $("camera").value);
+  $("date").replaceChildren(...c.days.map(d => new Option(d.date, d.date))); if (pick) $("date").value = pick;
+}
+let turn = 0;
+async function load() {  // the last camera or day picked wins, and nothing of the one before stays on screen
+  const mine = ++turn; data = null;
+  for (const i of $("list").querySelectorAll("img")) { i.onerror = null; i.src = ""; }  // stop pictures still being fetched
+  $("list").replaceChildren(); say("Opening the diary…");
+  try {
+    const got = await ask(`/api/day?camera=${encodeURIComponent($("camera").value)}&date=${encodeURIComponent($("date").value)}`);
+    if (mine === turn) { data = got; show(); }
+  } catch (e) { if (mine === turn) say(e.message, true); }
+}
+let current = null;
+function play(e, end) {
+  current = e; const v = $("vid"), url = `/media/${e.id}/${end ? "end" : "start"}.mp4?v=${named(e)}`;
+  $("wait").hidden = false; $("wait").textContent = "Getting the clip ready…"; v.src = url;
+  $("cap").textContent = `${title(e)} · ${clock(end ? e.end_s : e.start_s)}`;
+  const both = e.kind !== "crossing"; $("first").style.display = $("last").style.display = both ? "" : "none";
+  $("first").textContent = e.arrival_seen ? "Arriving" : "First seen"; $("last").textContent = e.leaving_seen ? "Leaving" : "Last seen";
+  $("first").setAttribute("aria-pressed", String(!end)); $("last").setAttribute("aria-pressed", String(!!end));
+  if (!$("dlg").open) $("dlg").showModal(); v.play().catch(() => {});
+}
+$("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; });
+$("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("wait").hidden = false; $("wait").textContent = "This clip could not be made. The video file may have moved."; } });
+$("first").onclick = () => play(current, false); $("last").onclick = () => play(current, true);
+$("close").onclick = () => $("dlg").close();
+$("dlg").addEventListener("close", () => { const v = $("vid"); v.pause(); v.removeAttribute("src"); v.load(); });
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(b.dataset.tab);
+$("camera").onchange = () => { fillDays(); load(); }; $("date").onchange = load;
+$("around").oninput = () => { if ($("around").value) $("from").value = $("to").value = ""; diary(); };
+for (const i of ["from", "to"]) $(i).oninput = () => { if ($(i).value) $("around").value = ""; diary(); };
+$("clear").onclick = () => { for (const i of ["around", "from", "to"]) $(i).value = ""; diary(); };
+(async () => {
+  try { cams = await ask("/api/cameras"); } catch (e) { say(e.message, true); return; }
+  if (!cams.length) return show();
+  $("camera").replaceChildren(...cams.map(c => new Option(c.name, c.name))); fillDays(); await load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+import http.client
+import json
+import threading
+
+import pytest
+
+from scenelog.app import make_server
+from scenelog.store import Store
+
+
+@pytest.fixture
+def app(tmp_path):
+    path = tmp_path / "scenelog.db"
+    s = Store(path)
+    rec = s.recording(s.camera("Yard", {"places": [{"name": "bay", "type": "area", "polygon": [[0, 0], [9, 0], [9, 9]]}]}),
+                      "2026-12-24", 36000.0, 39600.0, [{"name": "a", "start_s": 36000.0, "end_s": 39600.0, "paused": [[-1.0, 5.0]]}])
+    s.save_entries(rec, [{"place": "bay", "kind": "visit", "what": "vehicle", "start_s": 36100.0, "end_s": 37000.0,
+                          "arrival_seen": True, "leaving_seen": False, "detail": {"box": [1, 2, 3, 4]},
+                          "alerts": [{"rule": "long", "name": "Stayed long", "s": 36700.0}]}])
+    s.close()
+    server = make_server(path, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def ask(method, url, body=None, **headers):
+        c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+        c.request(method, url, json.dumps(body) if body is not None else None, headers)
+        r = c.getresponse()
+        data = r.read()
+        return r, json.loads(data) if r.headers["Content-Type"] == "application/json" else data
+
+    yield ask
+    server.shutdown()
+    server.server_close()
+
+
+DAY = "/api/day?camera=Yard&date=2026-12-24"
+MINE = {"X-SceneLog": "1"}
+
+
+def test_a_day_has_its_lines_alerts_and_watched_time(app):
+    _, d = app("GET", DAY)
+    (e,) = d["entries"]
+    assert (e["start_s"], e["arrival_seen"], e["leaving_seen"], e["alerts"], e["picture"]) == (36100.0, 1, 0, ["Stayed long"], False)
+    assert d["covered"] == [[36000.0, 39600.0]] and d["paused"] == [[36000.0, 36005.0]]
+
+
+def test_page_and_cameras_open(app):
+    r, page = app("GET", "/")
+    assert r.status == 200 and b"SceneLog" in page and "default-src 'none'" in r.headers["Content-Security-Policy"]
+    assert app("GET", "/api/cameras")[1][0]["days"] == [{"date": "2026-12-24", "lines": 1}]
+
+
+def test_a_click_and_a_correction_are_kept(app):
+    a = app("GET", DAY)[1]["alerts"][0]
+    assert app("POST", "/api/click", {"alert": a["id"], "useful": False}, **MINE)[0].status == 200
+    e = app("GET", DAY)[1]["entries"][0]
+    app("POST", "/api/correct", {"entry": e["id"], "field": "end_s", "value": 37020.0}, **MINE)
+    d = app("GET", DAY)[1]
+    assert d["alerts"][0]["useful"] is False
+    assert (d["entries"][0]["end_s"], d["entries"][0]["original"], d["entries"][0]["leaving_seen"]) == (37020.0, {"end_s": 37000.0}, 1)
+
+
+def test_other_sites_cannot_read_or_change_the_diary(app):
+    assert app("GET", DAY, Host="evil.example")[0].status == 403
+    a = app("GET", DAY)[1]["alerts"][0]
+    assert app("POST", "/api/click", {"alert": a["id"], "useful": True})[0].status == 403
+    assert app("GET", DAY)[1]["alerts"][0]["useful"] is None
+
+
+def test_wrong_requests_get_a_clear_answer(app):
+    assert app("GET", "/media/1/start.jpg")[0].status == 404
+    assert app("GET", "/media/../../etc/passwd")[0].status == 404
+    assert app("POST", "/api/correct", {"entry": 99, "field": "end_s", "value": 1}, **MINE)[0].status == 400
+    assert app("POST", "/api/click", {"alert": 99, "useful": True}, **MINE)[0].status == 404

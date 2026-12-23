@@ -18,14 +18,12 @@ import argparse
 import csv
 import datetime as dt
 import json
-import subprocess
 import sys
 import time
 from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -33,63 +31,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from gate_side import gate_tracker_config  # noqa: E402
 from scenelog.colour import vehicle_colour  # noqa: E402
+from scenelog.media import AFTER_S, ASPECT, BEFORE_S, THUMB_W, blurred, context_box, write_clip  # noqa: E402
 from scenelog.meva import Clip  # noqa: E402
-from scenelog.privacy import blur_heads  # noqa: E402
 from scenelog.redact import boxes_from_tracks  # noqa: E402
 from scenelog.stay import StayConfig, plan_crops  # noqa: E402
 from scenelog.tracking import Detections, track_detections  # noqa: E402
-
-BEFORE_S, AFTER_S, CLIP_FPS, CLIP_W = 4.0, 6.0, 10, 960
-THUMB_W, MIN_W, ASPECT = 480, 560, 1.6
-
-
-def context_box(box, fw, fh):
-    x1, y1, x2, y2 = box
-    w = min(max(MIN_W, (x2 - x1) * 2.2), fw, fh * ASPECT)
-    h = w / ASPECT
-    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-    left = min(max(0, cx - w / 2), fw - w)
-    top = min(max(0, cy - h / 2), fh - h)
-    return int(left), int(top), int(left + w), int(top + h)
-
-
-def blurred(frame_bgr: np.ndarray, persons) -> np.ndarray:
-    if not persons:
-        return frame_bgr
-    img = Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
-    return cv2.cvtColor(np.asarray(blur_heads(img, persons)), cv2.COLOR_RGB2BGR)
-
-
-def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: Path) -> None:
-    """``shapes``: lines (2 points) and areas (3+ points) to draw on the clip."""
-    w_out = CLIP_W
-    h_out = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) * w_out / cap.get(cv2.CAP_PROP_FRAME_WIDTH) / 2) * 2)
-    proc = subprocess.Popen(
-        ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24",
-         "-s", f"{w_out}x{h_out}", "-r", str(CLIP_FPS), "-i", "-", "-c:v", "libx264",
-         "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)],
-        stdin=subprocess.PIPE)
-    start = max(0.0, t0)
-    cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000.0)
-    t_next, step = start, 1.0 / CLIP_FPS
-    polys = [np.array(s, np.int32).reshape(-1, 1, 2) for s in shapes]
-    while t_next <= t1:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
-        if t + 0.5 / fps_src < t_next:
-            continue
-        frame = blurred(frame, boxes_from_tracks(tracks, t))
-        for p in polys:
-            cv2.polylines(frame, [p], len(p) > 2, (40, 40, 230), 3)
-        small = cv2.resize(frame, (w_out, h_out), interpolation=cv2.INTER_AREA)
-        proc.stdin.write(small.tobytes())
-        t_next += step
-    proc.stdin.close()
-    if proc.wait() != 0:
-        raise SystemExit(f"ffmpeg failed for {path}")
-
 
 PAGE = (ROOT / "scripts" / "gate_search_page.html")
 

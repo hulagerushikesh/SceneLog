@@ -48,11 +48,17 @@ def clip_span(clip: str) -> tuple[float, float]:
     return clock_s(c.start_time.strftime("%H:%M:%S")), end.hour * 3600 + end.minute * 60 + end.second
 
 
+def _find(clip: str, dirs: list, pattern: str) -> str | None:
+    return next((str(p.resolve()) for d in dirs for p in sorted(Path(d).glob(pattern.format(clip)))), None)
+
+
 def remember_run(store: Store, run: Path, scene: dict, camera: str | None = None,
-                 spans: list[tuple[float, float]] | None = None) -> tuple[int, int]:
+                 spans: list[tuple[float, float]] | None = None, videos: list = (), dets: list = ()) -> tuple[int, int]:
     """Save a run folder; returns (recording id, number of diary lines).
 
-    ``spans`` gives each clip's start and end when its name does not hold them (phone video)."""
+    ``spans`` gives each clip's start and end when its name does not hold them (phone video).
+    ``videos`` and ``dets`` are folders with the clips' video and saved detections, so the
+    app can show the moment (with heads blurred); without them a line has no picture."""
     run = Path(run)
     log = json.loads((run / "all_events.json").read_text())
     vis = json.loads((run / "visits.json").read_text())["visits"] if (run / "visits.json").exists() else None
@@ -61,7 +67,8 @@ def remember_run(store: Store, run: Path, scene: dict, camera: str | None = None
     for clip, (a, b) in zip(log["clips"], spans, strict=True):
         one = run / clip / "events.json"
         paused = json.loads(one.read_text()).get("paused", []) if one.exists() else []
-        sources.append({"name": clip, "start_s": a, "end_s": b, "paused": paused})
+        sources.append({"name": clip, "start_s": a, "end_s": b, "paused": paused,
+                        "video": _find(clip, videos, "{}*.avi"), "dets": _find(clip, dets, "{}.npz")})
     cam = store.camera(camera or log["camera"], scene)
     rec = store.recording(cam, log["date"], spans[0][0], spans[-1][1], sources)
     return rec, len(store.save_entries(rec, entries_from(log["events"], vis, scene.get("rules", []))))

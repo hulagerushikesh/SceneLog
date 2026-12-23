@@ -163,6 +163,40 @@ class Store:
                                    (entry_id,)).rowcount > 0
 
     # -- reading ---------------------------------------------------------------------
+    def cameras(self) -> list[dict]:
+        """Every camera with its scene and the days it has video for, newest day first."""
+        out = []
+        for c in self.db.execute("SELECT * FROM cameras ORDER BY name").fetchall():
+            days = self.db.execute(
+                "SELECT r.date, (SELECT count(*) FROM entries e JOIN recordings q ON q.id = e.recording_id "
+                "WHERE q.camera_id = r.camera_id AND q.date = r.date) AS lines FROM recordings r "
+                "WHERE r.camera_id = ? GROUP BY r.date ORDER BY r.date DESC", (c["id"],)).fetchall()
+            out.append({"name": c["name"], "scene": json.loads(c["scene"]), "days": [dict(d) for d in days]})
+        return out
+
+    def recordings(self, camera: str, date: str) -> list[dict]:
+        rows = self.db.execute("SELECT r.* FROM recordings r JOIN cameras c ON c.id = r.camera_id "
+                               "WHERE c.name = ? AND r.date = ? ORDER BY r.start_s", (camera, date)).fetchall()
+        return [dict(r) | {"sources": json.loads(r["sources"])} for r in rows]
+
+    def moment(self, entry_id: int, end: bool = False) -> dict | None:
+        """Where to look for a line's first (or last) moment: {video, dets, t, box, shapes},
+        ``t`` in seconds into that video; None when its video is not known."""
+        r = self.db.execute("SELECT e.start_s, e.end_s, e.detail, r.sources, c.scene FROM entries e "
+                            "JOIN recordings r ON r.id = e.recording_id JOIN cameras c ON c.id = r.camera_id "
+                            "WHERE e.id = ?", (entry_id,)).fetchone()
+        if r is None or (end and r["end_s"] is None):
+            return None
+        detail, s = json.loads(r["detail"]), r["end_s"] if end else r["start_s"]
+        box = detail.get("end_box") if end else detail.get("box")
+        src = [x for x in json.loads(r["sources"]) if x["start_s"] <= s <= x["end_s"] + 1 and x.get("video")]
+        if not src or not box:
+            return None
+        src = next((x for x in src if not end and x["name"] == detail.get("clip")), src[0])
+        shapes = [p.get("line") or p.get("polygon") for p in json.loads(r["scene"]).get("places", [])]
+        return {"video": src["video"], "dets": src.get("dets"), "t": s - src["start_s"], "box": box,
+                "shapes": [x for x in shapes if x]}
+
     def diary(self, camera: str | None = None, date: str | None = None, from_s: float | None = None,
               to_s: float | None = None, with_removed: bool = False) -> list[dict]:
         """Diary lines in time order, corrections applied. ``original`` holds SceneLog's own

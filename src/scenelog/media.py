@@ -1,0 +1,84 @@
+"""Pictures and short clips of a moment, with every person's head blurred.
+
+Used by the search and alerts pages (made in advance) and by the app (made
+when a diary line is opened, then kept).
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image
+
+from .privacy import blur_heads
+from .redact import boxes_from_tracks
+
+BEFORE_S, AFTER_S, CLIP_FPS, CLIP_W = 4.0, 6.0, 10, 960
+THUMB_W, MIN_W, ASPECT = 480, 560, 1.6
+
+
+def context_box(box, fw, fh):
+    """The part of the picture around ``box``, wide enough to see where it is."""
+    x1, y1, x2, y2 = box
+    w = min(max(MIN_W, (x2 - x1) * 2.2), fw, fh * ASPECT)
+    h = w / ASPECT
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    left = min(max(0, cx - w / 2), fw - w)
+    top = min(max(0, cy - h / 2), fh - h)
+    return int(left), int(top), int(left + w), int(top + h)
+
+
+def blurred(frame_bgr: np.ndarray, persons) -> np.ndarray:
+    if not persons:
+        return frame_bgr
+    img = Image.fromarray(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
+    return cv2.cvtColor(np.asarray(blur_heads(img, persons)), cv2.COLOR_RGB2BGR)
+
+
+def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: Path) -> None:
+    """``shapes``: lines (2 points) and areas (3+ points) to draw on the clip."""
+    w_out = CLIP_W
+    h_out = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) * w_out / cap.get(cv2.CAP_PROP_FRAME_WIDTH) / 2) * 2)
+    proc = subprocess.Popen(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24",
+         "-s", f"{w_out}x{h_out}", "-r", str(CLIP_FPS), "-i", "-", "-c:v", "libx264",
+         "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)],
+        stdin=subprocess.PIPE)
+    start = max(0.0, t0)
+    cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000.0)
+    t_next, step = start, 1.0 / CLIP_FPS
+    polys = [np.array(s, np.int32).reshape(-1, 1, 2) for s in shapes]
+    while t_next <= t1:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+        if t + 0.5 / fps_src < t_next:
+            continue
+        frame = blurred(frame, boxes_from_tracks(tracks, t))
+        for p in polys:
+            cv2.polylines(frame, [p], len(p) > 2, (40, 40, 230), 3)
+        small = cv2.resize(frame, (w_out, h_out), interpolation=cv2.INTER_AREA)
+        proc.stdin.write(small.tobytes())
+        t_next += step
+    proc.stdin.close()
+    if proc.wait() != 0:
+        raise SystemExit(f"ffmpeg failed for {path}")
+
+
+def write_thumb(cap, t: float, box, tracks, path: Path) -> bool:
+    """A picture of the moment ``t``, cut around ``box``; False when the frame cannot be read."""
+    cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000.0)
+    ok, frame = cap.read()
+    if not ok:
+        return False
+    frame = blurred(frame, boxes_from_tracks(tracks, t))
+    x1, y1, x2, y2 = context_box(box, frame.shape[1], frame.shape[0])
+    small = cv2.resize(frame[y1:y2, x1:x2], (THUMB_W, int(THUMB_W / ASPECT)), interpolation=cv2.INTER_AREA)
+    tmp = path.with_name(path.stem + ".part.jpg")
+    cv2.imwrite(str(tmp), small, [cv2.IMWRITE_JPEG_QUALITY, 82])
+    os.replace(tmp, path)
+    return True

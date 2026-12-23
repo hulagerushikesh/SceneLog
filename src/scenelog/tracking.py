@@ -162,6 +162,19 @@ class Detections:
         return cls(z["rows"], z["frame_times"])
 
 
+def gate_tracker_config():
+    """ByteTracker settings for the gate log, fixed on the tuning clips.
+
+    The default motion gate refuses a new track's second sighting when a
+    vehicle moves far between frames (a car passing close to the camera moves
+    over 100 pixels per frame at 5 frames per second), so passing cars were
+    never tracked. The gate log turns that gate off.
+    """
+    from visiontrack import TrackerConfig
+
+    return TrackerConfig(use_mahalanobis_gating=False)
+
+
 def track_detections(dets: Detections, config=None) -> list[Track]:
     """Run VisionTrack's ByteTracker over saved detections."""
     from visiontrack import ByteTracker, Detection, TrackerConfig
