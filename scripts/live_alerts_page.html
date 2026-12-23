@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SceneLog live alerts</title>
+<style>
+  :root { --ink:#1d2327; --muted:#5f6b73; --line:#dde3e7; --bg:#f6f8f9; --card:#fff;
+          --in:#1f7a4d; --inbg:#e5f4ec; --out:#1d5a96; --outbg:#e4eef8; --alert:#8a3b00; --newbg:#fff7e8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header, main, footer { max-width:760px; margin:0 auto; padding-left:16px; padding-right:16px; }
+  header { padding-top:18px; }
+  h1 { margin:0 0 4px; font-size:20px; }
+  .lede { margin:0 0 10px; color:var(--muted); }
+  #status { display:flex; align-items:center; gap:8px; padding:10px 12px; background:#fff; border:1px solid var(--line); border-radius:10px; font-size:14px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#9aa5ad; flex:none; }
+  .dot.on { background:#1f9d55; } .dot.late { background:#d97706; } .dot.off { background:#b42318; }
+  #muted { margin:10px 0; font-size:14px; color:var(--muted); }
+  #muted button { font-size:13px; padding:2px 8px; margin-left:6px; }
+  .rules { font-size:14px; color:var(--muted); margin:8px 0; padding-left:18px; }
+  .item { display:flex; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:10px; }
+  .item.new { background:var(--newbg); border-color:#f3c98b; }
+  .item img { width:200px; aspect-ratio:16/10; object-fit:cover; flex:none; background:#e9edf0; }
+  .info { padding:10px 12px 10px 0; display:flex; flex-direction:column; gap:6px; flex:1; }
+  .top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .when { font-weight:600; font-variant-numeric:tabular-nums; }
+  .rule { font-weight:600; color:var(--alert); }
+  .badge { font-size:12px; padding:2px 8px; border-radius:999px; }
+  .in { background:var(--inbg); color:var(--in); } .out { background:var(--outbg); color:var(--out); }
+  .col { background:#eef1f3; color:var(--muted); }
+  .delay { font-size:12px; color:var(--muted); }
+  .actions { display:flex; gap:8px; margin-top:auto; flex-wrap:wrap; }
+  button { font:inherit; font-size:14px; padding:8px 12px; border-radius:8px; border:1px solid #c3ccd2; background:#fff; cursor:pointer; }
+  button:focus-visible { outline:2px solid #3b82c4; outline-offset:1px; }
+  button.useful[aria-pressed=true] { background:var(--inbg); border-color:#9fd3b6; color:var(--in); }
+  .empty { color:var(--muted); padding:20px 0; }
+  footer { color:var(--muted); font-size:13px; padding:8px 16px 28px; }
+  @media (max-width:560px) { .item { flex-direction:column; } .item img { width:100%; } .info { padding:0 12px 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Live alerts &middot; camera <span id="cam"></span></h1>
+  <p class="lede">New alerts appear here by themselves, newest first. Keep this page open. <b>Not useful</b> hides an alert and stops alerts like it (same rule, colour and direction).</p>
+  <div id="status" role="status" aria-live="polite"><span class="dot" id="dot"></span><span id="stext">Connecting…</span></div>
+  <ul class="rules" id="rules"></ul>
+</header>
+<main>
+  <div id="muted"></div>
+  <div id="list" aria-live="polite"></div>
+</main>
+<footer>People's heads are blurred in every picture. Colours are a guess. Video: MEVA dataset (CC BY 4.0). Made with SceneLog.</footer>
+<script>
+const RULES = __RULES__;
+const CAMERA = "__CAMERA__";
+const $ = id => document.getElementById(id);
+const STORE = "scenelog-live-" + CAMERA;
+let state; try { state = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { state = {}; }
+state.muted = state.muted || []; state.useful = state.useful || [];
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
+let alerts = [], seen = null, fresh = new Set(), lastOk = 0, status = null;
+$("cam").textContent = CAMERA;
+$("rules").innerHTML = RULES.map(r => `<li>${esc(r.name)}${r.type === "closed" ? ` (${r.from.slice(0,5)}–${r.to.slice(0,5)})` : r.type === "busy" ? ` (${r.count} within ${r.minutes} minute${r.minutes > 1 ? "s" : ""})` : ""}</li>`).join("");
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+const id = a => a.thumb;
+function describe(key) { const [rule, colour, dir] = key.split("|"); const r = RULES.find(x => x.id === rule);
+  const what = [colour, dir ? `going ${dir}` : ""].filter(Boolean).join(" ");
+  return `${r ? r.name : rule}${what ? ": " + what : ""}`; }
+function render() {
+  const shown = alerts.filter(a => !state.muted.includes(a.key)).slice().reverse();
+  $("muted").innerHTML = state.muted.length ? "Muted: " + state.muted.map((k, i) =>
+    `<span>${esc(describe(k))}<button type="button" data-undo="${i}">Undo</button></span>`).join(" &middot; ") : "";
+  $("list").innerHTML = shown.length ? shown.map(a => { const u = state.useful.includes(id(a));
+    return `<div class="item${fresh.has(id(a)) ? " new" : ""}"><img src="${a.thumb}" alt="${esc(a.colour)} vehicle going ${a.dir} at ${a.clock}">
+    <div class="info"><div class="top"><span class="when">${a.clock}</span><span class="rule">${esc(a.name)}</span></div>
+    <div class="top"><span class="badge ${a.dir}">${a.dir === "in" ? "In" : "Out"}</span><span class="badge col">${esc(a.colour)}</span>
+    <span class="delay">alert ${a.delay_s} s after it happened</span></div>
+    <div class="actions"><button type="button" class="useful" aria-pressed="${u}" data-useful="${id(a)}">${u ? "Marked useful" : "Useful"}</button>
+    <button type="button" data-mute="${a.key}">Not useful: fewer like this</button></div></div></div>`; }).join("")
+    : `<p class="empty">${alerts.length ? "No alerts to show: the rest are muted." : "No alerts yet."}</p>`;
+}
+function showStatus() {
+  const gone = Date.now() - lastOk > 8000;
+  const dot = $("dot");
+  if (gone) { dot.className = "dot off"; $("stext").textContent = "Lost contact with SceneLog. Retrying…"; return; }
+  if (!status) return;
+  if (status.state === "finished") { dot.className = "dot"; $("stext").textContent = `Video finished at ${status.video_clock}. ${alerts.length} alert${alerts.length === 1 ? "" : "s"}.`; return; }
+  const late = status.behind_s > 10;
+  dot.className = "dot " + (late ? "late" : "on");
+  $("stext").textContent = `Watching · video time ${status.video_clock || "–"}` + (late ? ` · running ${Math.round(status.behind_s)} s behind` : "");
+}
+function ping() {
+  if (navigator.vibrate) navigator.vibrate(200);
+  try { const c = new (window.AudioContext || window.webkitAudioContext)(); const o = c.createOscillator();
+    o.frequency.value = 880; o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.15); } catch (e) {}
+}
+async function poll() {
+  try {
+    const [a, s] = await Promise.all([fetch("alerts.json", {cache: "no-store"}), fetch("status.json", {cache: "no-store"})]);
+    const list = await a.json(); status = await s.json(); lastOk = Date.now();
+    if (seen !== null && list.length > seen) {
+      const added = list.slice(seen).filter(x => !state.muted.includes(x.key));
+      added.forEach(x => fresh.add(id(x)));
+      if (added.length) { ping(); document.title = `(${added.length}) SceneLog live alerts`; }
+    }
+    if (seen === null || list.length !== alerts.length) { alerts = list; render(); }
+    seen = list.length;
+  } catch (e) {}
+  showStatus();
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-useful],[data-mute],[data-undo]"); if (!t) return;
+  if (t.dataset.useful) { const k = t.dataset.useful; state.useful = state.useful.includes(k) ? state.useful.filter(x => x !== k) : [...state.useful, k]; }
+  if (t.dataset.mute) { if (!state.muted.includes(t.dataset.mute)) state.muted.push(t.dataset.mute); }
+  if (t.dataset.undo !== undefined) state.muted.splice(+t.dataset.undo, 1);
+  fresh.clear(); document.title = "SceneLog live alerts";
+  save(); render();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "SceneLog live alerts"; });
+render(); poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>
