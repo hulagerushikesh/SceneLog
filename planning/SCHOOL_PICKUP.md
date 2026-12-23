@@ -1,7 +1,8 @@
 # School pickup: a log of people getting into and out of cars
 
-**Started 2026-12-23 at the owner's "go next". Status: plan written; test not
-run.** This is the school-pickup row of the aim in [REAL_WORLD.md](REAL_WORLD.md):
+**Started 2026-12-23 at the owner's "go next". Status: tested once,
+2026-12-23: does not work yet (3 of 14 found). See the
+[result](../docs/PICKUP_TEST_RESULT.md).** This is the school-pickup row of the aim in [REAL_WORLD.md](REAL_WORLD.md):
 *"Did a child get into an unknown car at 3:10?"*
 
 ## What this step answers, and what it does not
@@ -63,5 +64,5 @@ video means "not enough evidence", not a pass. (The test has 14.)
 ## Steps
 
 1. Write this plan and the numbers (done).
-2. Tune the get-in and get-out rules on the tuning video only, freeze.
-3. Run the test once, score, record. Faces blurred in anything published.
+2. Tune the get-in and get-out rules on the tuning video only, freeze (done).
+3. Run the test once, score, record (done). Faces blurred in anything published.
