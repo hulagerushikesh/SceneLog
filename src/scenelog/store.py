@@ -48,7 +48,7 @@ JOBS = """
 CREATE TABLE jobs (
   id INTEGER PRIMARY KEY, camera_id INTEGER NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
   scene TEXT NOT NULL, video TEXT NOT NULL, started TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'waiting',
-  done INTEGER NOT NULL DEFAULT 0, parts INTEGER, note TEXT, added_at TEXT NOT NULL);
+  done INTEGER NOT NULL DEFAULT 0, parts INTEGER, part_s REAL, note TEXT, added_at TEXT NOT NULL);
 """
 CHANGES = {1: SCHEMA, 2: JOBS}  # what each version added; an older file is brought up step by step
 
@@ -101,6 +101,16 @@ class Store:
         rows = self.db.execute("SELECT j.*, c.name AS camera FROM jobs j JOIN cameras c ON c.id = j.camera_id "
                                "ORDER BY j.id DESC").fetchall()
         return [dict(r) | {"scene": json.loads(r["scene"])} for r in rows]
+
+    def update_job(self, job_id: int, **what) -> None:
+        if not set(what) <= {"state", "done", "parts", "part_s", "note"}:
+            raise ValueError(f"unknown job field in {sorted(what)}")
+        with self.db:
+            self.db.execute(f"UPDATE jobs SET {', '.join(f'{k} = ?' for k in what)} WHERE id = ?", (*what.values(), job_id))
+
+    def remove_job(self, job_id: int) -> None:
+        with self.db:
+            self.db.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
 
     # -- entries -------------------------------------------------------------------
     def save_entries(self, recording_id: int, entries: list[dict]) -> list[int]:

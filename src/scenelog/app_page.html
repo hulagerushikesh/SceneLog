@@ -33,6 +33,7 @@
   input, select { min-height:44px; padding:0 12px; border:1px solid var(--edge); border-radius:8px; background:var(--surface); color:var(--ink); font-size:16px; }
   input { width:7em; font-variant-numeric:tabular-nums; }
   .plain { min-height:44px; padding:0 16px; border:1px solid var(--edge); border-radius:8px; background:var(--surface); font-weight:500; }
+  a.plain { display:inline-flex; align-items:center; color:inherit; text-decoration:none; }
   .plain:hover { background:var(--sunk); }
   .plain[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
   #answer { margin:0 0 24px; font-size:18px; line-height:1.5; max-width:60ch; }
@@ -73,17 +74,33 @@
   .board svg { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; touch-action:none; }
   .board svg [data-i] { cursor:grab; outline-offset:0; }
   .slide { flex:1 1 240px; } .slide input { width:100%; min-height:24px; padding:0; border:0; accent-color:var(--accent); }
+  .job { margin-top:12px; display:grid; gap:4px; } .job .row { margin-top:8px; }
+  progress { width:min(100%, 420px); height:8px; margin-top:4px; accent-color:var(--accent); }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:8px 16px 8px 0; border-top:1px solid var(--rule); vertical-align:top; }
+  th { border-top:0; font-size:14px; font-weight:600; color:var(--ink-2); }
+  th.n, td.n { text-align:right; }
+  .wide { overflow-x:auto; }
+  .note { color:var(--ink-2); max-width:65ch; }
+  #list > h3 { margin:32px 0 8px; font-size:18px; line-height:1.4; }
+  @media print {
+    body { background:none; font-size:14px; } nav, .controls, .acts, footer, .noprint { display:none !important; }
+    .wrap { max-width:none; padding:0; } tr, h3 { break-inside:avoid; break-after:auto; } h3 { break-after:avoid; }
+  }
   .place { padding:16px 0; border-top:1px solid var(--rule); display:grid; gap:12px; }
   #trouble { color:var(--warn); font-weight:500; margin:16px 0 0; }
   footer.wrap { padding-top:48px; padding-bottom:32px; font-size:14px; color:var(--ink-3); }
   dialog { width:min(960px, 94vw); padding:0; border:0; border-radius:12px; background:var(--surface); color:var(--ink); box-shadow:0 4px 8px rgba(0,0,0,.06), 0 12px 24px rgba(0,0,0,.12); }
   dialog::backdrop { background:rgba(12,18,22,.6); }
   .screen { position:relative; background:#0f1519; aspect-ratio:16/9; }
+  dialog:has(#fix:not([hidden])) .screen { max-height:46vh; margin:0 auto; }
   video { width:100%; height:100%; display:block; }
   #wait { position:absolute; inset:0; display:grid; place-items:center; color:#dfe6ea; padding:24px; text-align:center; }
   #wait[hidden] { display:none; }
   .bar { display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:16px; }
   .bar .acts { margin-left:auto; }
+  #fix { padding:0 16px 16px; } #fix p { margin:12px 0 0; } #fix p:empty { display:none; } #fix > .row:last-child { margin-top:16px; }
+  .gone .what { text-decoration:line-through; }
   @media (max-width:640px) {
     .wrap { padding:0 16px; }
     .line { grid-template-columns:96px 1fr; }
@@ -100,6 +117,7 @@
     <nav aria-label="Sections">
       <button type="button" data-tab="diary">Diary</button>
       <button type="button" data-tab="alerts">Alerts</button>
+      <button type="button" data-tab="report">Report</button>
       <button type="button" data-tab="cameras">Cameras</button>
     </nav>
   </div>
@@ -153,18 +171,31 @@
           <label>Filming started at<input type="time" id="time" step="1"></label>
         </div>
         <p id="trouble" role="alert"></p>
-        <div class="row" style="margin-top:16px"><button class="main" type="button" id="save">Save this camera</button><button class="plain" type="button" id="cancel">Cancel</button></div>
+        <div class="row" style="margin-top:16px"><button class="main" type="button" id="save">Save and start reading</button><button class="plain" type="button" id="cancel">Cancel</button></div>
       </section>
     </div>
   </div>
 </main>
 <footer class="wrap">Everything stays on this laptop. Heads are blurred wherever SceneLog finds a person; someone very small or far away can be missed.</footer>
 <dialog id="dlg" aria-labelledby="cap">
-  <div class="screen"><video id="vid" controls playsinline></video><div id="wait">Getting the clip ready…</div></div>
+  <div class="screen" id="screen"><video id="vid" controls playsinline></video><div id="wait">Getting the clip ready…</div></div>
   <div class="bar"><span id="cap"></span><div class="acts">
     <button class="plain" id="first" type="button">Arriving</button>
     <button class="plain" id="last" type="button">Leaving</button>
+    <button class="plain" id="mend" type="button" aria-expanded="false" aria-controls="fix">Fix this line</button>
     <button class="plain" id="close" type="button">Close</button></div></div>
+  <form id="fix" hidden>
+    <div class="row">
+      <label id="fx-place">Place<select></select></label>
+      <label id="fx-what">What<select><option value="vehicle">Vehicle</option><option value="person">Person</option></select></label>
+      <label id="fx-dir">Direction<select><option value="in">In</option><option value="out">Out</option></select></label>
+      <label id="fx-start"><span></span><input inputmode="numeric" autocomplete="off" placeholder="11:30:05"></label>
+      <label id="fx-end"><span></span><input inputmode="numeric" autocomplete="off" placeholder="11:45:10"></label>
+      <button class="main" type="submit">Save</button>
+    </div>
+    <p class="more" id="fx-note"></p><p class="flag" id="fx-trouble" role="alert"></p>
+    <div class="row"><button class="plain" type="button" id="fx-gone">This did not happen</button><button class="plain" type="button" id="fx-back">Put back SceneLog's version</button></div>
+  </form>
 </dialog>
 <script>
 const $ = id => document.getElementById(id);
@@ -198,7 +229,7 @@ function details(e) {
   if (e.kind === "stay") return `${e.place} · until ${clock(e.end_s)}`;
   const came = e.arrival_seen ? `Arrived ${clock(e.start_s)}` : e.from_start ? "Already here when the video began" : `Arrival not seen (first noticed ${clock(e.start_s)})`;
   const ends = data.covered.length && e.end_s >= Math.max(...data.covered.map(c => c[1])) - 15;
-  const went = e.leaving_seen ? `left ${clock(e.end_s)}` : ends ? "still here when the video ended" : `leaving not seen (last noticed ${clock(e.end_s)})`;
+  const went = e.end_s === null ? "leaving not written down" : e.leaving_seen ? `left ${clock(e.end_s)}` : ends ? "still here when the video ended" : `leaving not seen (last noticed ${clock(e.end_s)})`;
   return `${came} · ${went}`;
 }
 const named = e => encodeURIComponent([data.camera, data.date, e.place, e.start_s]);  // so a kept picture is never shown for another moment
@@ -225,14 +256,23 @@ function shot(e, end) {
   i.onerror = () => { i.remove(); b.append(el("div", "none", "No picture")); };
   seen.observe(i); b.append(i); b.onclick = () => play(e, end); return b;
 }
+const was = e => {  // what SceneLog wrote before a person corrected it
+  const o = e.original, bits = [];
+  if (o.start_s !== undefined) bits.push(clock(o.start_s)); if (o.end_s !== undefined && o.end_s !== null) bits.push(`until ${clock(o.end_s)}`); if (o.direction) bits.push(o.direction);
+  return bits.length ? `. SceneLog wrote ${bits.join(", ")}` : "";
+};
+let showGone = false;
 function line(e) {
   const li = el("li", "line"), mid = el("div");
   const onlyLeft = e.kind === "visit" && !e.arrival_seen && e.leaving_seen;
   const what = el("div", "what"); what.append(el("time", "", clock(onlyLeft ? e.end_s : e.start_s)), title(e));
   mid.append(what, el("div", "more", details(e)));
   for (const a of e.alerts) mid.append(el("div", "flag", `Alert: ${a}`));
-  if (e.corrected_by) mid.append(el("div", "more", "Corrected by a person"));
-  li.append(shot(e, onlyLeft), mid); return li;
+  if (e.removed) li.classList.add("gone");
+  if (e.by_person || e.corrected_by) mid.append(el("div", "more", e.removed ? "Removed by a person" : e.by_person ? "Added by a person" : `Corrected by a person${was(e)}`));
+  const acts = el("div", "acts"), b = el("button", "plain", "Fix"); b.type = "button"; b.setAttribute("aria-label", `Fix ${title(e)}, ${clock(e.start_s)}`);
+  b.onclick = () => { play(e, onlyLeft); mend(true); }; acts.append(b);
+  li.append(shot(e, onlyLeft), mid, acts); return li;
 }
 function grouped(rows, at, make) {
   const box = $("list"); box.replaceChildren(); let hour = null, ol;
@@ -253,6 +293,10 @@ function unwatched(a, b) {
   for (const [p, q] of data.paused) if (q > a && p < b) out.push(`${clock(Math.max(a, p))}–${clock(Math.min(b, q))} (camera turned away)`);
   return out;
 }
+function spans() {  // the watched stretches, back-to-back clips joined
+  const out = []; for (const [a, b] of data.covered) { const s = out[out.length - 1]; if (s && a <= s[1] + 2) s[1] = Math.max(s[1], b); else out.push([a, b]); }
+  return out.map(([a, b]) => `${clock(a).slice(0, 5)}–${clock(b).slice(0, 5)}`);
+}
 const shownAt = e => e.kind === "visit" && !e.arrival_seen && e.leaving_seen ? e.end_s : e.start_s;
 
 function diary() {
@@ -262,13 +306,12 @@ function diary() {
   const ar = secs($("around").value), f = secs($("from").value), t = secs($("to").value);
   let lo = null, hi = null;
   if (ar !== null) { lo = ar - 120; hi = ar + 120; } else if (f !== null || t !== null) { lo = f ?? 0; hi = t ?? 86399; }
-  let rows = data.entries.slice();
-  if (lo !== null) rows = rows.filter(e => (e.kind === "crossing" ? e.start_s : e.end_s) >= lo && e.start_s <= hi);
+  const gone = data.entries.filter(e => e.removed).length; let rows = data.entries.filter(e => showGone || !e.removed);
+  if (lo !== null) rows = rows.filter(e => (e.kind === "crossing" ? e.start_s : e.end_s ?? Infinity) >= lo && e.start_s <= hi);
   rows.sort((a, b) => shownAt(a) - shownAt(b));
   if (bad.length) say("Type a time as hours and minutes, like 11:30.", true);
   else if (lo === null) {
-    const spans = []; for (const [a, b] of data.covered) { const s = spans[spans.length - 1]; if (s && a <= s[1] + 2) s[1] = Math.max(s[1], b); else spans.push([a, b]); }
-    say(`${many(rows.length, "line")} in the diary. The video covers ${spans.map(([a, b]) => `${clock(a).slice(0, 5)}–${clock(b).slice(0, 5)}`).join(" and ")}.`);
+    say(`${many(rows.length, "line")} in the diary. The video covers ${spans().join(" and ")}.`);
   } else {
     const when = ar !== null ? `within 2 minutes of ${clock(ar).slice(0, 5)}` : `between ${clock(lo).slice(0, 5)} and ${clock(hi).slice(0, 5)}`;
     const visits = rows.filter(e => e.kind === "visit"), count = (list, word) => list.length ? `${list.length} ${word}` : "";
@@ -283,6 +326,9 @@ function diary() {
     say(text, g.length > 0);
   }
   grouped(rows, shownAt, line);
+  const end = el("div", "days"), miss = el("button", "plain", "Add a line SceneLog missed"); miss.type = "button"; miss.onclick = addLine; end.append(miss);
+  if (gone) { const b = el("button", "plain", showGone ? "Hide removed lines" : `Show ${many(gone, "removed line")}`); b.type = "button"; b.onclick = () => { showGone = !showGone; diary(); }; end.append(b); }
+  end.style.marginTop = "24px"; $("list").append(end);
 }
 function alerts() {
   if (!data) return;
@@ -307,6 +353,40 @@ function alerts() {
     li.append(e ? shot(e, false) : el("div"), mid, acts); return li;
   });
 }
+// ---- the day on one page ----
+function table(heads, rows, numbers = []) {
+  const t = el("table"), h = el("tr"), box = el("div", "wide");
+  heads.forEach((x, i) => { const c = el("th", numbers.includes(i) ? "n" : "", x); c.scope = "col"; h.append(c); }); t.append(h);
+  for (const r of rows) { const tr = el("tr"); r.forEach((x, i) => tr.append(el("td", numbers.includes(i) ? "n" : "", String(x)))); t.append(tr); }
+  box.append(t); return box;
+}
+const whole = e => e.kind === "stay" || (e.arrival_seen && e.leaving_seen);  // both ends were seen, so its length is known
+function report() {
+  if (!data) return;
+  const rows = data.entries.filter(e => !e.removed), box = $("list"), of = p => rows.filter(e => e.place === p.name); box.replaceChildren();
+  const day = new Date(`${data.date}T12:00:00`).toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+  say(`${data.camera}, ${day}.`);
+  const acts = el("div", "row noprint"), print = el("button", "plain", "Print or save as PDF"), csv = el("a", "plain", "Download spreadsheet"); print.type = "button"; print.onclick = () => window.print();
+  csv.href = `/api/day.csv?camera=${encodeURIComponent(data.camera)}&date=${encodeURIComponent(data.date)}`; csv.setAttribute("download", ""); acts.append(print, csv); box.append(acts);
+  const lines = data.places.filter(p => p.type === "line"), areas = data.places.filter(p => p.type === "area");
+  const busiest = list => { const n = {}; for (const e of list) { const h = Math.floor(shownAt(e) / 3600); n[h] = (n[h] || 0) + 1; } const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return top ? `${String(top[0]).padStart(2, "0")}:00 (${top[1]})` : "–"; };
+  if (lines.length) box.append(el("h3", "", "Gates"), table(["Place", "In", "Out", "Busiest hour"], lines.map(p => [p.name, of(p).filter(e => e.direction === "in").length, of(p).filter(e => e.direction === "out").length, busiest(of(p))]), [1, 2]));
+  if (areas.length) box.append(el("h3", "", "Areas"), table(["Place", "Arrived", "Left", "Arrival or leaving not seen", "Typical stay", "Longest stay"], areas.map(p => {
+    const all = of(p), known = all.filter(whole).map(e => e.end_s - e.start_s).sort((a, b) => a - b);
+    return [p.name, all.filter(e => e.kind === "stay" || e.arrival_seen).length, all.filter(e => e.kind === "stay" || e.leaving_seen).length, all.filter(e => !whole(e)).length,
+      known.length ? long(known[Math.floor((known.length - 1) / 2)]) : "–", known.length ? long(known[known.length - 1]) : "–"];
+  }), [1, 2, 3, 4, 5]));
+  const stays = rows.filter(e => e.kind !== "crossing" && e.end_s !== null), still = stays.filter(e => e.arrival_seen === 0 && e.leaving_seen === 0).length;
+  const waits = stays.filter(e => e.arrival_seen !== 0 || e.leaving_seen !== 0).sort((a, b) => (b.end_s - b.start_s) - (a.end_s - a.start_s)).slice(0, 5);
+  if (waits.length || still) box.append(el("h3", "", "Longest stays"));
+  if (waits.length) box.append(table(["Place", "From", "Until", "Stayed"], waits.map(e => [e.place, e.arrival_seen === 0 ? `before ${clock(e.start_s)}` : clock(e.start_s), e.leaving_seen === 0 ? `after ${clock(e.end_s)}` : clock(e.end_s), `${whole(e) ? "" : "at least "}${long(e.end_s - e.start_s)}`]), [3]));
+  if (still) box.append(el("p", "note", `${still} ${waits.length ? "more " : ""}${still === 1 ? "was" : "were"} there and never seen moving, such as a parked vehicle.`));
+  if (data.alerts.length) { const n = {}; for (const a of data.alerts) (n[a.name] ||= []).push(a); box.append(el("h3", "", "Alerts"), table(["Alert", "Times", "Marked useful", "Marked not useful"], Object.entries(n).map(([k, v]) => [k, v.length, v.filter(a => a.useful === true).length, v.filter(a => a.useful === false).length]), [1, 2, 3])); }
+  const gaps = unwatched(Math.min(...data.covered.map(c => c[0])), Math.max(...data.covered.map(c => c[1]))), fixed = data.entries.filter(e => e.corrected_by || e.by_person).length;
+  box.append(el("h3", "", "How far to trust this"));
+  box.append(el("p", "note", `The video covers ${spans().join(" and ")}. ${gaps.length ? `Not watched in between: ${gaps.join(", ")}.` : "There are no gaps in between."} ${fixed ? `${many(fixed, "line")} corrected, added or removed by a person.` : "No line has been checked by a person yet."}`));
+  box.append(el("h3", "", "Every line"), table(["Time", "What", "Place", "Details"], rows.slice().sort((a, b) => shownAt(a) - shownAt(b)).map(e => [clock(shownAt(e)), title(e), e.place, e.kind === "crossing" ? "" : details(e).replace(`${e.place} · `, "")])));
+}
 async function cameras() {
   let jobs = [];
   try { jobs = (await ask("/api/jobs")).filter(j => j.state !== "done"); } catch (e) { return say(e.message, true); }
@@ -314,10 +394,11 @@ async function cameras() {
   const box = $("list"); box.replaceChildren();
   say(cams.length ? `${many(cams.length, "camera")} in this diary.` : "No cameras yet. Add a video to start.");
   const top = el("div", "days"); top.style.marginBottom = "24px"; top.append(start()); box.append(top);
-  for (const c of cams) {
+  const busy = c => jobs.some(j => j.camera === c.name);  // cameras with a video being read come first
+  for (const c of cams.slice().sort((a, b) => busy(b) - busy(a))) {
     const d = el("section", "cam"), days = el("div", "days");
     d.append(el("h3", "", c.name), el("p", "", `Watches ${c.places.map(p => p.name).join(", ")}.${c.rules.length ? ` Alerts: ${c.rules.join("; ")}.` : ""}`));
-    for (const j of jobs.filter(j => j.camera === c.name)) d.append(el("p", "", `${j.video}, filmed from ${j.started}. ${STATES[j.state] || j.state}`));
+    for (const j of jobs.filter(j => j.camera === c.name)) d.append(reading(j));
     for (const x of c.days) {
       const b = el("button", "plain", `${x.date} · ${many(x.lines, "line")}`); b.type = "button";
       b.onclick = async () => { $("camera").value = c.name; fillDays(x.date); show("diary"); await load(); }; days.append(b);
@@ -325,6 +406,44 @@ async function cameras() {
     if (c.days.length) d.append(days);
     box.append(d);
   }
+  clearTimeout(looking); if (jobs.some(j => BUSY.includes(j.state))) looking = setTimeout(look, 3000);
+}
+// ---- videos being read ----
+const BUSY = ["waiting", "running", "resting"]; let looking = 0;
+function reading(j, box = el("div", "job")) {
+  const said = JSON.stringify(j); if (box.dataset.said === said) return box;
+  const held = box.contains(document.activeElement) ? document.activeElement.textContent : null;
+  const left = j.parts && j.part_s ? (j.parts - j.done) * j.part_s : null, parts = j.parts ? `${j.done} of ${j.parts} parts done` : "";
+  const state = { waiting:"Waiting to be read", running:parts ? `Reading, ${parts}${left ? `, about ${long(Math.max(60, left))} left` : ""}` : "Starting to read",
+    resting:`Resting until ${j.note} so the laptop stays cool, ${parts}`, paused:`Paused${parts ? ", " + parts : ""}`, failed:j.note || "Reading stopped with an error" }[j.state] || j.state;
+  box.dataset.said = said; box.dataset.job = j.id; box.replaceChildren(el("p", "", `${j.video}, filmed from ${j.started}`), el("p", j.state === "failed" ? "flag" : "", state));
+  if (j.parts) { const bar = el("progress"); bar.max = j.parts; bar.value = j.done; bar.setAttribute("aria-label", `Reading ${j.video}`); box.append(bar); }
+  const row = el("div", "row");
+  for (const [word, act] of BUSY.includes(j.state) ? [["Pause", "pause"]] : [["Carry on", "carry on"], ["Remove from the line", "remove"]]) {
+    const b = el("button", "plain", word); b.type = "button";
+    b.onclick = async () => { b.disabled = true; try { await ask("/api/job", { job:j.id, do:act }); } catch (e) { say(e.message, true); } cameras(); };
+    row.append(b); if (word === held) setTimeout(() => b.focus());
+  }
+  box.append(row); return box;
+}
+async function look() {  // refresh what is being read, without redrawing the page
+  if (tab !== "cameras") return;
+  let jobs; try { jobs = await ask("/api/jobs"); } catch (e) { return say(e.message, true); }
+  if (tab !== "cameras") return;
+  const shown = [...document.querySelectorAll(".job")].map(b => [b, jobs.find(j => j.id === +b.dataset.job)]);
+  if (shown.some(([, j]) => !j || j.state === "done")) {
+    const done = shown.map(([, j]) => j).find(j => j && j.state === "done"), kept = $("camera").value;
+    cams = await ask("/api/cameras"); choices(kept); data = null;  // the open day may have new lines
+    await cameras(); if (done) say(`${done.video} has been read. Its lines are in the diary of ${done.camera}.`); return;
+  }
+  for (const [b, j] of shown) reading(j, b);
+  if (shown.some(([, j]) => BUSY.includes(j.state))) looking = setTimeout(look, 3000);
+}
+function choices(keep) {  // cameras that have a diary to show
+  const read = cams.filter(c => c.days.length); $("camera").replaceChildren(...read.map(c => new Option(c.name, c.name)));
+  if (!read.length) return false;
+  if (read.some(c => c.name === keep)) $("camera").value = keep;
+  fillDays(keep ? $("date").value : undefined); return true;
 }
 function show(name) {
   if (name) tab = name;
@@ -335,11 +454,11 @@ function show(name) {
   for (const n of document.querySelectorAll(".d")) n.style.display = tab === "diary" ? "" : "none";
   if (tab === "setup") return setup();
   if (!cams.some(c => c.days.length) && tab !== "cameras") { say(""); $("list").replaceChildren(el("p", "empty", "The diary is empty. Once a camera's video has been read, its vehicles appear here, line by line."), start()); return; }
-  if (tab === "cameras") cameras(); else if (data) (tab === "diary" ? diary : alerts)();
+  if (tab === "cameras") cameras(); else if (data) ({ diary, alerts, report })[tab](); else load();
 }
 function fillDays(pick) {
   const c = cams.find(x => x.name === $("camera").value);
-  $("date").replaceChildren(...c.days.map(d => new Option(d.date, d.date))); if (pick) $("date").value = pick;
+  $("date").replaceChildren(...c.days.map(d => new Option(d.date, d.date))); if (c.days.some(d => d.date === pick)) $("date").value = pick;
 }
 let turn = 0;
 async function load() {  // the last camera or day picked wins, and nothing of the one before stays on screen
@@ -352,7 +471,6 @@ async function load() {  // the last camera or day picked wins, and nothing of t
   } catch (e) { if (mine === turn) say(e.message, true); }
 }
 const start = () => { const b = el("button", "main", "Add a video"); b.type = "button"; b.onclick = () => show("setup"); return b; };
-const STATES = { waiting:"Waiting to be read." };
 
 // ---- adding a video: choose it, draw on a still, name the places ----
 const draw = { video:null, places:[], on:0 };
@@ -485,14 +603,51 @@ window.addEventListener("resize", () => { if (draw.video && tab === "setup") pai
 
 let current = null;
 function play(e, end) {
-  current = e; const v = $("vid"), url = `/media/${e.id}/${end ? "end" : "start"}.mp4?v=${named(e)}`;
-  $("wait").hidden = false; $("wait").textContent = "Getting the clip ready…"; v.src = url;
+  current = e; $("screen").hidden = !e.picture; $("mend").hidden = false; if (!$("dlg").open) mend(false);
+  const v = $("vid"), url = `/media/${e.id}/${end ? "end" : "start"}.mp4?v=${named(e)}`;
+  $("wait").hidden = false; $("wait").textContent = "Getting the clip ready…"; if (e.picture) v.src = url;
   $("cap").textContent = `${title(e)} · ${clock(end ? e.end_s : e.start_s)}`;
-  const both = e.kind !== "crossing"; $("first").style.display = $("last").style.display = both ? "" : "none";
+  const both = e.kind !== "crossing" && e.picture; $("first").style.display = $("last").style.display = both ? "" : "none";
   $("first").textContent = e.arrival_seen ? "Arriving" : "First seen"; $("last").textContent = e.leaving_seen ? "Leaving" : "Last seen";
   $("first").setAttribute("aria-pressed", String(!end)); $("last").setAttribute("aria-pressed", String(!!end));
-  if (!$("dlg").open) $("dlg").showModal(); v.play().catch(() => {});
+  if (!$("dlg").open) $("dlg").showModal(); if (e.picture) v.play().catch(() => {});
 }
+// ---- fixing a line, or adding one that was missed ----
+const fx = id => $(id).querySelector("input, select");
+function fixFields(type) {  // a line has one time and a direction, an area a start and an end
+  $("fx-dir").hidden = type !== "line"; $("fx-end").hidden = type === "line";
+  $("fx-start").firstChild.textContent = type === "line" ? "Time" : "Arrived"; $("fx-end").firstChild.textContent = "Left";
+}
+function mend(open) {
+  $("fix").hidden = !open; $("mend").setAttribute("aria-expanded", String(open)); $("fx-trouble").textContent = ""; if (!open) return;
+  const e = current; fixFields(e.kind === "crossing" ? "line" : "area"); $("fx-place").hidden = $("fx-what").hidden = true;
+  fx("fx-start").value = clock(e.start_s); fx("fx-end").value = e.end_s === null ? "" : clock(e.end_s); fx("fx-dir").value = e.direction || "in";
+  $("fx-note").textContent = e.corrected_by ? `Corrected by a person${was(e)}.` : "Your version is shown in the diary, and SceneLog's own is kept beside it.";
+  $("fx-gone").hidden = e.removed; $("fx-back").hidden = !e.corrected_by;
+}
+function addLine() {
+  current = null; $("screen").hidden = true; $("first").style.display = $("last").style.display = "none"; $("mend").hidden = true;
+  $("cap").textContent = "Add a line SceneLog missed"; $("fix").hidden = false; $("fx-trouble").textContent = ""; $("fx-place").hidden = $("fx-what").hidden = false;
+  fx("fx-place").replaceChildren(...data.places.map(p => new Option(p.name, p.name))); fx("fx-place").onchange = () => fixFields(data.places.find(p => p.name === fx("fx-place").value).type);
+  fx("fx-place").onchange(); fx("fx-start").value = fx("fx-end").value = ""; $("fx-note").textContent = "Leave the time it left empty if it was still there."; $("fx-gone").hidden = $("fx-back").hidden = true;
+  $("dlg").showModal();
+}
+async function keep(url, body) {
+  try { await ask(url, body); } catch (e) { $("fx-trouble").textContent = e.message; return; }
+  $("dlg").close(); const y = window.scrollY; await load(); window.scrollTo(0, y);
+}
+$("fix").onsubmit = ev => {
+  ev.preventDefault(); const a = secs(fx("fx-start").value), typed = fx("fx-end").value.trim(), b = secs(typed), line = $("fx-end").hidden;
+  if (a === null || (!line && typed && b === null)) { $("fx-trouble").textContent = "Type a time as hours, minutes and seconds, like 11:30:05."; return; }
+  if (!current) return keep("/api/add", { camera:data.camera, date:data.date, place:fx("fx-place").value, what:fx("fx-what").value, direction:line ? fx("fx-dir").value : null, start_s:a, end_s:line ? null : b });
+  const e = current, c = {};  // only what was really changed counts as a correction
+  if (clock(e.start_s) !== clock(a)) c.start_s = a; if (!line && b !== null && (e.end_s === null || clock(e.end_s) !== clock(b))) c.end_s = b;
+  if (line && fx("fx-dir").value !== e.direction) c.direction = fx("fx-dir").value;
+  if (!Object.keys(c).length) { $("fx-trouble").textContent = "Nothing was changed."; return; }
+  keep("/api/fix", { entry:e.id, changes:c });
+};
+$("mend").onclick = () => mend($("fix").hidden);
+$("fx-gone").onclick = () => keep("/api/fix", { entry:current.id, changes:{ removed:true } }); $("fx-back").onclick = () => keep("/api/undo", { entry:current.id });
 $("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; });
 $("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("wait").hidden = false; $("wait").textContent = "This clip could not be made. The video file may have moved."; } });
 $("first").onclick = () => play(current, false); $("last").onclick = () => play(current, true);
@@ -506,8 +661,8 @@ $("clear").onclick = () => { for (const i of ["around", "from", "to"]) $(i).valu
 (async () => {
   try { cams = await ask("/api/cameras"); } catch (e) { say(e.message, true); return; }
   if (!cams.length) return show();
-  const read = cams.filter(c => c.days.length); if (!read.length) return show();
-  $("camera").replaceChildren(...read.map(c => new Option(c.name, c.name))); fillDays(); await load();
+  if (!choices()) return show();
+  await load();
 })();
 </script>
 </body>

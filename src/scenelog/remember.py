@@ -53,22 +53,30 @@ def _find(clip: str, dirs: list, pattern: str) -> str | None:
 
 
 def remember_run(store: Store, run: Path, scene: dict, camera: str | None = None,
-                 spans: list[tuple[float, float]] | None = None, videos: list = (), dets: list = ()) -> tuple[int, int]:
+                 videos: list = (), dets: list = (), sources: list[dict] | None = None) -> tuple[int, int]:
     """Save a run folder; returns (recording id, number of diary lines).
 
-    ``spans`` gives each clip's start and end when its name does not hold them (phone video).
     ``videos`` and ``dets`` are folders with the clips' video and saved detections, so the
-    app can show the moment (with heads blurred); without them a line has no picture."""
+    app can show the moment (with heads blurred); without them a line has no picture.
+    ``sources`` gives all of that directly when a clip's name does not hold its times
+    (phone video): one {start_s, end_s, paused, video, dets} per clip."""
     run = Path(run)
     log = json.loads((run / "all_events.json").read_text())
     vis = json.loads((run / "visits.json").read_text())["visits"] if (run / "visits.json").exists() else None
-    spans = spans or [clip_span(c) for c in log["clips"]]
+    if sources:
+        sources = [{"name": c} | s for c, s in zip(log["clips"], sources, strict=True)]
+        return _save(store, log, vis, scene, camera, sources)
     sources = []
-    for clip, (a, b) in zip(log["clips"], spans, strict=True):
+    for clip in log["clips"]:
+        a, b = clip_span(clip)
         one = run / clip / "events.json"
         paused = json.loads(one.read_text()).get("paused", []) if one.exists() else []
         sources.append({"name": clip, "start_s": a, "end_s": b, "paused": paused,
                         "video": _find(clip, videos, "{}*.avi"), "dets": _find(clip, dets, "{}.npz")})
+    return _save(store, log, vis, scene, camera, sources)
+
+
+def _save(store: Store, log: dict, vis, scene: dict, camera: str | None, sources: list[dict]) -> tuple[int, int]:
     cam = store.camera(camera or log["camera"], scene)
-    rec = store.recording(cam, log["date"], spans[0][0], spans[-1][1], sources)
+    rec = store.recording(cam, log["date"], sources[0]["start_s"], sources[-1]["end_s"], sources)
     return rec, len(store.save_entries(rec, entries_from(log["events"], vis, scene.get("rules", []))))

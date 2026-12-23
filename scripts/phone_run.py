@@ -78,8 +78,10 @@ def main() -> int:
     plan = parts(facts.duration_s, args.part_min * 60)
     about = {"video": Path(args.video).name, "size": [facts.width, facts.height], "codec": facts.codec,
              "fps": round(facts.fps, 2), "variable_fps": facts.variable_fps, "rotation": facts.rotation,
-             "hdr": facts.hdr, "minutes": round(facts.duration_s / 60, 1), "started": started.isoformat(sep=" "),
-             "parts": len(plan), "warnings": facts.warnings}
+             "hdr": facts.hdr, "minutes": round(facts.duration_s / 60, 1),
+             "seconds": round(facts.duration_s, 2), "started": started.isoformat(sep=" "),
+             "parts": len(plan), "parts_done": sum((out / "dets" / f"part-{i:03d}.npz").exists() for i in range(len(plan))),
+             "warnings": facts.warnings}
     (out / "video.json").write_text(json.dumps(about, indent=1) + "\n")
     print(json.dumps(about), flush=True)
 
@@ -103,7 +105,7 @@ def main() -> int:
             worked = 0.0
         t0 = time.perf_counter()
         part = detect_part(args.video, detector, size, scale, start, length, args.fps, ref)
-        tmp = f.with_name(f.stem + ".tmp.npz")
+        tmp = f.with_name(f"{f.stem}.{os.getpid()}.tmp.npz")
         np.savez_compressed(tmp, **part)
         os.replace(tmp, f)  # a part is either fully saved or not there
         took = time.perf_counter() - t0
@@ -118,6 +120,7 @@ def main() -> int:
     if ref is not None:
         paused = off_view_spans(np.concatenate([z["view_times"] for z in zs]),
                                 np.concatenate([z["view_scores"] for z in zs]), VIEW_THRESHOLD)
+    dets.save(out / "dets.npz")  # kept so the app can blur heads in pictures and clips
     tracks = track_detections(dets, gate_tracker_config())
     events = scene_events(scene, tracks, paused)
     date = started.date().isoformat()

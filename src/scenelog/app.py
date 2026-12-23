@@ -11,6 +11,8 @@ kept in a folder next to the memory file.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 import subprocess
@@ -21,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from .runner import Runner
 from .setup import SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
 
@@ -92,15 +95,18 @@ def day(store: Store, camera: str, date: str) -> dict:
     for a in alerts:
         by_entry.setdefault(a["entry_id"], []).append(a["name"])
     entries = []
-    for e in store.diary(camera, date):
+    for e in store.diary(camera, date, with_removed=True):
         source = next((s for r in recs for s in r["sources"] if s["start_s"] <= e["start_s"] <= s["end_s"] + 1), None)
         first = min((r["start_s"] for r in recs if r["id"] == e["recording_id"]), default=0)
         entries.append({k: e[k] for k in ("id", "place", "kind", "what", "direction", "start_s", "end_s", "arrival_seen",
-                                          "leaving_seen", "by_person", "corrected_by", "original")}
+                                          "leaving_seen", "by_person", "corrected_by", "original", "removed")}
                        | {"word": e["detail"].get("dir_word"), "alerts": by_entry.get(e["id"], []),
                           "from_start": e["start_s"] <= first + 15,
                           "picture": bool(source and source.get("video") and source.get("dets") and e["detail"].get("box"))})
-    return {"camera": camera, "date": date, "entries": entries, "alerts": alerts,
+    gone = {e["id"] for e in entries if e["removed"]}
+    places = next((c["scene"].get("places", []) for c in store.cameras() if c["name"] == camera), [])
+    return {"camera": camera, "date": date, "entries": entries, "alerts": [a for a in alerts if a["entry_id"] not in gone],
+            "places": [{"name": p["name"], "type": p["type"]} for p in places],
             "covered": [[s["start_s"], s["end_s"]] for r in recs for s in r["sources"]],
             "paused": [[s["start_s"] + max(0.0, a), s["start_s"] + b] for r in recs for s in r["sources"]
                        for a, b in s.get("paused", [])]}
@@ -168,7 +174,78 @@ class Setup:
         subprocess.run(["open", str(self.folder.resolve())], check=False)
 
 
-def make_handler(store_path: Path, pictures: Pictures, setup: Setup):
+def clock(s: float | None) -> str:
+    return "" if s is None else f"{int(s) // 3600:02d}:{int(s) // 60 % 60:02d}:{int(s) % 60:02d}"
+
+
+def spreadsheet(store: Store, camera: str, date: str) -> bytes:
+    """The day's diary as a spreadsheet, corrections applied."""
+    def safe(v):  # a name starting like a formula must stay text in Excel
+        return "'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r")) else v
+    seen = {1: "yes", 0: "no", None: ""}
+    f = io.StringIO()
+    w = csv.writer(f)
+    w.writerow(["date", "camera", "place", "what", "event", "direction", "from", "until", "minutes", "arrival seen",
+                "leaving seen", "alerts", "changed by a person", "SceneLog wrote from", "SceneLog wrote until"])
+    for e in (e for e in day(store, camera, date)["entries"] if not e["removed"]):
+        cross = e["kind"] == "crossing"
+        minutes = "" if cross or e["end_s"] is None else round((e["end_s"] - e["start_s"]) / 60, 1)
+        w.writerow([safe(v) for v in (
+            date, camera, e["place"], e["what"] or "vehicle", e["kind"], e["direction"] or "", clock(e["start_s"]),
+            "" if cross else clock(e["end_s"]), minutes, seen[e["arrival_seen"]], seen[e["leaving_seen"]],
+            "; ".join(e["alerts"]), "added" if e["by_person"] else "corrected" if e["corrected_by"] else "",
+            clock(e["original"].get("start_s")), clock(e["original"].get("end_s")))])
+    return b"\xef\xbb\xbf" + f.getvalue().encode()  # the mark makes Excel read names in any script
+
+
+def _time(v) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < 2 * 86400:
+        raise Problem(400, "Type a time as hours, minutes and seconds, like 11:30:05")
+    return float(v)
+
+
+def fix(store: Store, entry_id: int, changes: dict) -> None:
+    """A person's correction of one line; SceneLog's own version stays beside it."""
+    e = next((e for e in store.diary(with_removed=True) if e["id"] == entry_id), None)
+    if e is None:
+        raise Problem(404, "That line is no longer in the diary; reload the page")
+    ok = {}
+    for k, v in changes.items():
+        if k in ("start_s", "end_s"):
+            ok[k] = _time(v)
+        elif k == "direction" and v in ("in", "out") and e["kind"] == "crossing":
+            ok[k] = v
+        elif k == "removed" and isinstance(v, bool):
+            ok[k] = v
+        else:
+            raise Problem(400, "That cannot be changed on this line")
+    end = ok.get("end_s", e["end_s"])
+    if end is not None and end < ok.get("start_s", e["start_s"]):
+        raise Problem(400, "The end is before the start")
+    for k, v in ok.items():
+        store.correct(entry_id, k, v, "owner")
+
+
+def add(store: Store, d: dict) -> int:
+    """A line SceneLog missed, written by a person."""
+    start = _time(d["start_s"])
+    end = _time(d["end_s"]) if d.get("end_s") is not None else None
+    if end is not None and end < start:
+        raise Problem(400, "The end is before the start")
+    place = next((p for c in store.cameras() if c["name"] == d["camera"] for p in c["scene"].get("places", [])
+                  if p["name"] == d["place"]), None)
+    rec = next((r for r in store.recordings(d["camera"], d["date"]) if r["start_s"] <= start <= r["end_s"]), None)
+    if place is None or rec is None:
+        raise Problem(400, "There is no video of that place at that time")
+    line = place["type"] == "line"
+    if line and d.get("direction") not in ("in", "out"):
+        raise Problem(400, "Say whether it went in or out")
+    return store.add_by_hand(rec["id"], "owner", place["name"], "crossing" if line else "visit", start,
+                             what="person" if d.get("what") == "person" else "vehicle",
+                             direction=d["direction"] if line else None, end_s=None if line else end)
+
+
+def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Runner | None):
     class Handler(BaseHTTPRequestHandler):
         server_version, sys_version = "SceneLog", ""
 
@@ -229,10 +306,14 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup):
             if url.path == "/setup/still.jpg":
                 return self._file(setup.still(q["video"], float(q.get("at", 0))), "image/jpeg")
             if url.path == "/api/jobs":
-                return self._json([{k: j[k] for k in ("id", "camera", "started", "state", "done", "parts", "note")}
+                return self._json([{k: j[k] for k in ("id", "camera", "started", "state", "done", "parts", "part_s", "note")}
                                    | {"video": Path(j["video"]).name} for j in store.jobs()])
             if url.path == "/api/day":
                 return self._json(day(store, q["camera"], q["date"]))
+            if url.path == "/api/day.csv":
+                name = re.sub(r"[^A-Za-z0-9]+", "-", f"{q['camera']} {q['date']}").strip("-")
+                return self._send(200, spreadsheet(store, q["camera"], q["date"]), "text/csv; charset=utf-8",
+                                  {"Content-Disposition": f'attachment; filename="scenelog-{name}.csv"'})
             m = MEDIA.match(url.path)
             if m:
                 where = store.moment(int(m[1]), end=m[2] == "end")
@@ -262,24 +343,60 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup):
                 if not any(a["id"] == body["alert"] for a in store.alerts()):
                     raise Problem(404, "That alert is no longer in the diary; reload the page")
                 store.click(int(body["alert"]), bool(body["useful"]), "owner")
-            elif self.path == "/api/correct":
-                store.correct(int(body["entry"]), body["field"], body["value"], "owner")
-            elif self.path == "/api/undo":
-                store.undo(int(body["entry"]))
+            elif self.path == "/api/fix":
+                fix(store, int(body["entry"]), body["changes"])
+            elif self.path == "/api/add":
+                add(store, body)
+            elif self.path == "/api/undo":  # back to SceneLog's own version
+                while store.undo(int(body["entry"])):
+                    pass
             elif self.path == "/api/setup":
                 return self._json({"ok": True, "job": setup.save(store, body)})
+            elif self.path == "/api/job":
+                return self._json(self._job(store, int(body["job"]), body["do"]))
             elif self.path == "/api/open-folder":
                 setup.show_folder()
             else:
                 raise Problem(404, "There is no such page")
             self._json({"ok": True})
 
+        def _job(self, store: Store, job_id: int, do: str) -> dict:
+            state = next((j["state"] for j in store.jobs() if j["id"] == job_id), None)
+            if state is None or runner is None:
+                raise Problem(404, "That video is no longer in line")
+            if do == "pause" and state in ("waiting", "running", "resting"):
+                runner.pause(store, job_id)
+            elif do == "carry on" and state in ("paused", "failed"):
+                runner.carry_on(store, job_id)
+            elif do == "remove" and state in ("paused", "failed"):
+                store.remove_job(job_id)
+            else:
+                raise Problem(409, "That video has moved on meanwhile; look again")
+            return {"ok": True}
+
     return Handler
 
 
-def make_server(store_path: Path, port: int = 8780, detector: str | None = None) -> ThreadingHTTPServer:
+class AppServer(ThreadingHTTPServer):
+    daemon_threads = True
+    runner: Runner | None = None
+
+    def server_close(self):
+        if self.runner:
+            self.runner.close()
+        super().server_close()
+
+
+def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
+                script: Path | None = None) -> AppServer:
+    """``script`` reads videos (``scripts/phone_run.py``); without it the app only shows the diary."""
     store_path = Path(store_path)
     Store(store_path).close()  # made now if new, and refused now if from another version
     pictures = Pictures(store_path.with_suffix(".pictures"))
     setup = Setup(store_path.with_suffix(".videos"), store_path.with_suffix(".views"), pictures.folder, detector)
-    return ThreadingHTTPServer(("127.0.0.1", port), make_handler(store_path, pictures, setup))
+    runner = Runner(store_path, store_path.with_suffix(".work"), script) if script else None
+    server = AppServer(("127.0.0.1", port), make_handler(store_path, pictures, setup, runner))
+    if runner:  # only once the address is ours, so two apps never read the same video
+        server.runner = runner
+        runner.start()
+    return server
