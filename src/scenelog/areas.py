@@ -42,6 +42,7 @@ class AreaConfig:
     min_track_s: float = 1.0  # ignore very short tracks
     join_gap_s: float = 6.0  # a broken track inside the area: largest gap to join
     join_dist_px: float = 80.0  # ... and largest jump of the ground point
+    move_window_s: float = 10.0  # how far into (and before the end of) a stay to look for movement
 
 
 @dataclass
@@ -55,6 +56,11 @@ class Stay:
     track_ids: tuple[int, ...]
     box: tuple[float, float, float, float]  # box when it was first inside
     end_box: tuple[float, float, float, float] = field(default=(0, 0, 0, 0))
+    # How far the ground point moved in the first and last ``move_window_s`` of
+    # the stay (pixels). Near zero: the object was standing still when first or
+    # last seen, so its arrival or departure itself was not seen.
+    start_move: float = 0.0
+    end_move: float = 0.0
 
     @property
     def duration(self) -> float:
@@ -85,13 +91,19 @@ def _inside_runs(times: np.ndarray, inside: np.ndarray, min_side_s: float):
 def track_stays(tr: Track, area: Area, cfg: AreaConfig) -> list[Stay]:
     if tr.kind not in area.kinds or tr.end - tr.start < cfg.min_track_s:
         return []
-    inside = area.contains(foot(tr.boxes))
+    ground = foot(tr.boxes)
+    inside = area.contains(ground)
     out = []
     for i0, i1 in _inside_runs(tr.times, inside, cfg.min_side_s):
+        t, g = tr.times[i0:i1 + 1], ground[i0:i1 + 1]
+        first = g[t <= t[0] + cfg.move_window_s]
+        last = g[t >= t[-1] - cfg.move_window_s]
         out.append(Stay(area.name, tr.kind, float(tr.times[i0]), float(tr.times[i1]),
                         entered=i0 > 0, left=i1 < len(tr.times) - 1, track_ids=(tr.track_id,),
                         box=tuple(float(v) for v in tr.boxes[i0]),
-                        end_box=tuple(float(v) for v in tr.boxes[i1])))
+                        end_box=tuple(float(v) for v in tr.boxes[i1]),
+                        start_move=float(np.hypot(*(first - first[0]).T).max()),
+                        end_move=float(np.hypot(*(last - last[-1]).T).max())))
     return out
 
 
@@ -117,7 +129,7 @@ def area_stays(tracks: list[Track], area: Area, cfg: AreaConfig | None = None,
                 best = (jump, p)
         if best:
             p = best[1]
-            p.end, p.left, p.end_box = s.end, s.left, s.end_box
+            p.end, p.left, p.end_box, p.end_move = s.end, s.left, s.end_box, s.end_move
             p.track_ids = p.track_ids + s.track_ids
         else:
             joined.append(s)

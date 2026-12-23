@@ -97,6 +97,21 @@ def main() -> int:
         e0 = dt.datetime.strptime(c.end, "%H-%M-%S")
         c1 = e0.hour * 3600 + e0.minute * 60 + e0.second
         per_clip.append((c0, c1, ev))
+    write_log(scene, Path(args.scene).name, args.clips[0][:10], args.clips, per_clip, out)
+    print(f"done in {(time.perf_counter() - t_start) / 60:.1f} min", flush=True)
+    return 0
+
+
+# Arrival and departure times are given only when seen happening (planning/PHONE_READY.md):
+# the vehicle moved at least this share of its box height in its first or last seconds.
+SEEN_MOVE = 0.2
+
+
+def write_log(scene: dict, scene_name: str, date: str, clips: list[str],
+              per_clip: list[tuple[float, float, list[dict]]], out: Path,
+              frame_wh: tuple[int, int] = (1920, 1080)) -> None:
+    """Put all clips on one clock (stays cut by a clip boundary joined) and write
+    ``all_events.json``, ``visits.json`` (scenes with an area) and ``events.csv``."""
     joined = join_clips(per_clip)
     hms = lambda s: f"{int(s) // 3600:02d}:{int(s) // 60 % 60:02d}:{int(s) % 60:02d}"  # noqa: E731
     for e in joined:
@@ -104,24 +119,22 @@ def main() -> int:
         if e["event"] == "stay":
             e["end_clock"] = hms(e["end_s"])
     (out / "all_events.json").write_text(json.dumps(
-        {"scene": Path(args.scene).name, "camera": scene["camera"], "date": args.clips[0][:10],
-         "clips": args.clips, "events": joined}, indent=1) + "\n")
+        {"scene": scene_name, "camera": scene["camera"], "date": date,
+         "clips": clips, "events": joined}, indent=1) + "\n")
     if any(p["type"] == "area" for p in scene["places"]):  # a log of visits: arrived, left, stayed
-        vis = visits(joined, per_clip[0][0], per_clip[-1][1])
+        vis = visits(joined, per_clip[0][0], per_clip[-1][1], seen_move=SEEN_MOVE,
+                     frame_w=frame_wh[0], frame_h=frame_wh[1])
         for v in vis:
             v["clock"], v["end_clock"] = hms(v["start_s"]), hms(v["end_s"])
         (out / "visits.json").write_text(json.dumps(
-            {"scene": Path(args.scene).name, "camera": scene["camera"], "date": args.clips[0][:10],
+            {"scene": scene_name, "camera": scene["camera"], "date": date,
              "start": hms(per_clip[0][0]), "end": hms(per_clip[-1][1]), "visits": vis}, indent=1) + "\n")
-    rows = joined
     with open(out / "events.csv", "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["date", "time", "place", "what", "event", "direction", "until", "minutes", "camera"])
-        for e in rows:
-            w.writerow([e["clip"][:10], e["clock"], e["place"], e["kind"], e["event"], e.get("dir_word", ""),
+        for e in joined:
+            w.writerow([date, e["clock"], e["place"], e["kind"], e["event"], e.get("dir_word", ""),
                         e.get("end_clock", ""), round(e["duration"] / 60, 2) if "duration" in e else "", scene["camera"]])
-    print(f"done in {(time.perf_counter() - t_start) / 60:.1f} min", flush=True)
-    return 0
 
 
 if __name__ == "__main__":

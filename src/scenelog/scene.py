@@ -69,7 +69,8 @@ def scene_events(scene: dict, tracks: list[Track], paused: list[tuple[float, flo
                             "time_s": round(s.start, 2), "start": round(s.start, 2), "end": round(s.end, 2),
                             "duration": round(s.duration, 1), "entered": s.entered, "left": s.left,
                             "track_ids": list(s.track_ids), "box": [round(v, 1) for v in s.box],
-                            "end_box": [round(v, 1) for v in s.end_box]})
+                            "end_box": [round(v, 1) for v in s.end_box],
+                            "start_move": round(s.start_move, 1), "end_move": round(s.end_move, 1)})
     out.sort(key=lambda e: e["time_s"])
     return out
 
@@ -95,7 +96,7 @@ def join_clips(clip_events: list[tuple[float, float, list[dict]]], max_gap_s: fl
                              and _jump(p["end_box"], e["box"]) <= max_jump_px and p not in carried]
                     prev = min(cands, key=lambda p: _jump(p["end_box"], e["box"])) if cands else None
                 if prev:
-                    prev.update(end_s=e["end_s"], end_box=e["end_box"], left=e["left"],
+                    prev.update(end_s=e["end_s"], end_box=e["end_box"], left=e["left"], end_move=e.get("end_move"),
                                 duration=round(e["end_s"] - prev["start_s"], 1),
                                 track_ids=prev["track_ids"] + e["track_ids"])
                     carried.append(prev)
@@ -117,7 +118,8 @@ def _jump(a, b) -> float:
 
 def visits(events: list[dict], block_start_s: float, block_end_s: float, min_s: float = 60.0,
            same_spot_px: float = 40.0, same_spot_gap_s: float = 600.0, edge_s: float = 15.0,
-           frame_w: float = 1920.0, drove_px: float = 100.0) -> list[dict]:
+           frame_w: float = 1920.0, drove_px: float = 100.0, seen_move: float | None = None,
+           frame_h: float = 1080.0) -> list[dict]:
     """Turn joined area stays (from ``join_clips``) into visits for a log of
     arrivals and departures (planning/LOADING_BAY.md).
 
@@ -131,7 +133,17 @@ def visits(events: list[dict], block_start_s: float, block_end_s: float, min_s: 
 
     A stay whose last piece drove more than ``drove_px`` and ended partly out
     of the frame (wider than ``frame_w``) has left; nothing is joined onto it,
-    so a car passing later at the frame edge is not taken for its return."""
+    so a car passing later at the frame edge is not taken for its return.
+
+    With ``seen_move``, an arrival or departure time is only given when it was
+    seen happening: the vehicle moved at least ``seen_move`` times its box
+    height in its first seconds (for a departure: its last seconds, and it went
+    out of the area or the frame, or drove at least its own height). A
+    vehicle that just appears standing still was missed arriving (hidden, cut
+    by the frame edge, or not yet detected); it gets ``arrival_not_seen`` and
+    no arrival time. One that vanishes standing still inside the picture
+    (hidden by a passing car, say) gets ``departure_not_seen``. A made-up time
+    is worse than "not seen"."""
     stays = sorted((dict(e) for e in events if e["event"] == "stay"), key=lambda e: e["start_s"])
     out: list[dict] = []
 
@@ -149,8 +161,8 @@ def visits(events: list[dict], block_start_s: float, block_end_s: float, min_s: 
                     and _jump(p["end_box"], s["box"]) <= same_spot_px and (prev is None or p["end_s"] > prev["end_s"]):
                 prev = p
         if prev:
-            prev.update(end_s=s["end_s"], end_box=s["end_box"], seg_box=s["box"],
-                        track_ids=prev["track_ids"] + s["track_ids"])
+            prev.update(end_s=s["end_s"], end_box=s["end_box"], seg_box=s["box"], end_move=s.get("end_move"),
+                        left=s.get("left"), track_ids=prev["track_ids"] + s["track_ids"])
         else:
             out.append(s)
     res = []
@@ -159,6 +171,23 @@ def visits(events: list[dict], block_start_s: float, block_end_s: float, min_s: 
         v["duration"] = round(v["end_s"] - v["start_s"], 1)
         v["arrived"] = v["start_s"] > block_start_s + edge_s
         v["departed"] = v["end_s"] < block_end_s - edge_s
+        if seen_move is not None:
+            def at_edge(b) -> bool:
+                return b[0] <= 2 or b[1] <= 2 or b[2] >= frame_w - 2 or b[3] >= frame_h - 2
+
+            def moved(move, b, share) -> bool:
+                return move is None or move >= share * (b[3] - b[1])
+
+            # Arriving: it moved in. Leaving: it moved and then went out of the
+            # area or the frame, or drove at least its own height (a hidden car's
+            # box shifts a little as it is covered, but not that far).
+            came = moved(v.get("start_move"), v["box"], seen_move)
+            went = moved(v.get("end_move"), v["end_box"], seen_move) and (
+                v.get("left") or at_edge(v["end_box"]) or moved(v.get("end_move"), v["end_box"], 1.0))
+            v["arrival_not_seen"] = v["arrived"] and not came
+            v["departure_not_seen"] = v["departed"] and not went
+            v["arrived"] = v["arrived"] and came
+            v["departed"] = v["departed"] and went
         if v["duration"] >= min_s:
             res.append(v)
     return res
