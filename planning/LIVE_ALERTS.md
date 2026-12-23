@@ -1,7 +1,9 @@
 # Fifth step: live alerts
 
 **Started 2026-12-23 at the owner's "yes start live alerts". Status: plan and
-target numbers written before building.** This is the shop or petrol-pump row
+target numbers written before building. Tested once on 2026-12-23: every bar
+met, 19 of 19 alerts, most about 2 seconds after the moment
+([test result](../docs/LIVE_ALERTS_RESULT.md)).** This is the shop or petrol-pump row
 of [REAL_WORLD.md](REAL_WORLD.md): the alerts in
 [GATE_ALERTS.md](GATE_ALERTS.md) work on recorded video; here they must
 arrive while things happen.
@@ -46,8 +48,8 @@ reachable on the home network. The reference is the builder's own count.
 
 ## Steps
 
-1. Write this plan and the numbers (done).
-2. Build the live runner (detect, track, gate log, colour and alerts as each
+1. (done) Write this plan and the numbers.
+2. (done) Build the live runner (detect, track, gate log, colour and alerts as each
    frame arrives) and the phone page, with tests.
-3. Trial on 14:50–15:20 only.
-4. Run the test once on 15:30–16:00, score, record.
+3. (done) Trial on 14:50–15:20 only.
+4. (done) Run the test once on 15:30–16:00, score, record.
