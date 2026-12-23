@@ -42,6 +42,29 @@ or get-out, and a person still walking briskly when the track ends is not
 getting in. These settings live with the test; the phase-1 behaviour is
 unchanged.
 
+## Follow-up: looking at enlarged sections (tuning video only, 2026-12-23)
+
+To see small people, the detector was run again on two enlarged strips
+of the car park (both lot rows, left and right halves), on top of the
+whole picture. This was checked on the tuning video only, re-detecting people
+in the 40 seconds around each labelled moment. The test video was not
+touched.
+
+| | Found | Logged that match a label |
+|---|---|---|
+| Frozen settings, whole picture | 13 of 26 (50%) | 13 of 21 (62%) |
+| Frozen settings, with sections | **16 of 26 (62%)** | 16 of 28 (57%) |
+| Phase-1 rules, whole picture | 19 of 26 (73%) | 19 of 60 (32%) |
+| Phase-1 rules, with sections | 23 of 26 (88%) | 23 of 80 (29%) |
+
+**Not tried on the test, by the rule set beforehand ("only if clearly
+better").** It finds a few more moments but also logs more false ones, so
+neither bar is reached even on tuning. The numbers are also flattering,
+because the extra false moments outside those 40-second windows were never
+counted. Detection became about **5 times slower than real time** (about
+1.5 seconds per frame against 0.2 needed), so it fails the laptop speed bar
+outright. The option stays in the code, off by default.
+
 ## What this shows and does not show
 
 It shows, with an independent reference, that SceneLog cannot yet log people

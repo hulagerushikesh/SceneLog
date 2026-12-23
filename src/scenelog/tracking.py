@@ -160,13 +160,48 @@ def track_detections(dets: Detections, config=None) -> list[Track]:
     return tracks
 
 
+def _iou(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    x1, y1 = np.maximum(a[0], b[:, 0]), np.maximum(a[1], b[:, 1])
+    x2, y2 = np.minimum(a[2], b[:, 2]), np.minimum(a[3], b[:, 3])
+    inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
+    area = lambda r: (r[..., 2] - r[..., 0]) * (r[..., 3] - r[..., 1])  # noqa: E731
+    return inter / np.maximum(area(a) + area(b) - inter, 1e-9)
+
+
+def merge_people(rows: np.ndarray, iou: float = 0.5) -> np.ndarray:
+    """Keep one box per person when the whole frame and an enlarged section both saw them.
+
+    Rows are detector rows (time, class, score, x1, y1, x2, y2) of one frame;
+    only people are merged, the highest score wins.
+    """
+    if len(rows) == 0:
+        return rows
+    is_person = np.isin(rows[:, 1], list(COCO_PERSON))
+    people, other = rows[is_person], rows[~is_person]
+    people = people[np.argsort(-people[:, 2], kind="stable")]
+    keep = []
+    for r in people:
+        if not keep or _iou(r[3:7], np.array([k[3:7] for k in keep])).max() < iou:
+            keep.append(r)
+    return np.vstack([other, *keep]) if keep else other
+
+
 def detect_clip(
     video: str, detector_path: str, sample_fps: float = 5.0, max_seconds: float | None = None,
+    sections: list[tuple[int, int, int, int]] | None = None,
 ) -> tuple[Detections, VideoInfo, float]:
-    """Run the detector on frames sampled at ``sample_fps``; boxes in source pixels."""
+    """Run the detector on frames sampled at ``sample_fps``; boxes in source pixels.
+
+    ``sections`` (x1, y1, x2, y2 in source pixels) are parts of the picture
+    looked at again, enlarged, so small far-away people are found. Only people
+    are taken from them; a person cut by a section's inner edge is dropped
+    there (the whole frame or a neighbouring section sees them). Each section
+    adds about one more detector run per frame.
+    """
     info = probe(video)
     detector = make_detector(detector_path)
-    dw, dh = detect_size(info, detector.input_size)
+    size = (info.width, info.height) if sections else detect_size(info, detector.input_size)
+    dw, dh = size
     scale = np.array([info.width / dw, info.height / dh] * 2)
     rows, times = [], []
     t0 = time.perf_counter()
@@ -175,8 +210,19 @@ def detect_clip(
         if max_seconds is not None and t > max_seconds:
             break
         times.append(t)
-        for d in detector.detect(frame):
-            rows.append([t, d.class_id, d.score, *(d.xyxy * scale)])
+        found = [[t, d.class_id, d.score, *(d.xyxy * scale)] for d in detector.detect(frame)]
+        for x1, y1, x2, y2 in sections or []:
+            for d in detector.detect(np.ascontiguousarray(frame[y1:y2, x1:x2])):
+                if d.class_id not in COCO_PERSON:
+                    continue
+                b = d.xyxy + np.array([x1, y1, x1, y1])
+                cut = ((b[0] <= x1 + 2 and x1 > 0) or (b[2] >= x2 - 2 and x2 < info.width)
+                       or (b[1] <= y1 + 2 and y1 > 0) or (b[3] >= y2 - 2 and y2 < info.height))
+                if not cut:
+                    found.append([t, d.class_id, d.score, *b])
+        if sections and found:
+            found = list(merge_people(np.array(found, dtype=float)))
+        rows.extend(found)
     arr = np.array(rows, dtype=float).reshape(-1, 7)
     return Detections(arr, np.array(times, dtype=float)), info, time.perf_counter() - t0
 
