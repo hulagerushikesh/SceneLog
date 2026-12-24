@@ -333,6 +333,7 @@ function unwatched(a, b) {
   }
   if (t + 2 < b) out.push(`${clock(t)}–${clock(b)} (no video)`);
   for (const [p, q] of data.paused) if (q > a && p < b) out.push(`${clock(Math.max(a, p))}–${clock(Math.min(b, q))} (camera turned away)`);
+  for (const [p, q] of data.unseen) if (q > a && p < b) out.push(`${clock(Math.max(a, p))}–${clock(Math.min(b, q))} (pictures missing)`);
   return out;
 }
 function spans() {  // the watched stretches, back-to-back clips joined

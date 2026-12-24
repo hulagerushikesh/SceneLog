@@ -153,7 +153,8 @@ def day(store: Store, camera: str, date: str) -> dict:
             "places": [{"name": p["name"], "type": p["type"]} for p in places],
             "covered": [[s["start_s"], s["end_s"]] for r in recs for s in r["sources"]],
             "paused": [[s["start_s"] + max(0.0, a), s["start_s"] + b] for r in recs for s in r["sources"]
-                       for a, b in s.get("paused", [])]}
+                       for a, b in s.get("paused", [])],
+            "unseen": [[s["start_s"] + a, s["start_s"] + b] for r in recs for s in r["sources"] for a, b in s.get("unseen", [])]}
 
 
 class Setup:

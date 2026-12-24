@@ -21,7 +21,7 @@ def app(tmp_path, monkeypatch):
     path = tmp_path / "scenelog.db"
     s = Store(path)
     rec = s.recording(s.camera("Yard", {"places": [{"name": "bay", "type": "area", "polygon": [[0, 0], [9, 0], [9, 9]]}]}),
-                      "2026-12-24", 36000.0, 39600.0, [{"name": "a", "start_s": 36000.0, "end_s": 39600.0, "paused": [[-1.0, 5.0]]}])
+                      "2026-12-24", 36000.0, 39600.0, [{"name": "a", "start_s": 36000.0, "end_s": 39600.0, "paused": [[-1.0, 5.0]], "unseen": [[60.0, 90.0]]}])
     s.save_entries(rec, [{"place": "bay", "kind": "visit", "what": "vehicle", "start_s": 36100.0, "end_s": 37000.0,
                           "arrival_seen": True, "leaving_seen": False, "detail": {"box": [1, 2, 3, 4]},
                           "alerts": [{"rule": "long", "name": "Stayed long", "s": 36700.0}]}])
@@ -51,7 +51,7 @@ def test_a_day_has_its_lines_alerts_and_watched_time(app):
     _, d = app("GET", DAY)
     (e,) = d["entries"]
     assert (e["start_s"], e["arrival_seen"], e["leaving_seen"], e["alerts"], e["picture"]) == (36100.0, 1, 0, ["Stayed long"], False)
-    assert d["covered"] == [[36000.0, 39600.0]] and d["paused"] == [[36000.0, 36005.0]]
+    assert d["covered"] == [[36000.0, 39600.0]] and d["paused"] == [[36000.0, 36005.0]] and d["unseen"] == [[36060.0, 36090.0]]
 
 
 def test_page_and_cameras_open(app):

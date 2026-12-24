@@ -60,14 +60,18 @@ class Day:
         self._views: deque[tuple[float, float]] = deque()
         self._open: float | None = None  # start of the video file being written now
         self._last: float | None = None
+        self._unseen: list[tuple[float, float]] = []  # without pictures, though the connection went on
 
     # -- what comes in ---------------------------------------------------------------
     def feed(self, s: float, rows: list, view: float | None = None) -> None:
         """What was found in the picture taken at ``s``, and how well it matches the home view."""
         if self._last is not None and s <= self._last:
             return
-        if self._last is None or s - self._last > GAP_S:
-            self.cut()
+        if self._c0 is None:
+            self._c0, self._lead = s, False
+        elif s - self._last > GAP_S:  # pictures are missing, but the video file goes on
+            self._finish(goes_on=False)
+            self._unseen.append((self._last, s))
             self._c0, self._lead = s, False
         elif s - self._c0 >= STRETCH_S:
             self._finish(goes_on=True)
@@ -81,6 +85,8 @@ class Day:
     def video(self, path: Path, start: float, end: float, keep: bool = True) -> None:
         """A video file is finished; its boxes go beside it, so heads can be blurred later."""
         source = {"name": path.stem, "start_s": round(start, 2), "end_s": round(end, 2), "paused": self._paused(start, end)}
+        source |= self._missing(start, end)
+        self._unseen = [x for x in self._unseen if x[1] > end]
         if keep:
             dets = path.with_name(path.stem + ".npz")
             self._found(start, start - 0.5, end + 0.5).save(dets)
@@ -96,6 +102,7 @@ class Day:
         if self._last - self._open > 0.5:  # its video file was never finished
             self.sources.append(self._unfinished())
         self._c0 = self._open = None
+        self._unseen = []
         self._lead = False
         self._frames.clear()
         self._views.clear()
@@ -113,7 +120,12 @@ class Day:
 
     def _unfinished(self) -> dict:
         return {"name": f"open-{self._open:.0f}", "start_s": round(self._open, 2), "end_s": round(self._last, 2),
-                "paused": self._paused(self._open, self._last)}
+                "paused": self._paused(self._open, self._last)} | self._missing(self._open, self._last)
+
+    def _missing(self, a: float, b: float) -> dict:
+        """The times in a video file that nobody looked at, counted from its start."""
+        some = [[round(max(p, a) - a, 1), round(min(q, b) - a, 1)] for p, q in self._unseen if p < b and q > a]
+        return {"unseen": some} if some else {}
 
     def _finish(self, goes_on: bool) -> None:
         if self._last > self._c0:

@@ -44,6 +44,7 @@ def test_a_parked_car_is_one_stay_across_seams_and_two_across_a_cut(tmp_path):
     drive(day, T0, T0 + 700, lambda s: 1500)
     stays = [e for e in join_clips([tuple(x) for x in day.save()[0]]) if e["event"] == "stay"]
     assert len(stays) == 1 and stays[0]["end_s"] - stays[0]["start_s"] > 690
+    day.cut()
     drive(day, T0 + 760, T0 + 800, lambda s: 1500)  # a minute without the camera
     stretches, sources = day.save()
     assert [round(c1) for _, c1, _ in stretches][-2:] == [T0 + 700, T0 + 800]
@@ -69,6 +70,28 @@ def test_a_finished_video_gets_its_boxes_beside_it_with_its_own_times(tmp_path):
     first = day.save()[1][0]
     rows = np.load(first["dets"])["rows"]
     assert -0.6 < rows[0, 0] < 0 and 60 < rows[-1, 0] < 60.6 and first["video"].endswith("v-0000.mkv")
+
+
+def test_pictures_missing_inside_a_video_file_are_said_and_the_file_is_listed_once(tmp_path):
+    day = Day(tmp_path, SCENE, 0.3)
+    drive(day, T0, T0 + 20, lambda s: 1500)
+    drive(day, T0 + 40, T0 + 70, lambda s: 1500)  # the laptop slept, the connection went on
+    (tmp_path / "v-0000.mkv").write_bytes(b"x")
+    day.video(tmp_path / "v-0000.mkv", T0, T0 + 60)
+    stretches, sources = day.save()
+    assert [round(b - a) for a, b, _ in stretches] == [20, 30]
+    assert [s["name"][:4] for s in sources] == ["v-00", "open"]
+    assert sources[0]["unseen"] == [[19.8, 40.0]] and "unseen" not in sources[1]
+    t = np.load(sources[0]["dets"])["rows"][:, 0]
+    assert t.min() < 1 and ((t > 1) & (t < 19)).any()  # heads before the gap can still be blurred
+
+
+def test_a_camera_back_within_two_seconds_starts_a_new_stretch(tmp_path):
+    day = Day(tmp_path, SCENE, 0.3)
+    drive(day, T0, T0 + 20, passing(T0 + 10))
+    day.cut()
+    drive(day, T0 + 21, T0 + 40, passing(T0 + 30))
+    assert len(crossings(day.save()[0])) == 2
 
 
 def test_a_turned_camera_pauses_the_diary(tmp_path):

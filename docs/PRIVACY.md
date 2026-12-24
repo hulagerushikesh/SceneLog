@@ -30,6 +30,8 @@ SceneLog folder. The list shows that this was done.
   40 to 55 GB for 24 hours, until auto-delete removes it. Choose the number of
   days before leaving it on. With less than 10 GB free it goes on writing the
   diary but keeps no more video.
+- **Closing the laptop's lid stops the watching.** It goes on by itself when the
+  lid is opened, and the report says what was missed.
 - **The camera's address, with its name and password, is saved readable** in
   SceneLog's memory file on this laptop, because it is needed to connect
   again. It is never shown in the app, not even to a manager. "Forget its
