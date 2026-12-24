@@ -20,9 +20,12 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   small people, 20 needed), and each was followed in 2.3 pieces where 1.6 is
   allowed. The enlarged look stays off
   ([result](../docs/SECOND_ZOOM_RESULT.md)).
-- **Left:** the newer detector (needs a
-  yes on 28 December), R3 to R6, D9 live camera, D10 clean start. The freed
-  days go to testing, not to more features.
+- **D9 built and tested:** two hours on a pretend live camera with one cut, no
+  crash, at most 4.5 seconds behind (10 allowed), same vehicles as the usual
+  reading. No real camera has been tried
+  ([result](../docs/LIVE_CAMERA_RESULT.md)).
+- **Left:** the newer detector (needs a yes on 28 December), R3 to R6 and D10
+  clean start. The freed days go to testing, not to more features.
 
 ## 1. The plan in one minute
 
