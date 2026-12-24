@@ -15,10 +15,11 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import sqlite3
 from pathlib import Path
 
-VERSION = 2
+VERSION = 3
 REMATCH_S = 5.0
 FIELDS = ("start_s", "end_s", "direction", "what", "removed")  # what a person may correct
 
@@ -50,7 +51,15 @@ CREATE TABLE jobs (
   scene TEXT NOT NULL, video TEXT NOT NULL, started TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'waiting',
   done INTEGER NOT NULL DEFAULT 0, parts INTEGER, part_s REAL, note TEXT, added_at TEXT NOT NULL);
 """
-CHANGES = {1: SCHEMA, 2: JOBS}  # what each version added; an older file is brought up step by step
+PRIVACY = """
+CREATE TABLE people (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, manager INTEGER NOT NULL,
+  password TEXT NOT NULL, added_at TEXT NOT NULL);
+CREATE TABLE opened (id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, about TEXT NOT NULL);
+CREATE INDEX opened_by_time ON opened (at);
+CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+CHANGES = {1: SCHEMA, 2: JOBS, 3: PRIVACY}  # what each version added; an older file is brought up step by step
 
 
 def _now() -> str:
@@ -60,9 +69,12 @@ def _now() -> str:
 class Store:
     def __init__(self, path):
         self.path = Path(path)
+        if not self.path.exists():
+            os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))  # no other account on the laptop can read it
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.execute("PRAGMA secure_delete = ON")  # what is deleted is also wiped from the file
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         for v in range(version + 1, VERSION + 1):
             self.db.executescript(f"BEGIN; {CHANGES[v]} PRAGMA user_version = {v}; COMMIT;")
@@ -71,6 +83,16 @@ class Store:
 
     def close(self) -> None:
         self.db.close()
+
+    # -- settings ----------------------------------------------------------------
+    def setting(self, name: str, default=None):
+        r = self.db.execute("SELECT value FROM settings WHERE name = ?", (name,)).fetchone()
+        return json.loads(r[0]) if r else default
+
+    def set_setting(self, name: str, value) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO settings (name, value) VALUES (?, ?) "
+                            "ON CONFLICT (name) DO UPDATE SET value = excluded.value", (name, json.dumps(value)))
 
     # -- cameras and recordings --------------------------------------------------
     def camera(self, name: str, scene: dict) -> int:
@@ -85,7 +107,8 @@ class Store:
         with self.db:
             self.db.execute(
                 "INSERT INTO recordings (camera_id, date, start_s, end_s, sources, added_at) VALUES (?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT (camera_id, date, start_s) DO UPDATE SET end_s = excluded.end_s, sources = excluded.sources",
+                "ON CONFLICT (camera_id, date, start_s) DO UPDATE SET end_s = excluded.end_s, sources = excluded.sources, "
+                "added_at = excluded.added_at",  # its video is here again, so its days start again
                 (camera_id, date, start_s, end_s, json.dumps(sources), _now()))
         return self.db.execute("SELECT id FROM recordings WHERE camera_id = ? AND date = ? AND start_s = ?",
                                (camera_id, date, start_s)).fetchone()[0]
@@ -207,9 +230,9 @@ class Store:
         return [dict(r) | {"sources": json.loads(r["sources"])} for r in rows]
 
     def moment(self, entry_id: int, end: bool = False) -> dict | None:
-        """Where to look for a line's first (or last) moment: {video, dets, t, box, shapes},
-        ``t`` in seconds into that video; None when its video is not known."""
-        r = self.db.execute("SELECT e.start_s, e.end_s, e.detail, r.sources, c.scene FROM entries e "
+        """Where to look for a line's first (or last) moment: {video, dets, t, box, shapes, about},
+        ``t`` in seconds into that video; None when its video is not known or no longer kept."""
+        r = self.db.execute("SELECT e.start_s, e.end_s, e.detail, e.place, r.date, r.sources, c.scene, c.name FROM entries e "
                             "JOIN recordings r ON r.id = e.recording_id JOIN cameras c ON c.id = r.camera_id "
                             "WHERE e.id = ?", (entry_id,)).fetchone()
         if r is None or (end and r["end_s"] is None):
@@ -221,8 +244,9 @@ class Store:
             return None
         src = next((x for x in src if not end and x["name"] == detail.get("clip")), src[0])
         shapes = [p.get("line") or p.get("polygon") for p in json.loads(r["scene"]).get("places", [])]
+        at = dt.timedelta(seconds=int(s))
         return {"video": src["video"], "dets": src.get("dets"), "t": s - src["start_s"], "box": box,
-                "shapes": [x for x in shapes if x]}
+                "shapes": [x for x in shapes if x], "about": f"{r['name']}, {r['date']}, {r['place']} at {at}"}
 
     def diary(self, camera: str | None = None, date: str | None = None, from_s: float | None = None,
               to_s: float | None = None, with_removed: bool = False) -> list[dict]:

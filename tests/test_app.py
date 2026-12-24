@@ -4,12 +4,19 @@ import threading
 
 import pytest
 
+from scenelog import access
 from scenelog.app import make_server
 from scenelog.store import Store
 
 
+PASSWORD, OTHER = "four green mango trees", "seven slow yellow buses"
+DAY = "/api/day?camera=Yard&date=2026-12-24"
+MINE = {"X-SceneLog": "1"}
+
+
 @pytest.fixture
-def app(tmp_path):
+def app(tmp_path, monkeypatch):
+    monkeypatch.setattr(access, "_N", 2 ** 10)  # quick fingerprints; the real ones are tested in test_access
     path = tmp_path / "scenelog.db"
     s = Store(path)
     rec = s.recording(s.camera("Yard", {"places": [{"name": "bay", "type": "area", "polygon": [[0, 0], [9, 0], [9, 9]]}]}),
@@ -20,21 +27,23 @@ def app(tmp_path):
     s.close()
     server = make_server(path, 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    jar = {}
 
     def ask(method, url, body=None, **headers):
+        if jar:
+            headers.setdefault("Cookie", jar["Cookie"])
         c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
         c.request(method, url, json.dumps(body) if body is not None else None, headers)
         r = c.getresponse()
         data = r.read()
+        if "Set-Cookie" in r.headers:
+            jar["Cookie"] = r.headers["Set-Cookie"].split(";")[0]
         return r, json.loads(data) if r.headers["Content-Type"] == "application/json" else data
 
+    ask("POST", "/api/first", {"name": "Asha", "password": PASSWORD}, **MINE)
     yield ask
     server.shutdown()
     server.server_close()
-
-
-DAY = "/api/day?camera=Yard&date=2026-12-24"
-MINE = {"X-SceneLog": "1"}
 
 
 def test_a_day_has_its_lines_alerts_and_watched_time(app):
@@ -128,3 +137,70 @@ def test_the_spreadsheet_has_the_corrected_day(app):
     head, row = data.decode("utf-8-sig").splitlines()
     assert "scenelog-Yard-2026-12-24.csv" in r.headers["Content-Disposition"] and head.startswith("date,camera")
     assert row == "2026-12-24,Yard,bay,vehicle,visit,,10:01:40,10:17:40,16.0,yes,yes,Stayed long,corrected,,10:16:40"
+
+
+def test_nothing_opens_without_signing_in(app):
+    out = {"Cookie": ""}
+    for url in (DAY, "/api/cameras", "/api/jobs", "/api/privacy", "/api/videos", "/media/1/start.jpg", "/api/day.csv?camera=Yard&date=2026-12-24"):
+        assert app("GET", url, **out)[0].status == 401, url
+    for url in ("/api/fix", "/api/click", "/api/setup", "/api/keep", "/api/people", "/api/sign-out"):
+        assert app("POST", url, {}, **MINE, **out)[0].status == 401, url
+    assert app("GET", "/", **out)[0].status == 200
+    assert app("GET", "/api/me", **out)[1] == {"first": False, "name": None, "manager": False}
+    assert app("POST", "/api/first", {"name": "Eve", "password": OTHER}, **MINE, **out)[0].status == 400
+
+
+def test_the_cookie_cannot_be_read_by_scripts_or_sent_by_other_sites(app):
+    r, _ = app("POST", "/api/sign-in", {"name": "Asha", "password": PASSWORD}, **MINE)
+    assert "HttpOnly" in r.headers["Set-Cookie"] and "SameSite=Strict" in r.headers["Set-Cookie"]
+    assert app("POST", "/api/sign-in", {"name": "Asha", "password": OTHER}, **MINE)[0].status == 400
+    mine = r.headers["Set-Cookie"].split(";")[0]
+    assert app("GET", DAY, Cookie='odd={"a": [1; 2]}; ' + mine + "; theme=dark")[0].status == 200
+    app("POST", "/api/sign-out", {}, **MINE)
+    assert app("GET", DAY, Cookie=mine)[0].status == 401
+
+
+def test_only_a_manager_changes_cameras_people_and_privacy(app):
+    app("POST", "/api/people", {"name": "Ravi", "password": OTHER}, **MINE)
+    app("POST", "/api/sign-in", {"name": "Ravi", "password": OTHER}, **MINE)
+    assert app("GET", DAY)[0].status == 200
+    for url in ("/api/privacy", "/api/videos", "/setup/still.jpg?video=a.mov"):
+        assert app("GET", url)[0].status == 403, url
+    for url in ("/api/people", "/api/people/remove", "/api/keep", "/api/notice", "/api/setup", "/api/job", "/api/open-folder"):
+        assert app("POST", url, {}, **MINE)[0].status == 403, url
+    e = app("GET", DAY)[1]["entries"][0]
+    app("POST", "/api/fix", {"entry": e["id"], "changes": {"end_s": 37060.0}}, **MINE)
+    assert app("GET", DAY)[1]["entries"][0]["by"] == "Ravi"
+    app("POST", "/api/sign-in", {"name": "Asha", "password": PASSWORD}, **MINE)
+    did = [(o["who"], o["what"], o["about"]) for o in app("GET", "/api/privacy")[1]["opened"]]
+    assert ("Ravi", "Corrected a line", "Yard, 2026-12-24, bay at 10:01:40") in did
+    assert did.count(("Ravi", "Opened the diary", "Yard, 2026-12-24")) == 1
+
+
+def test_a_new_password_needs_the_old_one(app):
+    assert app("POST", "/api/password", {"old": OTHER, "new": OTHER}, **MINE)[0].status == 400
+    assert app("POST", "/api/password", {"old": PASSWORD, "new": OTHER}, **MINE)[0].status == 200
+    assert app("GET", DAY)[0].status == 200
+    assert app("POST", "/api/sign-in", {"name": "Asha", "password": PASSWORD}, **MINE)[0].status == 400
+
+
+def test_deleting_at_once_is_said_first(app, tmp_path):
+    s = Store(tmp_path / "scenelog.db")
+    with s.db:
+        s.db.execute("UPDATE recordings SET added_at = '2026-01-01T00:00:00'")
+    s.close()
+    ask = {"video_days": 30, "line_days": 30}
+    r = app("POST", "/api/keep", ask, **MINE)[1]
+    assert r == {"ok": False, "would_delete": {"recordings": 0, "videos": 0, "gb": 0.0, "lines": 1, "days": ["2026-12-24"]}}
+    assert len(app("GET", DAY)[1]["entries"]) == 1 and app("GET", "/api/privacy")[1]["keep"]["video_days"] is None
+    assert app("POST", "/api/keep", ask | {"yes": [0, 7]}, **MINE)[1]["ok"] is False  # a yes to something else
+    assert app("POST", "/api/keep", ask | {"yes": [0, 1]}, **MINE)[1]["ok"] is True
+    assert app("GET", DAY)[1]["entries"] == [] and app("GET", "/api/privacy")[1]["keep"] == ask
+    assert app("POST", "/api/keep", {"video_days": 30, "line_days": 7}, **MINE)[0].status == 400
+
+
+def test_the_wall_notice_is_kept(app):
+    n = {"who": "Rao Transport", "contact": "the office", "why": ["vehicles", "x"]}
+    assert app("POST", "/api/notice", n | {"contact": " "}, **MINE)[0].status == 400
+    assert app("POST", "/api/notice", n, **MINE)[0].status == 200
+    assert app("GET", "/api/privacy")[1]["notice"] == {"who": "Rao Transport", "contact": "the office", "why": ["vehicles"]}

@@ -122,3 +122,16 @@ def test_a_reader_that_cannot_start_is_reported_and_the_line_moves_on(work, monk
     new()
     until(lambda: state(store, second)["state"] == "done")
     assert state(store, first)["state"] == "failed" and "no room" in state(store, first)["note"]
+
+
+def test_a_video_taken_out_of_the_line_leaves_nothing_behind(work):
+    store, add, new, folder = work
+    job = add("a_0.3")
+    r = new()
+    until(lambda: state(store, job)["done"] >= 1)
+    r.remove(store, job)  # still being read: nothing happens
+    assert state(store, job)
+    r.pause(store, job)
+    until(lambda: r._job is None)
+    r.remove(store, job)
+    assert store.jobs() == [] and not (folder / f"video-{job}").exists()

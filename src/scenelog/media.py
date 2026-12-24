@@ -38,8 +38,14 @@ def blurred(frame_bgr: np.ndarray, persons) -> np.ndarray:
     return cv2.cvtColor(np.asarray(blur_heads(img, persons)), cv2.COLOR_RGB2BGR)
 
 
+def _people(tracks, frame_bgr: np.ndarray, t: float):
+    """Who to blur: from saved tracks, or from a function that also looks at the picture itself."""
+    return tracks(frame_bgr, t) if callable(tracks) else boxes_from_tracks(tracks, t)
+
+
 def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: Path) -> None:
-    """``shapes``: lines (2 points) and areas (3+ points) to draw on the clip."""
+    """``shapes``: lines (2 points) and areas (3+ points) to draw on the clip.
+    ``tracks``: people's tracks, or a function (picture, time) -> boxes of people."""
     w_out = CLIP_W
     h_out = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) * w_out / cap.get(cv2.CAP_PROP_FRAME_WIDTH) / 2) * 2)
     proc = subprocess.Popen(
@@ -58,7 +64,7 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: 
         t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
         if t + 0.5 / fps_src < t_next:
             continue
-        frame = blurred(frame, boxes_from_tracks(tracks, t))
+        frame = blurred(frame, _people(tracks, frame, t))
         for p in polys:
             cv2.polylines(frame, [p], len(p) > 2, (40, 40, 230), 3)
         small = cv2.resize(frame, (w_out, h_out), interpolation=cv2.INTER_AREA)
@@ -75,7 +81,7 @@ def write_thumb(cap, t: float, box, tracks, path: Path) -> bool:
     ok, frame = cap.read()
     if not ok:
         return False
-    frame = blurred(frame, boxes_from_tracks(tracks, t))
+    frame = blurred(frame, _people(tracks, frame, t))
     x1, y1, x2, y2 = context_box(box, frame.shape[1], frame.shape[0])
     small = cv2.resize(frame[y1:y2, x1:x2], (THUMB_W, int(THUMB_W / ASPECT)), interpolation=cv2.INTER_AREA)
     tmp = path.with_name(path.stem + ".part.jpg")

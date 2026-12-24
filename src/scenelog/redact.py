@@ -37,6 +37,14 @@ def boxes_from_tracks(tracks: list[Track], t: float) -> list[tuple[float, float,
     return out
 
 
+def boxes_from_sightings(dets, t: float, slack_s: float = TRACK_SLACK_S) -> list[tuple[float, float, float, float]]:
+    """Every saved sighting of a person near ``t``, also the unsure ones no track was made of."""
+    r = dets.rows
+    r = r[(np.abs(r[:, 0] - t) <= slack_s) & np.isin(r[:, 1], list(COCO_PERSON))]
+    gw, gh = GROW * (r[:, 5] - r[:, 3]), GROW * (r[:, 6] - r[:, 4])
+    return [tuple(map(float, b)) for b in np.stack([r[:, 3] - gw, r[:, 4] - gh, r[:, 5] + gw, r[:, 6] + gh], axis=1)]
+
+
 def tiles(width: int, height: int, overlap: float = OVERLAP):
     """Four overlapping quarter tiles, as (x0, y0, x1, y1)."""
     tw, th = int(width / 2 * (1 + overlap)), int(height / 2 * (1 + overlap))

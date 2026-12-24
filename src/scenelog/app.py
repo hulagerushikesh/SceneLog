@@ -7,6 +7,10 @@ outside site cannot point its own name here), a request the browser marks as
 coming from another site is refused, and anything that changes the diary must
 carry a header that only the app's own page sends.
 
+Nothing but the empty page opens without signing in (``scenelog.access``), and
+what each person opens or changes is written in a list. Old video and lines
+are deleted after the days the manager chose (``scenelog.keep``).
+
 Pictures and clips are made when first asked for, with heads blurred, and
 kept in a folder next to the memory file.
 """
@@ -24,6 +28,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import access
+from .access import Door, note
+from .keep import Cleaner, Folders, checked, chosen, due, says
 from .runner import Runner
 from .setup import SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
@@ -42,24 +49,59 @@ class Problem(Exception):
 
 
 class Pictures:
-    """Makes and keeps the picture and clip of a diary line. One at a time: decoding is heavy."""
+    """Makes and keeps the picture and clip of a diary line. One at a time: decoding is heavy.
 
-    def __init__(self, folder: Path):
-        self.folder = Path(folder)
+    Heads are blurred for every sighting of a person saved near that moment, also the unsure ones,
+    and for everyone a fresh, enlarged search of the picture itself finds."""
+
+    BLUR = "3"  # raised when blurring gets better, so pictures made before are made again
+    LOOK_S = 0.5  # in a clip, a fresh search this often
+
+    def __init__(self, folder: Path, detector_path: str | None = None):
+        self.folder, self.detector_path = Path(folder), detector_path
         self.folder.mkdir(parents=True, exist_ok=True)
-        self._lock = threading.Lock()
-        self._tracks: tuple[str, list] = ("", [])
+        self.lock = threading.Lock()  # also held while old video is deleted
+        self._saved: tuple[str, object] = ("", None)
+        self._detector = None
+        mark = self.folder / "blur.txt"
+        if not mark.exists() or mark.read_text() != self.BLUR:
+            for p in [*self.folder.glob("*.jpg"), *self.folder.glob("*.mp4")]:
+                p.unlink()
+            mark.write_text(self.BLUR)
 
-    def _people(self, dets_path: str | None) -> list:
-        from .tracking import Detections, gate_tracker_config, track_detections
+    def _people(self, dets_path: str | None):
+        """A function (picture, time) -> boxes of people to blur."""
+        import cv2
+
+        from .redact import boxes_from_detector, boxes_from_sightings
+        from .tracking import Detections, make_detector
 
         if not dets_path:
             raise Problem(404, "This video has no saved people boxes, so heads cannot be blurred")
-        if self._tracks[0] != dets_path:
-            self._tracks = (dets_path, track_detections(Detections.load(dets_path), gate_tracker_config()))
-        return self._tracks[1]
+        if self._saved[0] != dets_path:
+            self._saved = (dets_path, Detections.load(dets_path))
+        if self._detector is None and self.detector_path and Path(self.detector_path).exists():
+            self._detector = make_detector(self.detector_path)
+        dets = self._saved[1]
+        last: list = [None, []]  # when the picture itself was last searched, and who was found
 
-    def get(self, m: dict, kind: str) -> Path:
+        def people(frame_bgr, t: float) -> list:
+            if self._detector and (last[0] is None or abs(t - last[0]) >= self.LOOK_S - 0.01):
+                last[:] = [t, boxes_from_detector(self._detector, cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))]
+            return boxes_from_sightings(dets, t) + last[1]
+
+        return people
+
+    def get(self, where, kind: str) -> tuple[bytes, dict]:
+        """The picture or clip of a moment, and the moment. ``where`` is asked once it is our turn,
+        so a video deleted meanwhile is no longer shown."""
+        with self.lock:
+            m = where()
+            if m is None:
+                raise Problem(404, "No video is kept for this line")
+            return self._make(m, kind).read_bytes(), m
+
+    def _make(self, m: dict, kind: str) -> Path:
         import cv2
 
         from .media import AFTER_S, BEFORE_S, write_clip, write_thumb
@@ -67,21 +109,19 @@ class Pictures:
         # named by what is shown, not by the line's number, which can change on a re-run
         box = "-".join(str(int(v)) for v in m["box"])
         path = self.folder / f"{Path(m['video']).stem}_{int(m['t'] * 100)}_{box}.{kind}"
-        with self._lock:
-            if path.exists():
-                return path
+        if not path.exists():
             if not Path(m["video"]).exists():
                 raise Problem(404, "The video file is no longer where it was")
-            tracks = self._people(m["dets"])
+            people = self._people(m["dets"])
             cap = cv2.VideoCapture(m["video"])
             try:
                 if kind == "jpg":
-                    if not write_thumb(cap, m["t"], m["box"], tracks, path):
+                    if not write_thumb(cap, m["t"], m["box"], people, path):
                         raise Problem(404, "This moment cannot be read from the video")
                 else:
                     part = path.with_name(path.stem + ".part.mp4")
                     write_clip(cap, cap.get(cv2.CAP_PROP_FPS) or 30.0, m["t"] - BEFORE_S, m["t"] + AFTER_S,
-                               tracks, m["shapes"], part)
+                               people, m["shapes"], part)
                     part.replace(path)
             finally:
                 cap.release()
@@ -101,7 +141,7 @@ def day(store: Store, camera: str, date: str) -> dict:
         first = min((r["start_s"] for r in recs if r["id"] == e["recording_id"]), default=0)
         entries.append({k: e[k] for k in ("id", "place", "kind", "what", "direction", "start_s", "end_s", "arrival_seen",
                                           "leaving_seen", "by_person", "corrected_by", "original", "removed")}
-                       | {"word": e["detail"].get("dir_word"), "alerts": by_entry.get(e["id"], []),
+                       | {"by": e["corrected_by"] or e["detail"].get("added_by"), "word": e["detail"].get("dir_word"), "alerts": by_entry.get(e["id"], []),
                           "from_start": e["start_s"] <= first + 15,
                           "picture": bool(source and source.get("video") and source.get("dets") and e["detail"].get("box"))})
     gone = {e["id"] for e in entries if e["removed"]}
@@ -205,7 +245,7 @@ def _time(v) -> float:
     return float(v)
 
 
-def fix(store: Store, entry_id: int, changes: dict) -> None:
+def fix(store: Store, entry_id: int, changes: dict, who: str) -> dict:
     """A person's correction of one line; SceneLog's own version stays beside it."""
     e = next((e for e in store.diary(with_removed=True) if e["id"] == entry_id), None)
     if e is None:
@@ -224,10 +264,11 @@ def fix(store: Store, entry_id: int, changes: dict) -> None:
     if end is not None and end < ok.get("start_s", e["start_s"]):
         raise Problem(400, "The end is before the start")
     for k, v in ok.items():
-        store.correct(entry_id, k, v, "owner")
+        store.correct(entry_id, k, v, who)
+    return e
 
 
-def add(store: Store, d: dict) -> int:
+def add(store: Store, d: dict, who: str) -> int:
     """A line SceneLog missed, written by a person."""
     start = _time(d["start_s"])
     end = _time(d["end_s"]) if d.get("end_s") is not None else None
@@ -241,12 +282,32 @@ def add(store: Store, d: dict) -> int:
     line = place["type"] == "line"
     if line and d.get("direction") not in ("in", "out"):
         raise Problem(400, "Say whether it went in or out")
-    return store.add_by_hand(rec["id"], "owner", place["name"], "crossing" if line else "visit", start,
+    return store.add_by_hand(rec["id"], who, place["name"], "crossing" if line else "visit", start,
                              what="person" if d.get("what") == "person" else "vehicle",
                              direction=d["direction"] if line else None, end_s=None if line else end)
 
 
-def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Runner | None):
+OPEN = {"/", "/api/me", "/api/first", "/api/sign-in"}  # what works before signing in
+MANAGER = {"/setup/still.jpg", "/api/videos", "/api/setup", "/api/job", "/api/open-folder", "/api/privacy", "/api/keep",
+           "/api/people", "/api/people/remove", "/api/notice"}
+
+
+def notice_of(d: dict) -> dict:
+    """What the wall notice says about this place; the days come from the chosen settings."""
+    text = {k: " ".join(str(d.get(k) or "").split())[:120] for k in ("who", "contact")}
+    if not all(text.values()):
+        raise Problem(400, "Say who runs the camera and whom to contact")
+    why = [w for w in ("security", "vehicles") if w in (d.get("why") or [])]
+    if not why:
+        raise Problem(400, "Choose why the camera records")
+    return text | {"why": why}
+
+
+def line_about(e: dict) -> str:
+    return f"{e['camera']}, {e['date']}, {e['place']} at {clock(e['start_s'])}"
+
+
+def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Runner | None, door: Door, cleaner: Cleaner):
     class Handler(BaseHTTPRequestHandler):
         server_version, sys_version = "SceneLog", ""
 
@@ -263,8 +324,21 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             if self.command != "HEAD":
                 self.wfile.write(body)
 
-        def _json(self, obj, status: int = 200):
-            self._send(status, json.dumps(obj).encode(), "application/json")
+        def _json(self, obj, status: int = 200, extra: dict | None = None):
+            self._send(status, json.dumps(obj).encode(), "application/json", extra)
+
+        # A browser sends cookies for "localhost" to every port, so the name holds ours.
+        def _cookie(self) -> str:
+            return f"scenelog_{self.server.server_port}"
+
+        def _token(self) -> str | None:
+            """Read by hand: Python's own reader gives up on the whole line when another
+            program on this laptop has left an odd cookie in it."""
+            pairs = (c.strip().partition("=") for c in self.headers.get("Cookie", "").split(";"))
+            return next((v for k, _, v in pairs if k == self._cookie()), None)
+
+        def _signed_in(self, name: str, token: str):
+            self._json({"name": name}, extra={"Set-Cookie": f"{self._cookie()}={token}; Path=/; HttpOnly; SameSite=Strict"})
 
         def _answer(self, work):
             store = None
@@ -275,6 +349,13 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 if self.headers.get("Sec-Fetch-Site", "none") not in ("none", "same-origin"):
                     raise Problem(403, "Another web page asked for this")
                 store = Store(store_path)
+                path = urlsplit(self.path).path
+                # the page asks for the progress of reading by itself, which must not keep it open for hours
+                self.person = door.who(store, self._token(), by_itself=path == "/api/jobs")
+                if path not in OPEN and self.person is None:
+                    raise Problem(401, "Sign in first")
+                if path in MANAGER and not self.person["manager"]:
+                    raise Problem(403, "Only a manager can do that")
                 work(store)
             except Problem as e:
                 self._json({"error": str(e)}, e.status)
@@ -299,6 +380,13 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             if url.path == "/":
                 return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            if url.path == "/api/me":
+                p = self.person
+                return self._json({"first": not access.anyone(store), "name": p and p["name"], "manager": bool(p and p["manager"])})
+            if url.path == "/api/privacy":
+                keep = chosen(store)
+                return self._json({"people": access.people(store), "keep": keep, "trouble": cleaner.trouble, "notice": store.setting("notice"),
+                                   "opened": access.opened(store, int(q["before"]) if "before" in q else None)})
             if url.path == "/api/cameras":
                 return self._json([{"name": c["name"], "days": c["days"], "places": [
                     {"name": p["name"], "type": p["type"]} for p in c["scene"].get("places", [])],
@@ -307,33 +395,33 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             if url.path == "/api/videos":
                 return self._json({"videos": videos(setup.folder)})
             if url.path == "/setup/still.jpg":
-                return self._file(setup.still(q["video"], float(q.get("at", 0))), "image/jpeg")
+                return self._bytes(setup.still(q["video"], float(q.get("at", 0))).read_bytes(), "image/jpeg")
             if url.path == "/api/jobs":
                 return self._json([{k: j[k] for k in ("id", "camera", "started", "state", "done", "parts", "part_s", "note")}
                                    | {"video": Path(j["video"]).name} for j in store.jobs()])
             if url.path == "/api/day":
+                note(store, self.person["name"], "Opened the diary", f"{q['camera']}, {q['date']}")
                 return self._json(day(store, q["camera"], q["date"]))
             if url.path == "/api/day.csv":
                 name = re.sub(r"[^A-Za-z0-9]+", "-", f"{q['camera']} {q['date']}").strip("-")
+                note(store, self.person["name"], "Downloaded the spreadsheet", f"{q['camera']}, {q['date']}")
                 return self._send(200, spreadsheet(store, q["camera"], q["date"]), "text/csv; charset=utf-8",
                                   {"Content-Disposition": f'attachment; filename="scenelog-{name}.csv"'})
             m = MEDIA.match(url.path)
             if m:
-                where = store.moment(int(m[1]), end=m[2] == "end")
-                if where is None:
-                    raise Problem(404, "No video is kept for this line")
-                return self._file(pictures.get(where, m[3]), {"jpg": "image/jpeg", "mp4": "video/mp4"}[m[3]])
+                data, moment = pictures.get(lambda: store.moment(int(m[1]), end=m[2] == "end"), m[3])
+                if m[3] == "mp4":
+                    note(store, self.person["name"], "Played a clip", moment["about"])
+                return self._bytes(data, {"jpg": "image/jpeg", "mp4": "video/mp4"}[m[3]])
             raise Problem(404, "There is no such page")
 
-        def _file(self, path: Path, kind: str):
-            data = path.read_bytes()
-            keep = {"Cache-Control": "private, max-age=600"}  # the page's address names the moment, not only the line
+        def _bytes(self, data: bytes, kind: str):
+            """Not kept by the browser, so nothing is left behind after signing out."""
             want = re.match(r"bytes=(\d+)-(\d*)$", self.headers.get("Range", ""))  # browsers ask for video in parts
             if not want or int(want[1]) >= len(data):
-                return self._send(200, data, kind, {"Accept-Ranges": "bytes", **keep})
+                return self._send(200, data, kind, {"Accept-Ranges": "bytes"})
             a, b = int(want[1]), min(int(want[2] or len(data) - 1), len(data) - 1)
-            self._send(206, data[a:b + 1], kind, {"Accept-Ranges": "bytes", **keep,
-                                                  "Content-Range": f"bytes {a}-{b}/{len(data)}"})
+            self._send(206, data[a:b + 1], kind, {"Accept-Ranges": "bytes", "Content-Range": f"bytes {a}-{b}/{len(data)}"})
 
         def _post(self, store: Store):
             if self.headers.get("X-SceneLog") != "1":
@@ -342,19 +430,57 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             if size > MAX_BODY:
                 raise Problem(413, "Too much text")
             body = json.loads(self.rfile.read(size) or b"{}")
-            if self.path == "/api/click":
-                if not any(a["id"] == body["alert"] for a in store.alerts()):
+            if self.path == "/api/first":
+                name = access.add_person(store, body["name"], body["password"], True, first=True)
+                note(store, name, "Made the first login", again=True)
+                return self._signed_in(name, door.let_in(access.person(store, name)))
+            if self.path == "/api/sign-in":
+                name, token = door.sign_in(store, body["name"], body["password"])
+                note(store, name, "Signed in", again=True)
+                return self._signed_in(name, token)
+            me = self.person["name"]
+            if self.path == "/api/sign-out":
+                door.sign_out(self._token())
+                note(store, me, "Signed out", again=True)
+            elif self.path == "/api/password":
+                if not access.matches(self.person, body["old"]):
+                    raise Problem(400, "Your present password is not right")
+                access.set_password(store, me, body["new"])
+                note(store, me, "Changed their password", again=True)
+                return self._signed_in(me, door.let_in(access.person(store, me)))  # other sign-ins of theirs end here
+            elif self.path == "/api/people":
+                name = access.add_person(store, body["name"], body["password"], bool(body.get("manager")))
+                note(store, me, "Added a login", name + (", manager" if body.get("manager") else ""), again=True)
+            elif self.path == "/api/people/remove":
+                access.remove_person(store, body["name"])
+                note(store, me, "Removed a login", body["name"], again=True)
+            elif self.path == "/api/keep":
+                return self._json(self._keep(store, me, body))
+            elif self.path == "/api/notice":
+                store.set_setting("notice", notice_of(body))
+            elif self.path == "/api/click":
+                a = next((a for a in store.alerts() if a["id"] == body["alert"]), None)
+                if a is None:
                     raise Problem(404, "That alert is no longer in the diary; reload the page")
-                store.click(int(body["alert"]), bool(body["useful"]), "owner")
+                store.click(int(body["alert"]), bool(body["useful"]), me)
+                note(store, me, f"Marked an alert {'useful' if body['useful'] else 'not useful'}",
+                     f"{a['camera']}, {a['date']}, {a['name']} at {clock(a['s'])}", again=True)
             elif self.path == "/api/fix":
-                fix(store, int(body["entry"]), body["changes"])
+                e = fix(store, int(body["entry"]), body["changes"], me)
+                note(store, me, "Removed a line" if body["changes"].get("removed") else "Corrected a line", line_about(e), again=True)
             elif self.path == "/api/add":
-                add(store, body)
+                add(store, body, me)
+                note(store, me, "Added a line", line_about(body), again=True)
             elif self.path == "/api/undo":  # back to SceneLog's own version
+                e = next((e for e in store.diary(with_removed=True) if e["id"] == int(body["entry"])), None)
                 while store.undo(int(body["entry"])):
                     pass
+                if e:
+                    note(store, me, "Put back SceneLog's version", line_about(e), again=True)
             elif self.path == "/api/setup":
-                return self._json({"ok": True, "job": setup.save(store, body)})
+                job = setup.save(store, body)
+                note(store, me, "Added a video", f"{body['camera']}, {body['video']}", again=True)
+                return self._json({"ok": True, "job": job})
             elif self.path == "/api/job":
                 return self._json(self._job(store, int(body["job"]), body["do"]))
             elif self.path == "/api/open-folder":
@@ -363,16 +489,30 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 raise Problem(404, "There is no such page")
             self._json({"ok": True})
 
+        def _keep(self, store: Store, me: str, body: dict) -> dict:
+            """Choose how long things are kept. What would be deleted at once is said first, and needs a yes."""
+            keep = checked(body["video_days"], body["line_days"])
+            plan = says(due(store, keep, cleaner.folders))
+            if (plan["recordings"] or plan["lines"]) and body.get("yes") != [plan["recordings"], plan["lines"]]:
+                return {"ok": False, "would_delete": plan}
+            store.set_setting("keep", keep)
+            words = [f"{what} {'until deleted by hand' if d is None else f'{d} days'}"
+                     for what, d in (("video", keep["video_days"]), ("diary", keep["line_days"]))]
+            note(store, me, "Chose how long to keep", ", ".join(words), again=True)
+            return {"ok": True, "deleted": cleaner.clean(store)}
+
         def _job(self, store: Store, job_id: int, do: str) -> dict:
-            state = next((j["state"] for j in store.jobs() if j["id"] == job_id), None)
-            if state is None or runner is None:
+            what = next((j for j in store.jobs() if j["id"] == job_id), None)
+            if what is None or runner is None:
                 raise Problem(404, "That video is no longer in line")
+            state = what["state"]
             if do == "pause" and state in ("waiting", "running", "resting"):
                 runner.pause(store, job_id)
             elif do == "carry on" and state in ("paused", "failed"):
                 runner.carry_on(store, job_id)
             elif do == "remove" and state in ("paused", "failed"):
-                store.remove_job(job_id)
+                runner.remove(store, job_id)
+                note(store, self.person["name"], "Took a video out of the line", what["camera"] + ", " + Path(what["video"]).name, again=True)
             else:
                 raise Problem(409, "That video has moved on meanwhile; look again")
             return {"ok": True}
@@ -382,11 +522,11 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
 
 class AppServer(ThreadingHTTPServer):
     daemon_threads = True
-    runner: Runner | None = None
+    helpers: tuple = ()  # what works in the background while the app is open
 
     def server_close(self):
-        if self.runner:
-            self.runner.close()
+        for h in self.helpers:
+            h.close()
         super().server_close()
 
 
@@ -396,11 +536,16 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
     store_path = Path(store_path)
     store_path.parent.mkdir(parents=True, exist_ok=True)
     Store(store_path).close()  # made now if new, and refused now if from another version
-    pictures = Pictures(store_path.with_suffix(".pictures"))
-    setup = Setup(store_path.with_suffix(".videos"), store_path.with_suffix(".views"), pictures.folder, detector)
-    runner = Runner(store_path, store_path.with_suffix(".work"), script) if script else None
-    server = AppServer(("127.0.0.1", port), make_handler(store_path, pictures, setup, runner))
-    if runner:  # only once the address is ours, so two apps never read the same video
-        server.runner = runner
-        runner.start()
+    folders = Folders.beside(store_path)
+    pictures = Pictures(folders.pictures, detector)
+    setup = Setup(folders.videos, store_path.with_suffix(".views"), pictures.folder, detector)
+    runner = Runner(store_path, folders.work, script) if script else None
+    cleaner = Cleaner(store_path, folders, pictures.lock)
+    for d in (folders.videos, folders.pictures, folders.work, store_path.with_suffix(".views")):
+        if d.exists():
+            d.chmod(0o700)  # no other account on the laptop can look in
+    server = AppServer(("127.0.0.1", port), make_handler(store_path, pictures, setup, runner, Door(), cleaner))
+    server.helpers = (cleaner, runner) if runner else (cleaner,)
+    for h in server.helpers:  # only once the address is ours, so two apps never read the same video
+        h.start()
     return server

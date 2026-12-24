@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import shutil
 import subprocess
 import sys
 import threading
@@ -55,6 +56,13 @@ class Runner:
 
     def carry_on(self, store: Store, job_id: int) -> None:
         store.update_job(job_id, state="waiting", note=None)
+
+    def remove(self, store: Store, job_id: int) -> None:
+        """Take a video out of the line, with what was already read of it. The video file stays."""
+        with self._lock:
+            if self._job != job_id:
+                store.remove_job(job_id)
+                shutil.rmtree(self.work / f"video-{int(job_id)}", ignore_errors=True)
 
     def _end_process(self) -> None:
         p = self._proc

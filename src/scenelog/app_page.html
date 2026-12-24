@@ -20,7 +20,7 @@
   main.wrap { padding-top:16px; }
   .top { display:flex; align-items:center; justify-content:space-between; gap:16px 24px; flex-wrap:wrap; }
   h1 { margin:0; font-size:20px; line-height:1.3; letter-spacing:-.01em; }
-  nav { display:flex; gap:4px; }
+  nav { display:flex; flex-wrap:wrap; gap:4px; }
   nav button { border:0; background:none; min-height:44px; padding:0 16px; border-radius:8px; color:var(--ink-2); font-weight:500; }
   nav button:hover { background:var(--sunk); }
   nav button[aria-current="page"] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
@@ -85,8 +85,17 @@
   #list > h3 { margin:32px 0 8px; font-size:18px; line-height:1.4; }
   @media print {
     body { background:none; font-size:14px; } nav, .controls, .acts, footer, .noprint { display:none !important; }
+    .poster { box-shadow:none; max-width:none; padding:0; margin:0; } .poster h3 { font-size:48px; } .poster p { font-size:26px; line-height:1.4; } body.notice .part:not(#notice), body.notice #notice > :not(.poster), body.notice header { display:none !important; }
     .wrap { max-width:none; padding:0; } tr, h3 { break-inside:avoid; break-after:auto; } h3 { break-after:avoid; }
   }
+  .me { display:flex; align-items:center; gap:4px 16px; flex-wrap:wrap; }
+  .door { max-width:400px; padding:32px 0; } .door h2 { margin:0 0 8px; font-size:24px; line-height:1.3; color:var(--ink); } .door p { margin:0 0 24px; color:var(--ink-2); }
+  .door form { display:grid; gap:16px; } .door input:not([type=checkbox]) { width:100%; } .door .flag { margin:0; } .door .flag:empty { display:none; }
+  .tick { display:flex; flex-direction:row; align-items:center; gap:8px; }
+  .part { padding:0 0 40px; } .part > h2 { margin:0 0 4px; font-size:18px; color:var(--ink); } .part > p { margin:0 0 16px; color:var(--ink-2); max-width:65ch; }
+  .ask { margin-top:16px; padding:16px; border-radius:8px; background:var(--warn-soft); color:var(--warn); } .ask p { margin:0 0 12px; max-width:60ch; }
+  .poster { margin-top:24px; padding:32px; max-width:640px; background:#fff; color:#111; border-radius:8px; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 1px 3px rgba(0,0,0,.10); }
+  .poster h3 { margin:0 0 16px; font-size:30px; line-height:1.25; } .poster p { margin:0 0 8px; font-size:18px; } .poster div + div { margin-top:32px; }
   .place { padding:16px 0; border-top:1px solid var(--rule); display:grid; gap:12px; }
   #trouble { color:var(--warn); font-weight:500; margin:16px 0 0; }
   footer.wrap { padding-top:48px; padding-bottom:32px; font-size:14px; color:var(--ink-3); }
@@ -114,15 +123,29 @@
 <header class="wrap">
   <div class="top">
     <h1>SceneLog</h1>
-    <nav aria-label="Sections">
+    <nav aria-label="Sections" hidden>
       <button type="button" data-tab="diary">Diary</button>
       <button type="button" data-tab="alerts">Alerts</button>
       <button type="button" data-tab="report">Report</button>
       <button type="button" data-tab="cameras">Cameras</button>
+      <button type="button" data-tab="privacy" hidden>Privacy</button>
+      <button type="button" data-tab="me" id="my-name"></button>
     </nav>
   </div>
 </header>
 <main class="wrap">
+  <section class="door" id="door" hidden>
+    <h2></h2><p></p>
+    <form id="door-form">
+      <label>Name<input type="text" id="door-name" autocomplete="username" maxlength="40" required></label>
+      <label>Password<input type="password" id="door-password" maxlength="200" required></label>
+      <label class="tick"><input type="checkbox" id="door-show">Show the password</label>
+      <p class="flag" id="door-trouble" role="alert"></p>
+      <button class="main" type="submit"></button>
+    </form>
+    <p class="note" id="door-help" style="margin:24px 0 0"></p>
+  </section>
+  <div id="inside" hidden>
   <div class="controls" id="controls">
     <label>Camera<select id="camera"></select></label>
     <label>Day<select id="date"></select></label>
@@ -133,6 +156,7 @@
   </div>
   <p id="answer" aria-live="polite"></p>
   <div id="list"></div>
+  <div id="privacy" hidden></div>
   <div id="setup" hidden>
     <section class="step" id="s-pick">
       <h2>1. Choose the video</h2>
@@ -175,6 +199,7 @@
       </section>
     </div>
   </div>
+  </div>
 </main>
 <footer class="wrap">Everything stays on this laptop. Heads are blurred wherever SceneLog finds a person; someone very small or far away can be missed.</footer>
 <dialog id="dlg" aria-labelledby="cap">
@@ -204,13 +229,14 @@ const secs = s => { const m = /^\s*(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*$/.exe
 const clock = x => { const t = Math.floor(x); return [t / 3600, t / 60 % 60, t % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":"); };
 const long = s => s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s / 60) % 60} min`;
 const many = (n, one, more) => `${n} ${n === 1 ? one : more || one + "s"}`;
-let cams = [], data = null, tab = "diary";
+let cams = [], data = null, tab = "diary", me = null;
 
 async function ask(url, body) {
   let r;
   try { r = await fetch(url, body ? { method:"POST", headers:{ "Content-Type":"application/json", "X-SceneLog":"1" }, body:JSON.stringify(body) } : {}); }
   catch (e) { throw new Error("SceneLog is not running. Start it again, then reload this page."); }
   const j = await r.json();
+  if (r.status === 401 && me) { location.reload(); return new Promise(() => {}); }  // signed out meanwhile: nothing stays on screen
   if (!r.ok) throw new Error(j.error || "SceneLog could not answer that.");
   return j;
 }
@@ -261,6 +287,7 @@ const was = e => {  // what SceneLog wrote before a person corrected it
   if (o.start_s !== undefined) bits.push(clock(o.start_s)); if (o.end_s !== undefined && o.end_s !== null) bits.push(`until ${clock(o.end_s)}`); if (o.direction) bits.push(o.direction);
   return bits.length ? `. SceneLog wrote ${bits.join(", ")}` : "";
 };
+const by = e => e.by && e.by !== "owner" ? e.by : "a person";
 let showGone = false;
 function line(e) {
   const li = el("li", "line"), mid = el("div");
@@ -269,7 +296,7 @@ function line(e) {
   mid.append(what, el("div", "more", details(e)));
   for (const a of e.alerts) mid.append(el("div", "flag", `Alert: ${a}`));
   if (e.removed) li.classList.add("gone");
-  if (e.by_person || e.corrected_by) mid.append(el("div", "more", e.removed ? "Removed by a person" : e.by_person ? "Added by a person" : `Corrected by a person${was(e)}`));
+  if (e.by_person || e.corrected_by) mid.append(el("div", "more", e.removed ? `Removed by ${by(e)}` : e.by_person ? `Added by ${by(e)}` : `Corrected by ${by(e)}${was(e)}`));
   const acts = el("div", "acts"), b = el("button", "plain", "Fix"); b.type = "button"; b.setAttribute("aria-label", `Fix ${title(e)}, ${clock(e.start_s)}`);
   b.onclick = () => { play(e, onlyLeft); mend(true); }; acts.append(b);
   li.append(shot(e, onlyLeft), mid, acts); return li;
@@ -392,8 +419,8 @@ async function cameras() {
   try { jobs = (await ask("/api/jobs")).filter(j => j.state !== "done"); } catch (e) { return say(e.message, true); }
   if (tab !== "cameras") return;
   const box = $("list"); box.replaceChildren();
-  say(cams.length ? `${many(cams.length, "camera")} in this diary.` : "No cameras yet. Add a video to start.");
-  const top = el("div", "days"); top.style.marginBottom = "24px"; top.append(start()); box.append(top);
+  say(cams.length ? `${many(cams.length, "camera")} in this diary.` : me.manager ? "No cameras yet. Add a video to start." : "No cameras yet. A manager can add a video.");
+  const top = el("div", "days"); top.style.marginBottom = "24px"; if (me.manager) top.append(start()); box.append(top);
   const busy = c => jobs.some(j => j.camera === c.name);  // cameras with a video being read come first
   for (const c of cams.slice().sort((a, b) => busy(b) - busy(a))) {
     const d = el("section", "cam"), days = el("div", "days");
@@ -418,7 +445,7 @@ function reading(j, box = el("div", "job")) {
     resting:`Resting until ${j.note} so the laptop stays cool, ${parts}`, paused:`Paused${parts ? ", " + parts : ""}`, failed:j.note || "Reading stopped with an error" }[j.state] || j.state;
   box.dataset.said = said; box.dataset.job = j.id; box.replaceChildren(el("p", "", `${j.video}, filmed from ${j.started}`), el("p", j.state === "failed" ? "flag" : "", state));
   if (j.parts) { const bar = el("progress"); bar.max = j.parts; bar.value = j.done; bar.setAttribute("aria-label", `Reading ${j.video}`); box.append(bar); }
-  const row = el("div", "row");
+  const row = el("div", "row"); if (!me.manager) return box;
   for (const [word, act] of BUSY.includes(j.state) ? [["Pause", "pause"]] : [["Carry on", "carry on"], ["Remove from the line", "remove"]]) {
     const b = el("button", "plain", word); b.type = "button";
     b.onclick = async () => { b.disabled = true; try { await ask("/api/job", { job:j.id, do:act }); } catch (e) { say(e.message, true); } cameras(); };
@@ -448,12 +475,12 @@ function choices(keep) {  // cameras that have a diary to show
 function show(name) {
   if (name) tab = name;
   for (const b of document.querySelectorAll("nav button")) if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
-  const own = tab === "cameras" || tab === "setup";
-  $("controls").hidden = own; $("setup").hidden = tab !== "setup"; $("list").hidden = tab === "setup";
+  const own = !["diary", "alerts", "report"].includes(tab), alone = tab === "privacy" || tab === "me";
+  $("controls").hidden = own; $("setup").hidden = tab !== "setup"; $("list").hidden = tab === "setup" || alone; $("privacy").hidden = !alone;
   if (tab === "cameras" || tab === "setup") document.querySelector("nav [data-tab=cameras]").setAttribute("aria-current", "page");
   for (const n of document.querySelectorAll(".d")) n.style.display = tab === "diary" ? "" : "none";
-  if (tab === "setup") return setup();
-  if (!cams.some(c => c.days.length) && tab !== "cameras") { say(""); $("list").replaceChildren(el("p", "empty", "The diary is empty. Once a camera's video has been read, its vehicles appear here, line by line."), start()); return; }
+  if (tab === "setup") return setup(); if (tab === "privacy") return privacy(); if (tab === "me") return mine();
+  if (!cams.some(c => c.days.length) && tab !== "cameras") { say(""); $("list").replaceChildren(el("p", "empty", "The diary is empty. Once a camera's video has been read, its vehicles appear here, line by line."), ...(me.manager ? [start()] : [])); return; }
   if (tab === "cameras") cameras(); else if (data) ({ diary, alerts, report })[tab](); else load();
 }
 function fillDays(pick) {
@@ -601,6 +628,87 @@ $("save").onclick = async () => {
 };
 window.addEventListener("resize", () => { if (draw.video && tab === "setup") paint(); });
 
+// ---- privacy: people, how long things are kept, who opened what, the wall notice ----
+const part = (title, text, id) => { const d = el("section", "part"); if (id) d.id = id; d.append(el("h2", "", title)); if (text) d.append(el("p", "", text)); return d; };
+const button = (word, act, cls = "plain") => { const b = el("button", cls, word); b.type = "button"; b.onclick = act; return b; };
+const field = (name, type, more = {}) => { const l = el("label", "", name), i = el("input"); i.type = type; Object.assign(i, more); l.append(i); return [l, i]; };
+const when = at => at.replace("T", " ").slice(0, 16);
+async function privacy() {
+  say(""); let p; try { p = await ask("/api/privacy"); } catch (e) { return say(e.message, true); }
+  if (tab !== "privacy") return; if (p.trouble) say(p.trouble, true);
+  $("privacy").replaceChildren(keeping(p.keep), persons(p.people), openedList(p.opened), notice(p));
+}
+function keeping(keep) {
+  const d = part("How long things are kept", "Days are counted from when a video is added. Deleting cannot be undone. The video file in SceneLog's folder goes too, so keep your own copy elsewhere if you need one. A video that has not been read yet is not deleted.");
+  const pick = (name, days, now) => { const l = el("label", "", name), s = el("select"); if (now && !days.includes(now)) days = [...days, now].sort((a, b) => a - b); s.append(new Option("Until I delete it", ""), ...days.map(n => new Option(`${n} days`, n))); s.value = now ?? ""; l.append(s); return [l, s]; };
+  const [l1, video] = pick("Video, pictures and clips", [7, 15, 30, 60, 90, 180], keep.video_days), [l2, lines] = pick("The written diary", [30, 60, 90, 180, 365, 730], keep.line_days);
+  const row = el("div", "row"), said = el("p", "note"); said.setAttribute("role", "status"); said.style.marginTop = "12px";
+  const save = async yes => {
+    d.querySelector(".ask")?.remove(); said.textContent = "";
+    try {
+      const r = await ask("/api/keep", { video_days:+video.value || null, line_days:+lines.value || null, yes });
+      if (r.ok) { said.textContent = r.deleted.recordings || r.deleted.lines ? "Saved, and what was old enough has been deleted." : "Saved. Nothing was old enough to delete."; cams = await ask("/api/cameras"); choices($("camera").value); data = null; return; }
+      const w = r.would_delete, bits = []; if (w.recordings) bits.push(`${w.videos ? `${many(w.videos, "video file")} (${w.gb} GB) and ` : ""}the pictures and clips of ${many(w.recordings, "recording")}`); if (w.lines) bits.push(many(w.lines, "diary line"));
+      const box = el("div", "ask"), acts = el("div", "row"); box.append(el("p", "", `This deletes ${bits.join(" and ")} now, from ${w.days.length > 3 ? many(w.days.length, "day") : w.days.join(", ")}. It cannot be undone.`));
+      acts.append(button("Delete and save", () => save([w.recordings, w.lines]), "main"), button("Go back", () => box.remove())); box.append(acts); d.append(box); acts.lastChild.focus();
+    } catch (e) { said.textContent = e.message; }
+  };
+  row.append(l1, l2, button("Save", () => save(null), "main")); d.append(row, said); return d;
+}
+function persons(list) {
+  const d = part("People who can open SceneLog", "Give everyone their own login, so the list below says who did what. A manager can also add videos and people and change this page.");
+  const t = table(["Name", "Can do", "Since", ""], list.map(p => [p.name, p.manager ? "Everything (manager)" : "Read, mark alerts, fix lines", when(p.added_at).slice(0, 10), ""])), rows = t.querySelectorAll("tr");
+  const trouble = el("p", "flag"); trouble.setAttribute("role", "alert");
+  const act = async (url, body) => { try { await ask(url, body); privacy(); } catch (e) { trouble.textContent = e.message; } };
+  list.forEach((p, i) => { if (p.name === me.name) return; const b = button("Remove", () => { if (b.dataset.sure) return act("/api/people/remove", { name:p.name }); b.dataset.sure = 1; b.textContent = `Yes, remove ${p.name}`; }); b.setAttribute("aria-label", `Remove ${p.name}`); rows[i + 1].lastChild.append(b); });
+  const f = el("form", "row"), [l1, name] = field("Name", "text", { required:true, maxLength:40, autocomplete:"off" }), [l2, pass] = field("Password for them", "text", { required:true, minLength:8, maxLength:200, autocomplete:"off" }), [tick, boss] = field("Manager", "checkbox"), go = el("button", "plain", "Add this person");
+  tick.className = "tick"; tick.prepend(boss); go.type = "submit"; f.style.marginTop = "16px"; f.append(l1, l2, tick, go); f.onsubmit = ev => { ev.preventDefault(); act("/api/people", { name:name.value, password:pass.value, manager:boss.checked }); };
+  d.append(t, f, trouble); return d;
+}
+function openedList(first) {
+  const d = part("Who opened what", "Nobody can change this list in the app. It is kept for a year.");
+  const rows = l => l.map(o => [when(o.at), o.who, o.what, o.about]), t = table(["When", "Who", "What", "About"], rows(first)); let last = first;
+  const more = button("Show older", async () => { try { last = await ask(`/api/privacy?before=${last[last.length - 1].id}`).then(p => p.opened); } catch (e) { return say(e.message, true); }
+    t.querySelector("table").append(...[...table([], rows(last)).querySelectorAll("tr")].slice(1)); more.hidden = last.length < 100; });
+  more.hidden = first.length < 100; more.style.marginTop = "12px"; d.append(t, more); return d;
+}
+const WHY = { security:["Safety and security", "सुरक्षा"], vehicles:["A record of vehicles coming and going", "गाड़ियों के आने-जाने का हिसाब"] };
+function notice(p) {
+  const d = part("Notice for the wall", "Tell people they are being recorded. This is a starting point in English and Hindi, not legal advice; have it checked before a business relies on it.", "notice"), n = p.notice, days = p.keep.video_days;
+  const f = el("form", "row"), [l1, who] = field("Who runs the camera", "text", { value:n?.who || "", maxLength:120, required:true }), [l2, contact] = field("Whom to contact", "text", { value:n?.contact || "", maxLength:120, required:true });
+  const ticks = Object.entries(WHY).map(([k, [en]]) => { const [l, i] = field(en, "checkbox", { checked:n ? n.why.includes(k) : true, value:k }); l.className = "tick"; l.prepend(i); return [l, i]; });
+  const go = el("button", "plain", "Save the notice"), trouble = el("p", "flag"); go.type = "submit"; trouble.setAttribute("role", "alert"); f.append(l1, l2, ...ticks.map(x => x[0]), go);
+  f.onsubmit = async ev => { ev.preventDefault(); try { await ask("/api/notice", { who:who.value, contact:contact.value, why:ticks.filter(x => x[1].checked).map(x => x[1].value) }); await privacy(); $("notice").scrollIntoView(); } catch (e) { trouble.textContent = e.message; } };
+  d.append(f, trouble); if (!n) return d;
+  if (!days) { d.append(el("p", "note", "Choose above how long video is kept. The notice has to say it.")); return d; }
+  const poster = el("div", "poster"), en = el("div"), hi = el("div"); hi.lang = "hi"; const why = i => n.why.map((k, at) => at ? WHY[k][i][0].toLowerCase() + WHY[k][i].slice(1) : WHY[k][i]).join("; ");
+  en.append(el("h3", "", "Cameras record here"), el("p", "", `Run by: ${n.who}`), el("p", "", `Why: ${why(0)}`), el("p", "", `Video is deleted after ${days} days.`), el("p", "", "Software writes down when vehicles or people come and go. It does not recognise faces or read number plates."), el("p", "", `Questions about this, or about video of you: ${n.contact}`));
+  hi.append(el("h3", "", "यहाँ कैमरे से रिकॉर्डिंग होती है"), el("p", "", `संचालक: ${n.who}`), el("p", "", `कारण: ${why(1)}`), el("p", "", `वीडियो ${days} दिन बाद मिटा दिया जाता है।`), el("p", "", "सॉफ़्टवेयर गाड़ियों या लोगों के आने-जाने का समय लिखता है। यह चेहरे नहीं पहचानता और नंबर प्लेट नहीं पढ़ता।"), el("p", "", `सवाल, या आपका वीडियो: ${n.contact}`));
+  poster.append(en, hi); const b = button("Print the notice", () => { document.body.classList.add("notice"); window.print(); document.body.classList.remove("notice"); }); b.style.marginTop = "16px"; d.append(b, poster); return d;
+}
+function mine() {
+  say(""); const d = part(me.name, me.manager ? "You are a manager: you can add videos and people and change the privacy settings." : "You can read the diary, mark alerts and fix lines."), out = button("Sign out", async () => { await ask("/api/sign-out", {}).catch(() => {}); location.reload(); }); d.append(out);
+  const c = part("Change your password", "Use at least 8 characters. Three or four unrelated words are easy to remember and hard to guess."), f = el("form", "row"), [l1, old] = field("Present password", "password", { required:true, autocomplete:"current-password" }), [l2, fresh] = field("New password", "password", { required:true, minLength:8, maxLength:200, autocomplete:"new-password" }), go = el("button", "plain", "Change it"), said = el("p", "note");
+  l1.querySelector("input").style.width = l2.querySelector("input").style.width = "14em"; go.type = "submit"; said.setAttribute("role", "status"); f.append(l1, l2, go);
+  f.onsubmit = async ev => { ev.preventDefault(); try { await ask("/api/password", { old:old.value, new:fresh.value }); old.value = fresh.value = ""; said.textContent = "Changed. Anywhere else you were signed in is now signed out."; } catch (e) { said.textContent = e.message; } };
+  c.append(f, said); $("privacy").replaceChildren(d, c);
+}
+// ---- signing in ----
+function doorway(first) {
+  const d = $("door"), f = $("door-form"), pass = $("door-password"); d.hidden = false; $("inside").hidden = true;
+  d.querySelector("h2").textContent = first ? "Make your login" : "Sign in";
+  d.querySelector("p").textContent = first ? "SceneLog shows your cameras only to people with a login. This first one is the manager: it can add videos and other people." : "SceneLog shows the cameras only to people with a login.";
+  pass.autocomplete = first ? "new-password" : "current-password"; if (first) pass.minLength = 8; f.querySelector("button").textContent = first ? "Make the login" : "Sign in";
+  $("door-help").textContent = first ? "At least 8 characters. Three or four unrelated words are easy to remember and hard to guess." : "Forgot it? On this Mac, double-click “Forgot password” in the SceneLog folder.";
+  $("door-show").onchange = () => { pass.type = $("door-show").checked ? "text" : "password"; };
+  f.onsubmit = async ev => {
+    ev.preventDefault(); const b = f.querySelector("button"); b.disabled = true; $("door-trouble").textContent = "";
+    try { await ask(first ? "/api/first" : "/api/sign-in", { name:$("door-name").value, password:pass.value }); pass.value = ""; await enter(); }
+    catch (e) { $("door-trouble").textContent = e.message; pass.select(); } b.disabled = false;
+  };
+  $("door-name").focus();
+}
+
 let current = null;
 function play(e, end) {
   current = e; $("screen").hidden = !e.picture; $("mend").hidden = false; if (!$("dlg").open) mend(false);
@@ -622,7 +730,7 @@ function mend(open) {
   $("fix").hidden = !open; $("mend").setAttribute("aria-expanded", String(open)); $("fx-trouble").textContent = ""; if (!open) return;
   const e = current; fixFields(e.kind === "crossing" ? "line" : "area"); $("fx-place").hidden = $("fx-what").hidden = true;
   fx("fx-start").value = clock(e.start_s); fx("fx-end").value = e.end_s === null ? "" : clock(e.end_s); fx("fx-dir").value = e.direction || "in";
-  $("fx-note").textContent = e.corrected_by ? `Corrected by a person${was(e)}.` : "Your version is shown in the diary, and SceneLog's own is kept beside it.";
+  $("fx-note").textContent = e.corrected_by ? `Corrected by ${by(e)}${was(e)}.` : "Your version is shown in the diary, and SceneLog's own is kept beside it.";
   $("fx-gone").hidden = e.removed; $("fx-back").hidden = !e.corrected_by;
 }
 function addLine() {
@@ -658,12 +766,16 @@ $("camera").onchange = () => { fillDays(); load(); }; $("date").onchange = load;
 $("around").oninput = () => { if ($("around").value) $("from").value = $("to").value = ""; diary(); };
 for (const i of ["from", "to"]) $(i).oninput = () => { if ($(i).value) $("around").value = ""; diary(); };
 $("clear").onclick = () => { for (const i of ["around", "from", "to"]) $(i).value = ""; diary(); };
-(async () => {
-  try { cams = await ask("/api/cameras"); } catch (e) { say(e.message, true); return; }
-  if (!cams.length) return show();
-  if (!choices()) return show();
+async function enter() {
+  let who; try { who = await ask("/api/me"); } catch (e) { $("inside").hidden = false; return say(e.message, true); }
+  if (!who.name) return doorway(who.first);
+  me = who; $("door").hidden = true; $("inside").hidden = false; document.querySelector("nav").hidden = false;
+  document.querySelector("nav [data-tab=privacy]").hidden = !me.manager; $("my-name").textContent = me.name; $("my-name").setAttribute("aria-label", `${me.name}: password and signing out`);
+  try { cams = await ask("/api/cameras"); } catch (e) { return say(e.message, true); }
+  if (!cams.length || !choices()) return show();
   await load();
-})();
+}
+enter();
 </script>
 </body>
 </html>
