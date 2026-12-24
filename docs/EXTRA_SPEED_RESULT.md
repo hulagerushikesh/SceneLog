@@ -3,7 +3,8 @@
 The rule was fixed [before any run](../planning/EXTRA_SPEED.md).
 
 **Verdict by that rule: none of the three ways passes, so today's way stays.**
-Nothing changes in how SceneLog reads video.
+Nothing changes in how SceneLog reads video. A [second check](SECOND_ZOOM_RESULT.md)
+with a fairer rule, on other minutes of these clips, did not change that.
 
 ## The numbers
 

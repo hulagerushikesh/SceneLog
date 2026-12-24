@@ -1,5 +1,8 @@
 # The second zoom check (R2, rule fixed 2026-12-24, before the run)
 
+*Done: [the result](../docs/SECOND_ZOOM_RESULT.md) is "not enough evidence", so
+the closer look stays off. Nothing below was changed after the run.*
+
 The [first check](../docs/EXTRA_SPEED_RESULT.md) found that a closer look at
 the drawn place follows far more small people, but it failed its rule. One
 condition of that rule was not fair, because it compared different people.
