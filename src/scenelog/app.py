@@ -20,6 +20,7 @@ import csv
 import io
 import json
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -34,6 +35,8 @@ from .keep import Cleaner, Folders, checked, chosen, due, says
 from .runner import Runner
 from .setup import SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
+from .stream import address, one_picture
+from .watcher import Watcher
 
 PAGE = Path(__file__).with_name("app_page.html")
 HOSTS = {"localhost", "127.0.0.1", "[::1]"}
@@ -162,37 +165,76 @@ class Setup:
             d.mkdir(parents=True, exist_ok=True)
         self._detector = None
         self._lock = threading.Lock()
+        self._live: tuple[str, str, object, Path] | None = None  # (number, address, picture, still) being drawn on
 
-    def still(self, name: str, at_s: float) -> Path:
+    def _blurred_still(self, rgb, out: Path) -> None:
         import cv2
 
         from .media import blurred
         from .redact import boxes_from_detector
         from .tracking import make_detector
 
+        if not self.detector_path or not Path(self.detector_path).exists():
+            raise Problem(500, "The people finder is missing, so heads cannot be blurred")
+        self._detector = self._detector or make_detector(self.detector_path, chip="cpu")
+        bgr = blurred(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), boxes_from_detector(self._detector, rgb))
+        cv2.imwrite(str(out), bgr, [cv2.IMWRITE_JPEG_QUALITY, 88])
+
+    def still(self, name: str, at_s: float) -> Path:
         path = pick(self.folder, name)
         out = self.stills / f"setup_{path.stem}_{path.stat().st_mtime_ns}_{int(at_s)}.jpg"
         with self._lock:
             if not out.exists():
-                if not self.detector_path or not Path(self.detector_path).exists():
-                    raise Problem(500, "The people finder is missing, so heads cannot be blurred")
-                self._detector = self._detector or make_detector(self.detector_path, chip="cpu")
-                rgb = picture(path, at_s)
-                bgr = blurred(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), boxes_from_detector(self._detector, rgb))
-                cv2.imwrite(str(out), bgr, [cv2.IMWRITE_JPEG_QUALITY, 88])
+                self._blurred_still(picture(path, at_s), out)
         return out
+
+    def live_look(self, url: str) -> dict:
+        """One picture from a camera to draw on. Its address stays here; the page gets a number for it."""
+        rgb = one_picture(url)
+        number = secrets.token_hex(8)
+        out = self.stills / f"setup_live_{number}.jpg"
+        with self._lock:
+            self._blurred_still(rgb, out)
+            self._live = (number, url, rgb, out)
+        return {"live": number, "size": [rgb.shape[1], rgb.shape[0]]}
+
+    def _looked(self, number) -> tuple[str, str, object, Path]:
+        live = self._live
+        if live is None or live[0] != number or not live[3].exists():
+            raise SetupProblem("Ask the camera for its picture again")
+        return live
+
+    def live_still(self, number: str) -> Path:
+        return self._looked(number)[3]
+
+    def save_live(self, store: Store, body: dict) -> str:
+        """Keep a live camera with its drawing and address, and start watching it."""
+        _, url, rgb, _ = self._looked(body["live"])
+        size = (rgb.shape[1], rgb.shape[0])
+        scene = self._keep_drawing(store, body, scene_from(body, size), size, rgb)
+        cam = store.camera(scene["camera"], scene)
+        store.set_live(cam, url)
+        for c in store.live():  # one at a time
+            store.watch(c["camera_id"], c["camera_id"] == cam)
+        return scene["camera"]
 
     def save(self, store: Store, body: dict) -> int:
         """Keep the camera with its drawing and home view, and put the video in line to be read."""
+        path = pick(self.folder, body["video"])
+        facts = facts_of(path)
+        size = (facts.width, facts.height)
+        scene, started = scene_from(body, size), start_of(body, facts)
+        scene = self._keep_drawing(store, body, scene, size, lambda: picture(path, float(body.get("at") or 0)))
+        return store.add_job(store.camera(scene["camera"], scene), scene, str(path.resolve()), started.isoformat(sep=" "))
+
+    def _keep_drawing(self, store: Store, body: dict, scene: dict, size: tuple[int, int], still) -> dict:
+        """The scene under the camera's own name, with the alerts this screen does not offer and its home view."""
         import numpy as np
         from PIL import Image
 
         from .tracking import VideoInfo, detect_size
         from .view import edges
 
-        path = pick(self.folder, body["video"])
-        facts = facts_of(path)
-        scene, started = scene_from(body, (facts.width, facts.height)), start_of(body, facts)
         cams = {c["name"].lower(): c for c in store.cameras()}
         old = cams.get(scene["camera"].lower())
         if old:
@@ -202,12 +244,12 @@ class Setup:
             places = {p["name"] for p in scene["places"]}  # alerts the drawing screen does not offer are kept
             scene["rules"] += [r for r in old["scene"].get("rules", [])
                                if r["type"] not in ("stay_longer", "closed") and r.get("place") in places]
-        small = detect_size(VideoInfo(facts.width, facts.height, facts.fps, facts.duration_s), 640)  # what a run looks at
-        still = Image.fromarray(picture(path, float(body.get("at") or 0)))
+        small = detect_size(VideoInfo(*size, 0.0, 0.0), 640)  # what a run looks at
+        still = Image.fromarray(still() if callable(still) else still)
         view = self.views / f"{re.sub(r'[^a-z0-9]+', '-', scene['camera'].lower()).strip('-') or 'camera'}-{time.time_ns()}.npy"
         np.save(view, edges(np.asarray(still.resize(small, Image.BILINEAR))))
         scene["home_view"] = str(view.resolve())
-        return store.add_job(store.camera(scene["camera"], scene), scene, str(path.resolve()), started.isoformat(sep=" "))
+        return scene
 
     def show_folder(self) -> None:
         if sys.platform != "darwin":
@@ -289,7 +331,8 @@ def add(store: Store, d: dict, who: str) -> int:
 
 OPEN = {"/", "/api/me", "/api/first", "/api/sign-in"}  # what works before signing in
 MANAGER = {"/setup/still.jpg", "/api/videos", "/api/setup", "/api/job", "/api/open-folder", "/api/privacy", "/api/keep",
-           "/api/people", "/api/people/remove", "/api/notice"}
+           "/api/people", "/api/people/remove", "/api/notice", "/api/live/look", "/api/live/do"}
+BY_ITSELF = {"/api/jobs", "/api/live"}  # what the page asks for without anyone touching it
 
 
 def notice_of(d: dict) -> dict:
@@ -307,7 +350,8 @@ def line_about(e: dict) -> str:
     return f"{e['camera']}, {e['date']}, {e['place']} at {clock(e['start_s'])}"
 
 
-def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Runner | None, door: Door, cleaner: Cleaner):
+def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Runner | None, door: Door, cleaner: Cleaner,
+                 watcher: Watcher | None = None):
     class Handler(BaseHTTPRequestHandler):
         server_version, sys_version = "SceneLog", ""
 
@@ -351,7 +395,7 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 store = Store(store_path)
                 path = urlsplit(self.path).path
                 # the page asks for the progress of reading by itself, which must not keep it open for hours
-                self.person = door.who(store, self._token(), by_itself=path == "/api/jobs")
+                self.person = door.who(store, self._token(), by_itself=path in BY_ITSELF)
                 if path not in OPEN and self.person is None:
                     raise Problem(401, "Sign in first")
                 if path in MANAGER and not self.person["manager"]:
@@ -395,13 +439,19 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             if url.path == "/api/videos":
                 return self._json({"videos": videos(setup.folder)})
             if url.path == "/setup/still.jpg":
-                return self._bytes(setup.still(q["video"], float(q.get("at", 0))).read_bytes(), "image/jpeg")
+                path = setup.live_still(q["live"]) if "live" in q else setup.still(q["video"], float(q.get("at", 0)))
+                return self._bytes(path.read_bytes(), "image/jpeg")
+            if url.path == "/api/live":
+                return self._json([{"camera": c["camera"], "watching": c["watching"]}
+                                   | {k: v for k, v in (watcher.state(c["camera_id"]) if watcher and c["watching"] else {}).items()
+                                      if k in ("state", "since", "why", "behind", "dropped", "video")} for c in store.live()])
             if url.path == "/api/jobs":
                 return self._json([{k: j[k] for k in ("id", "camera", "started", "state", "done", "parts", "part_s", "note")}
                                    | {"video": Path(j["video"]).name} for j in store.jobs()])
             if url.path == "/api/day":
                 note(store, self.person["name"], "Opened the diary", f"{q['camera']}, {q['date']}")
-                return self._json(day(store, q["camera"], q["date"]))
+                live = q["date"] == time.strftime("%Y-%m-%d") and any(c["watching"] and c["camera"] == q["camera"] for c in store.live())
+                return self._json(day(store, q["camera"], q["date"]) | {"live": live})
             if url.path == "/api/day.csv":
                 name = re.sub(r"[^A-Za-z0-9]+", "-", f"{q['camera']} {q['date']}").strip("-")
                 note(store, self.person["name"], "Downloaded the spreadsheet", f"{q['camera']}, {q['date']}")
@@ -477,6 +527,13 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                     pass
                 if e:
                     note(store, me, "Put back SceneLog's version", line_about(e), again=True)
+            elif self.path == "/api/live/look":
+                return self._json(setup.live_look(self._address(store, body)))
+            elif self.path == "/api/live/do":
+                self._live(store, me, body)
+            elif self.path == "/api/setup" and body.get("live"):
+                camera = setup.save_live(store, body)
+                note(store, me, "Set up a live camera", camera, again=True)
             elif self.path == "/api/setup":
                 job = setup.save(store, body)
                 note(store, me, "Added a video", f"{body['camera']}, {body['video']}", again=True)
@@ -488,6 +545,34 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             else:
                 raise Problem(404, "There is no such page")
             self._json({"ok": True})
+
+        def _address(self, store: Store, body: dict) -> str:
+            """What was typed, or the address already kept for a camera (it is never sent to the page)."""
+            if not body.get("camera"):
+                return address(body.get("address"), body.get("name"), body.get("password"))
+            return self._live_camera(store, body["camera"])["address"]
+
+        def _live_camera(self, store: Store, name: str) -> dict:
+            cam = next((c for c in store.live() if c["camera"] == name), None)
+            if cam is None:
+                raise Problem(404, "SceneLog has no address for that camera")
+            return cam
+
+        def _live(self, store: Store, me: str, body: dict) -> None:
+            cam, do = self._live_camera(store, body["camera"]), body["do"]
+            if do == "start":
+                if any(c["watching"] and c["camera_id"] != cam["camera_id"] for c in store.live()):
+                    raise Problem(409, "SceneLog watches one live camera at a time. Stop the other one first")
+                store.watch(cam["camera_id"], True)
+                note(store, me, "Started watching", cam["camera"], again=True)
+            elif do == "stop":
+                store.watch(cam["camera_id"], False)
+                note(store, me, "Stopped watching", cam["camera"], again=True)
+            elif do == "forget" and not cam["watching"]:
+                store.forget_live(cam["camera_id"])
+                note(store, me, "Removed a camera's address", cam["camera"], again=True)
+            else:
+                raise Problem(409, "Stop watching first")
 
         def _keep(self, store: Store, me: str, body: dict) -> dict:
             """Choose how long things are kept. What would be deleted at once is said first, and needs a yes."""
@@ -531,8 +616,9 @@ class AppServer(ThreadingHTTPServer):
 
 
 def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
-                script: Path | None = None) -> AppServer:
-    """``script`` reads videos (``scripts/phone_run.py``); without it the app only shows the diary."""
+                script: Path | None = None, live_script: Path | None = None) -> AppServer:
+    """``script`` reads videos (``scripts/phone_run.py``) and ``live_script`` watches a live camera
+    (``scripts/live_camera.py``); without them the app only shows the diary."""
     store_path = Path(store_path)
     store_path.parent.mkdir(parents=True, exist_ok=True)
     Store(store_path).close()  # made now if new, and refused now if from another version
@@ -540,12 +626,13 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
     pictures = Pictures(folders.pictures, detector)
     setup = Setup(folders.videos, store_path.with_suffix(".views"), pictures.folder, detector)
     runner = Runner(store_path, folders.work, script) if script else None
+    watcher = Watcher(store_path, folders.work, live_script, detector) if live_script and detector else None
     cleaner = Cleaner(store_path, folders, pictures.lock)
     for d in (folders.videos, folders.pictures, folders.work, store_path.with_suffix(".views")):
         if d.exists():
             d.chmod(0o700)  # no other account on the laptop can look in
-    server = AppServer(("127.0.0.1", port), make_handler(store_path, pictures, setup, runner, Door(), cleaner))
-    server.helpers = (cleaner, runner) if runner else (cleaner,)
+    server = AppServer(("127.0.0.1", port), make_handler(store_path, pictures, setup, runner, Door(), cleaner, watcher))
+    server.helpers = tuple(h for h in (cleaner, runner, watcher) if h)
     for h in server.helpers:  # only once the address is ours, so two apps never read the same video
         h.start()
     return server

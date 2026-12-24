@@ -134,7 +134,7 @@ def _rule(d: dict, place: dict, i: int) -> list[dict]:
         minutes = float(a["minutes"])
         if not 0 < minutes <= 24 * 60:
             raise SetupProblem("An alert time must be between 1 minute and 24 hours")
-        return [{"id": f"long_{i}", "name": f"In {place['name']} over {minutes:g} minutes", "type": "stay_longer",
+        return [{"id": f"long_{i}", "name": f"In {place['name']} over {minutes:g} minute{'' if minutes == 1 else 's'}", "type": "stay_longer",
                  "minutes": minutes, "place": place["name"]}]
     if place["type"] == "line" and a.get("from") and a.get("to"):
         if not all(re.fullmatch(r"\d{2}:\d{2}", str(a[k])) for k in ("from", "to")) or clock_s(a["from"]) == clock_s(a["to"]):

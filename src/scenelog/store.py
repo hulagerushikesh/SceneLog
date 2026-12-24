@@ -19,7 +19,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-VERSION = 3
+VERSION = 4
 REMATCH_S = 5.0
 FIELDS = ("start_s", "end_s", "direction", "what", "removed")  # what a person may correct
 
@@ -59,7 +59,14 @@ CREATE TABLE opened (id INTEGER PRIMARY KEY, at TEXT NOT NULL, who TEXT NOT NULL
 CREATE INDEX opened_by_time ON opened (at);
 CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
-CHANGES = {1: SCHEMA, 2: JOBS, 3: PRIVACY}  # what each version added; an older file is brought up step by step
+# A camera's address often holds its name and password. It lives only in this table: never in the scene
+# (which every signed-in person can see), in a list, a log or an error text.
+LIVE = """
+CREATE TABLE live (
+  camera_id INTEGER PRIMARY KEY REFERENCES cameras(id) ON DELETE CASCADE,
+  address TEXT NOT NULL, watching INTEGER NOT NULL DEFAULT 0);
+"""
+CHANGES = {1: SCHEMA, 2: JOBS, 3: PRIVACY, 4: LIVE}  # what each version added; an older file is brought up step by step
 
 
 def _now() -> str:
@@ -135,6 +142,26 @@ class Store:
         with self.db:
             self.db.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
 
+    # -- live cameras ----------------------------------------------------------------
+    def set_live(self, camera_id: int, address: str) -> None:
+        with self.db:
+            self.db.execute("INSERT INTO live (camera_id, address) VALUES (?, ?) "
+                            "ON CONFLICT (camera_id) DO UPDATE SET address = excluded.address", (camera_id, address))
+
+    def live(self) -> list[dict]:
+        """Cameras with a network address; the address must not leave the background helper."""
+        rows = self.db.execute("SELECT l.*, c.name AS camera, c.scene FROM live l JOIN cameras c ON c.id = l.camera_id "
+                               "ORDER BY c.name").fetchall()
+        return [dict(r) | {"scene": json.loads(r["scene"]), "watching": bool(r["watching"])} for r in rows]
+
+    def watch(self, camera_id: int, on: bool) -> None:
+        with self.db:
+            self.db.execute("UPDATE live SET watching = ? WHERE camera_id = ?", (int(on), camera_id))
+
+    def forget_live(self, camera_id: int) -> None:
+        with self.db:
+            self.db.execute("DELETE FROM live WHERE camera_id = ?", (camera_id,))
+
     # -- entries -------------------------------------------------------------------
     def save_entries(self, recording_id: int, entries: list[dict]) -> list[int]:
         """Write SceneLog's lines for a recording, replacing its earlier lines but no person's work.
@@ -144,8 +171,15 @@ class Store:
         with self.db:
             before = self.db.execute("SELECT * FROM entries WHERE recording_id = ? AND by_person = 0",
                                      (recording_id,)).fetchall()
-            ids = []
+            same = {(o["place"], o["kind"], o["what"], o["start_s"]): o["id"] for o in before}
+            ids, kept = [], set()
             for e in entries:
+                old = same.get((e["place"], e["kind"], e.get("what"), e["start_s"]))
+                if old is not None and old not in kept:  # the same line, perhaps longer now: it keeps its number
+                    kept.add(old)
+                    ids.append(old)
+                    self._again(old, e)
+                    continue
                 cur = self.db.execute(
                     "INSERT INTO entries (recording_id, place, kind, what, direction, start_s, end_s, arrival_seen, "
                     "leaving_seen, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -155,8 +189,22 @@ class Store:
                 for a in e.get("alerts", []):
                     self.db.execute("INSERT INTO alerts (entry_id, rule, name, s) VALUES (?, ?, ?, ?)",
                                     (cur.lastrowid, a["rule"], a["name"], a["s"]))
-            self._carry_over(before, entries, ids)
+            new = [(e, i) for e, i in zip(entries, ids, strict=True) if i not in kept]
+            self._carry_over([o for o in before if o["id"] not in kept], [e for e, _ in new], [i for _, i in new])
         return ids
+
+    def _again(self, entry_id: int, e: dict) -> None:
+        """Bring a line up to date in place, so what a page shows and people's clicks stay valid."""
+        self.db.execute("UPDATE entries SET direction = ?, end_s = ?, arrival_seen = ?, leaving_seen = ?, detail = ? WHERE id = ?",
+                        (e.get("direction"), e.get("end_s"), e.get("arrival_seen"), e.get("leaving_seen"),
+                         json.dumps(e.get("detail", {})), entry_id))
+        rules = [a["rule"] for a in e.get("alerts", [])]
+        for a in self.db.execute("SELECT id, rule FROM alerts WHERE entry_id = ?", (entry_id,)).fetchall():
+            if a["rule"] not in rules:
+                self.db.execute("DELETE FROM alerts WHERE id = ?", (a["id"],))
+        for a in e.get("alerts", []):
+            self.db.execute("INSERT INTO alerts (entry_id, rule, name, s) VALUES (?, ?, ?, ?) ON CONFLICT (entry_id, rule) "
+                            "DO UPDATE SET name = excluded.name, s = excluded.s", (entry_id, a["rule"], a["name"], a["s"]))
 
     def _carry_over(self, before, entries: list[dict], ids: list[int]) -> None:
         touched = [o for o in before if self._touched(o["id"])]

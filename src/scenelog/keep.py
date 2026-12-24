@@ -64,11 +64,11 @@ def _own_file(path: str | None, folder: Path) -> Path | None:
 
 
 def _own_run(dets: str | None, work: Path) -> Path | None:
-    """The folder of one read video, if it is SceneLog's own ``video-<number>``."""
+    """The folder of one read video or one day of a live camera, if it is SceneLog's own."""
     if not dets:
         return None
     d = Path(dets).parent
-    return d if d.parent.resolve() == work.resolve() and re.fullmatch(r"video-\d+", d.name) and d.is_dir() \
+    return d if d.parent.resolve() == work.resolve() and re.fullmatch(r"video-\d+|live-\d+-\d{4}-\d\d-\d\d-\d+", d.name) and d.is_dir() \
         and not d.is_symlink() else None
 
 
@@ -146,7 +146,8 @@ def delete(store: Store, folders: Folders, now: dt.datetime | None = None) -> di
         for x in plan["lines"]:
             store.db.execute("DELETE FROM recordings WHERE id = ?", (x["id"],))
     for v in plan["video"]:
-        own = any(Path(s["video"]) in plan["files"] for s in v["sources"] if isinstance(s, dict) and s.get("video"))
+        own = any(Path(s["video"]) in plan["files"] or Path(s["video"]).parent in plan["runs"]
+                  for s in v["sources"] if isinstance(s, dict) and s.get("video"))
         note(store, APP, "Deleted old video and pictures" if own else "Deleted old pictures; the video file is kept elsewhere",
              f"{v['camera']}, {v['date']}", again=True)
     for x in plan["lines"]:

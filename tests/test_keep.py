@@ -119,3 +119,19 @@ def test_the_cleaner_does_it_while_the_app_is_open(place):
         time.sleep(0.05)
     c.close()
     assert not own.exists() and c.trouble is None
+
+
+def test_an_old_day_of_a_live_camera_goes_whole(place):
+    s, f, _, _ = place
+    run = f.work / "live-1-2026-12-26-1"
+    run.mkdir()
+    for n in ("a-0000.mkv", "a-0000.npz", "visits.json"):
+        (run / n).write_bytes(b"x" * 10)
+    (f.pictures / "a-0000_5_1-2-3-4.jpg").write_bytes(b"x")
+    r = s.recording(1, "2026-12-26", 0.0, 60.0, [{"name": "a-0000", "start_s": 0.0, "end_s": 60.0, "video": str(run / "a-0000.mkv"),
+                                                  "dets": str(run / "a-0000.npz")}])
+    age(s, r, 30)
+    choose(s, 30, None)
+    keep.delete(s, f, NOW)
+    assert not run.exists() and not (f.pictures / "a-0000_5_1-2-3-4.jpg").exists()
+    assert {(o["what"], o["about"]) for o in access.opened(s)} >= {("Deleted old video and pictures", "Yard, 2026-12-26")}

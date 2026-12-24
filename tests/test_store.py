@@ -92,3 +92,34 @@ def test_a_file_from_another_version_is_refused(tmp_path):
     db.close()
     with pytest.raises(ValueError):
         Store(tmp_path / "y.db")
+
+
+def test_a_growing_line_keeps_its_number_and_its_alert(store):
+    r = recording(store)
+    alert = {"rule": "long", "name": "Stayed long", "s": 36700.0}
+    (i,) = store.save_entries(r, [visit(36100.0, 36800.0, alerts=[alert])])
+    a = store.alerts()[0]["id"]
+    store.save_entries(r, [visit(36100.0, 37000.0, alerts=[alert]), visit(37500.0)])
+    assert store.diary()[0]["id"] == i and store.diary()[0]["end_s"] == 37000.0 and [x["id"] for x in store.alerts()] == [a]
+    store.save_entries(r, [visit(36100.0, 37000.0)])  # the alert is no longer true
+    assert store.alerts() == [] and len(store.diary()) == 1
+
+
+def test_a_live_camera_is_kept_apart_from_what_the_page_gets(store):
+    cam = store.camera("yard", {"places": []})
+    store.set_live(cam, "rtsp://a:b@c/d")
+    store.watch(cam, True)
+    (c,) = store.live()
+    assert (c["camera_id"], c["camera"], c["address"], bool(c["watching"])) == (cam, "yard", "rtsp://a:b@c/d", True)
+    store.forget_live(cam)
+    assert store.live() == []
+
+
+def test_a_file_from_before_live_cameras_is_brought_along(tmp_path):
+    s = Store(tmp_path / "old.db")
+    s.save_entries(recording(s), [visit(36100.0)])
+    s.db.executescript("DROP TABLE live; PRAGMA user_version = 3;")
+    s.close()
+    s = Store(tmp_path / "old.db")
+    assert s.live() == [] and len(s.diary()) == 1
+    s.close()

@@ -63,6 +63,7 @@
   .step h2 { margin:0 0 4px; font-size:18px; color:var(--ink); }
   .step p { margin:0 0 16px; color:var(--ink-2); max-width:65ch; }
   .row { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; }
+  #l-address { width:min(26em, 82vw); } .step .flag { color:var(--warn); margin:16px 0; } .step .flag:empty { margin:0 0 16px; }
   .row input[type=text] { width:14em; } .row input[type=date], .row input[type=time] { width:auto; } .row input[type=number] { width:6em; }
   .row .tick { display:flex; flex-direction:row; align-items:center; gap:8px; min-height:44px; font-size:16px; color:var(--ink); }
   .tick input { width:20px; height:20px; min-height:0; margin:0; accent-color:var(--accent); }
@@ -164,6 +165,17 @@
       <div class="row"><button class="plain" type="button" id="folder">Open the folder</button><button class="plain" type="button" id="again">Look again</button></div>
       <div id="videos"></div>
     </section>
+    <form class="step" id="s-live" hidden>
+      <h2>1. Reach the camera</h2>
+      <p>The camera must be on the same network as this laptop. Its address is in its manual or its own app, and often ends in “stream1”. The address and login stay on this laptop, and are not shown again.</p>
+      <div class="row">
+        <label>Camera's address<input type="text" id="l-address" placeholder="rtsp://192.168.1.20:554/stream1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label>Camera's user name<input type="text" id="l-name" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label>Camera's password<input type="password" id="l-pass" autocomplete="new-password"></label>
+      </div>
+      <p class="flag" id="l-trouble" role="alert"></p>
+      <div class="row"><button class="main" id="l-look">Show its picture</button><button class="plain" type="button" id="l-cancel">Cancel</button></div>
+    </form>
     <div id="s-draw" hidden>
       <section class="step">
         <h2>2. Draw where to look</h2>
@@ -173,7 +185,7 @@
           <button class="plain" type="button" id="undo">Undo last corner</button>
           <button class="plain" type="button" id="corner">Add a corner</button>
           <button class="plain" type="button" id="swap">Swap in and out</button>
-          <label class="slide">Show another moment<input type="range" id="at" min="0" step="1"></label>
+          <label class="slide" id="slide">Show another moment<input type="range" id="at" min="0" step="1"></label>
         </div>
       </section>
       <section class="step">
@@ -186,13 +198,13 @@
         </div>
       </section>
       <section class="step">
-        <h2>4. Which camera, and when</h2>
+        <h2 id="which-title">4. Which camera, and when</h2>
         <p id="when-note"></p>
         <div class="row">
           <label>Camera<select id="which"></select></label>
           <label id="new-name">Name<input type="text" id="cam-name" placeholder="Loading bay" maxlength="60" autocomplete="off"></label>
-          <label>Day<input type="date" id="day"></label>
-          <label>Filming started at<input type="time" id="time" step="1"></label>
+          <label class="when">Day<input type="date" id="day"></label>
+          <label class="when">Filming started at<input type="time" id="time" step="1"></label>
         </div>
         <p id="trouble" role="alert"></p>
         <div class="row" style="margin-top:16px"><button class="main" type="button" id="save">Save and start reading</button><button class="plain" type="button" id="cancel">Cancel</button></div>
@@ -250,12 +262,14 @@ function title(e) {
   if (e.kind === "visit") return e.arrival_seen ? `${thing} arrived` : `${thing} left`;
   return `${thing} stopped for ${long(e.end_s - e.start_s)}`;
 }
+const lastSeen = () => Math.max(...data.covered.map(c => c[1]));
 function details(e) {
   if (e.kind === "crossing") return e.place;
-  if (e.kind === "stay") return `${e.place} · until ${clock(e.end_s)}`;
+  if (e.kind === "stay") return `${e.place} · until ${clock(e.end_s)}${data.live && e.end_s >= lastSeen() - 15 ? " so far" : ""}`;
   const came = e.arrival_seen ? `Arrived ${clock(e.start_s)}` : e.from_start ? "Already here when the video began" : `Arrival not seen (first noticed ${clock(e.start_s)})`;
-  const ends = data.covered.length && e.end_s >= Math.max(...data.covered.map(c => c[1])) - 15;
-  const went = e.end_s === null ? "leaving not written down" : e.leaving_seen ? `left ${clock(e.end_s)}` : ends ? "still here when the video ended" : `leaving not seen (last noticed ${clock(e.end_s)})`;
+  const ends = data.covered.length && e.end_s >= lastSeen() - 15;
+  const now = ends && data.live;
+  const went = now ? "still here" : e.end_s === null ? "leaving not written down" : e.leaving_seen ? `left ${clock(e.end_s)}` : ends ? "still here when the video ended" : `leaving not seen (last noticed ${clock(e.end_s)})`;
   return `${came} · ${went}`;
 }
 const named = e => encodeURIComponent([data.camera, data.date, e.place, e.start_s]);  // so a kept picture is never shown for another moment
@@ -274,12 +288,13 @@ function fetchPictures() {
     i.src = i.dataset.src;
   }
 }
+const fresh = s => !!data?.live && data.covered.length && s > lastSeen() - 90;  // a live camera's video is kept a minute at a time
 function shot(e, end) {
   const b = el("button", "shot"); b.type = "button";
   if (!e.picture) { b.disabled = true; b.append(el("div", "none", "No video kept")); return b; }
   b.setAttribute("aria-label", `Play the clip: ${title(e)}, ${clock(e.start_s)}`);
   const i = el("img"); i.alt = ""; i.dataset.src = `/media/${e.id}/${end ? "end" : "start"}.jpg?v=${named(e)}`;
-  i.onerror = () => { i.remove(); b.append(el("div", "none", "No picture")); };
+  i.onerror = () => { i.remove(); b.append(el("div", "none", fresh(end ? e.end_s : e.start_s) ? "Ready in a minute" : "No picture")); };
   seen.observe(i); b.append(i); b.onclick = () => play(e, end); return b;
 }
 const was = e => {  // what SceneLog wrote before a person corrected it
@@ -338,7 +353,7 @@ function diary() {
   rows.sort((a, b) => shownAt(a) - shownAt(b));
   if (bad.length) say("Type a time as hours and minutes, like 11:30.", true);
   else if (lo === null) {
-    say(`${many(rows.length, "line")} in the diary. The video covers ${spans().join(" and ")}.`);
+    say(`${many(rows.length, "line")} in the diary. ${data.live ? "Being watched now. So far the" : "The"} video covers ${spans().join(" and ")}.`);
   } else {
     const when = ar !== null ? `within 2 minutes of ${clock(ar).slice(0, 5)}` : `between ${clock(lo).slice(0, 5)} and ${clock(hi).slice(0, 5)}`;
     const visits = rows.filter(e => e.kind === "visit"), count = (list, word) => list.length ? `${list.length} ${word}` : "";
@@ -353,6 +368,7 @@ function diary() {
     say(text, g.length > 0);
   }
   grouped(rows, shownAt, line);
+  if (data.live) { const top = el("div", "days"); top.style.margin = "0 0 8px"; top.append(button("Show the latest", async () => { const y = window.scrollY; await load(); window.scrollTo(0, y); })); $("list").prepend(top); }
   const end = el("div", "days"), miss = el("button", "plain", "Add a line SceneLog missed"); miss.type = "button"; miss.onclick = addLine; end.append(miss);
   if (gone) { const b = el("button", "plain", showGone ? "Hide removed lines" : `Show ${many(gone, "removed line")}`); b.type = "button"; b.onclick = () => { showGone = !showGone; diary(); }; end.append(b); }
   end.style.marginTop = "24px"; $("list").append(end);
@@ -415,16 +431,17 @@ function report() {
   box.append(el("h3", "", "Every line"), table(["Time", "What", "Place", "Details"], rows.slice().sort((a, b) => shownAt(a) - shownAt(b)).map(e => [clock(shownAt(e)), title(e), e.place, e.kind === "crossing" ? "" : details(e).replace(`${e.place} · `, "")])));
 }
 async function cameras() {
-  let jobs = [];
-  try { jobs = (await ask("/api/jobs")).filter(j => j.state !== "done"); } catch (e) { return say(e.message, true); }
+  let jobs = [], live = [];
+  try { jobs = (await ask("/api/jobs")).filter(j => j.state !== "done"); live = await ask("/api/live"); if (live.length) cams = await ask("/api/cameras"); } catch (e) { return say(e.message, true); }
   if (tab !== "cameras") return;
   const box = $("list"); box.replaceChildren();
-  say(cams.length ? `${many(cams.length, "camera")} in this diary.` : me.manager ? "No cameras yet. Add a video to start." : "No cameras yet. A manager can add a video.");
-  const top = el("div", "days"); top.style.marginBottom = "24px"; if (me.manager) top.append(start()); box.append(top);
-  const busy = c => jobs.some(j => j.camera === c.name);  // cameras with a video being read come first
+  say(cams.length ? `${many(cams.length, "camera")} in this diary.` : me.manager ? "No cameras yet. Add a video or a live camera to start." : "No cameras yet. A manager can add a video.");
+  const top = el("div", "days"); top.style.marginBottom = "24px"; if (me.manager) top.append(start(), startLive()); box.append(top);
+  const busy = c => jobs.some(j => j.camera === c.name) || live.some(l => l.watching && l.camera === c.name);  // cameras with a video being read come first
   for (const c of cams.slice().sort((a, b) => busy(b) - busy(a))) {
     const d = el("section", "cam"), days = el("div", "days");
     d.append(el("h3", "", c.name), el("p", "", `Watches ${c.places.map(p => p.name).join(", ")}.${c.rules.length ? ` Alerts: ${c.rules.join("; ")}.` : ""}`));
+    for (const l of live.filter(l => l.camera === c.name)) d.append(watching(l));
     for (const j of jobs.filter(j => j.camera === c.name)) d.append(reading(j));
     for (const x of c.days) {
       const b = el("button", "plain", `${x.date} · ${many(x.lines, "line")}`); b.type = "button";
@@ -433,7 +450,25 @@ async function cameras() {
     if (c.days.length) d.append(days);
     box.append(d);
   }
-  clearTimeout(looking); if (jobs.some(j => BUSY.includes(j.state))) looking = setTimeout(look, 3000);
+  clearTimeout(looking); if (jobs.some(j => BUSY.includes(j.state)) || live.some(l => l.watching)) looking = setTimeout(look, 3000);
+}
+// ---- a live camera ----
+function watching(l, box = el("div", "job")) {
+  const said = JSON.stringify([l.watching, l.state, l.since, l.why, l.video, l.behind > 10]); if (box.dataset.said === said) return box;
+  const held = box.contains(document.activeElement) ? document.activeElement.textContent : null;
+  const lost = l.state === "lost" || l.state === "failed";
+  const text = !l.watching ? "Not being watched now." : l.state === "watching" ? `Watching now, since ${l.since}.${l.behind > 10 ? ` It is ${long(l.behind)} behind.` : ""}`
+    : lost ? `No picture since ${l.since}. ${l.why || "The camera does not answer"}. SceneLog keeps trying, and the diary shows the gap.` : "Reaching the camera…";
+  box.dataset.said = said; box.dataset.live = l.camera; box.replaceChildren(el("p", lost && l.watching ? "flag" : "", text));
+  if (l.watching && l.state === "watching" && l.video === false) box.append(el("p", "flag", "The disk is almost full, so new lines have no picture or clip. Choose fewer days on the Privacy page, or free some space."));
+  if (!me.manager) return box;
+  const act = async (b, what) => { b.disabled = true; try { await what(); } catch (e) { say(e.message, true); b.disabled = false; return; } if (tab === "cameras") cameras(); };
+  const does = what => () => ask("/api/live/do", { camera:l.camera, do:what });
+  const row = el("div", "row"), put = (word, what) => { const b = button(word, () => act(b, what)); row.append(b); if (word === held) setTimeout(() => b.focus()); };
+  if (l.watching) put("Stop watching", does("stop")); else put("Start watching", does("start"));
+  put("Draw again", async () => { const c = cams.find(c => c.name === l.camera), p = await ask("/api/live/look", { camera:l.camera }); draw.live = true; beginLive(p, c); show("setup"); });
+  if (!l.watching) put("Forget its address", does("forget"));
+  box.append(row); return box;
 }
 // ---- videos being read ----
 const BUSY = ["waiting", "running", "resting"]; let looking = 0;
@@ -455,22 +490,35 @@ function reading(j, box = el("div", "job")) {
 }
 async function look() {  // refresh what is being read, without redrawing the page
   if (tab !== "cameras") return;
-  let jobs; try { jobs = await ask("/api/jobs"); } catch (e) { return say(e.message, true); }
+  let jobs, live; try { jobs = await ask("/api/jobs"); live = await ask("/api/live"); } catch (e) { return say(e.message, true); }
   if (tab !== "cameras") return;
-  const shown = [...document.querySelectorAll(".job")].map(b => [b, jobs.find(j => j.id === +b.dataset.job)]);
+  const seenLive = [...document.querySelectorAll("[data-live]")].map(b => [b, live.find(l => l.camera === b.dataset.live)]);
+  if (seenLive.some(([b, l]) => !l || JSON.parse(b.dataset.said)[0] !== l.watching)) return cameras();
+  for (const [b, l] of seenLive) watching(l, b);
+  const shown = [...document.querySelectorAll("[data-job]")].map(b => [b, jobs.find(j => j.id === +b.dataset.job)]);
   if (shown.some(([, j]) => !j || j.state === "done")) {
     const done = shown.map(([, j]) => j).find(j => j && j.state === "done"), kept = $("camera").value;
     cams = await ask("/api/cameras"); choices(kept); data = null;  // the open day may have new lines
     await cameras(); if (done) say(`${done.video} has been read. Its lines are in the diary of ${done.camera}.`); return;
   }
   for (const [b, j] of shown) reading(j, b);
-  if (shown.some(([, j]) => BUSY.includes(j.state))) looking = setTimeout(look, 3000);
+  if (shown.some(([, j]) => BUSY.includes(j.state)) || live.some(l => l.watching)) looking = setTimeout(look, 3000);
 }
 function choices(keep) {  // cameras that have a diary to show
   const read = cams.filter(c => c.days.length); $("camera").replaceChildren(...read.map(c => new Option(c.name, c.name)));
   if (!read.length) return false;
   if (read.some(c => c.name === keep)) $("camera").value = keep;
   fillDays(keep ? $("date").value : undefined); return true;
+}
+async function go(name) {  // a live camera's diary grows by itself, so it is asked for again
+  const reads = ["diary", "alerts", "report"].includes(name), was = [$("camera").value, $("date").value];
+  if (!reads || (data && !data.live)) return show(name);
+  tab = name;
+  try { cams = await ask("/api/cameras"); } catch (e) { return say(e.message, true); }
+  if (tab !== name) return;
+  if (!choices(was[0])) return show();
+  if (was[1] && [...$("date").options].some(o => o.value === was[1])) $("date").value = was[1];
+  await load();
 }
 function show(name) {
   if (name) tab = name;
@@ -480,7 +528,7 @@ function show(name) {
   if (tab === "cameras" || tab === "setup") document.querySelector("nav [data-tab=cameras]").setAttribute("aria-current", "page");
   for (const n of document.querySelectorAll(".d")) n.style.display = tab === "diary" ? "" : "none";
   if (tab === "setup") return setup(); if (tab === "privacy") return privacy(); if (tab === "me") return mine();
-  if (!cams.some(c => c.days.length) && tab !== "cameras") { say(""); $("list").replaceChildren(el("p", "empty", "The diary is empty. Once a camera's video has been read, its vehicles appear here, line by line."), ...(me.manager ? [start()] : [])); return; }
+  if (!cams.some(c => c.days.length) && tab !== "cameras") { say(""); $("list").replaceChildren(el("p", "empty", "The diary is empty. Once a camera's video has been read, its vehicles appear here, line by line."), ...(me.manager ? [row2(start(), startLive())] : [])); return; }
   if (tab === "cameras") cameras(); else if (data) ({ diary, alerts, report })[tab](); else load();
 }
 function fillDays(pick) {
@@ -497,17 +545,20 @@ async function load() {  // the last camera or day picked wins, and nothing of t
     if (mine === turn) { data = got; show(); }
   } catch (e) { if (mine === turn) say(e.message, true); }
 }
-const start = () => { const b = el("button", "main", "Add a video"); b.type = "button"; b.onclick = () => show("setup"); return b; };
+const start = () => button("Add a video", () => { draw.live = false; draw.video = null; show("setup"); }, "main");
+const startLive = () => button("Add a live camera", () => { draw.live = true; draw.video = null; show("setup"); });
+const row2 = (...all) => { const r = el("div", "row"); r.append(...all); return r; };
 
 // ---- adding a video: choose it, draw on a still, name the places ----
-const draw = { video:null, places:[], on:0 };
+const draw = { video:null, live:false, places:[], on:0 };
 const NS = "http://www.w3.org/2000/svg";
 const shape = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 const place = type => ({ type, name:"", points:[], flip:false, look:"vehicle", alert:false, minutes:30, from:"20:00", to:"06:00" });
 
 async function setup() {
-  say(""); $("s-draw").hidden = !draw.video; $("s-pick").hidden = !!draw.video;
+  say(""); $("s-draw").hidden = !draw.video; $("s-pick").hidden = !!draw.video || draw.live; $("s-live").hidden = !!draw.video || !draw.live;
   if (draw.video) return;
+  if (draw.live) { $("l-pass").value = ""; $("l-trouble").textContent = ""; $("l-address").focus(); return; }
   let list;
   try { list = (await ask("/api/videos")).videos; } catch (e) { return say(e.message, true); }
   $("videos").replaceChildren(...(list.length ? list.map(v => {
@@ -517,17 +568,32 @@ async function setup() {
     b.disabled = !!v.problem; b.onclick = () => begin(v); return b;
   }) : [el("p", "empty", "The folder is empty. Open it, drop a video in, then press Look again.")]));
 }
+function beginLive(p, camera) {  // p: the camera's picture, by number; its address stays with SceneLog
+  begin({ name:null, live:p.live, size:p.size, seconds:1, started:null });
+  if (camera) { $("which").value = camera.name; $("which").onchange(); }
+}
+$("s-live").onsubmit = async ev => {
+  ev.preventDefault(); const b = $("l-look"); $("l-trouble").textContent = ""; b.disabled = true; b.textContent = "Reaching the camera…";
+  try {
+    const p = await ask("/api/live/look", { address:$("l-address").value, name:$("l-name").value, password:$("l-pass").value });
+    $("l-address").value = $("l-name").value = $("l-pass").value = ""; if (tab === "setup" && draw.live) beginLive(p);
+  } catch (e) { $("l-trouble").textContent = `${e.message}.`; }
+  b.disabled = false; b.textContent = "Show its picture";
+};
+$("l-cancel").onclick = () => { $("l-address").value = $("l-name").value = $("l-pass").value = ""; show("cameras"); };
 function begin(v) {
-  Object.assign(draw, { video:v, places:[place("area")], on:0 });
+  Object.assign(draw, { video:v, places:[place("area")], on:0 }); const live = !!v.live;
+  $("slide").hidden = live; for (const n of document.querySelectorAll(".when")) n.hidden = live;
+  $("which-title").textContent = live ? "4. Which camera" : "4. Which camera, and when"; $("save").textContent = live ? "Save and start watching" : "Save and start reading";
   $("which").replaceChildren(new Option("New camera", ""), ...cams.map(c => new Option(c.name, c.name)));
   $("cam-name").value = ""; $("new-name").hidden = false; $("trouble").textContent = "";
   $("day").value = v.started ? v.started.slice(0, 10) : ""; $("time").value = v.started ? v.started.slice(11, 19) : "";
-  $("when-note").textContent = v.started ? "The time comes from the video file. Change it if the camera's clock was wrong." : "The file does not say when filming started, so type it.";
+  $("when-note").textContent = live ? "The time comes from this laptop's clock. SceneLog watches while it is open and the laptop is awake, one live camera at a time." : v.started ? "The time comes from the video file. Change it if the camera's clock was wrong." : "The file does not say when filming started, so type it.";
   $("at").max = Math.max(0, Math.floor(v.seconds) - 1); $("at").value = Math.min(60, Math.floor(v.seconds / 2));
   $("svg").setAttribute("viewBox", `0 0 ${v.size[0]} ${v.size[1]}`); const b = $("board").style; b.aspectRatio = `${v.size[0]} / ${v.size[1]}`; b.maxWidth = `${Math.round(75 * v.size[0] / v.size[1])}vh`;
   still(); setup(); fields(); paint(); window.scrollTo(0, 0);
 }
-function still() { $("still").src = `/setup/still.jpg?video=${encodeURIComponent(draw.video.name)}&at=${$("at").value}`; }
+function still() { $("still").src = draw.video.live ? `/setup/still.jpg?live=${draw.video.live}` : `/setup/still.jpg?video=${encodeURIComponent(draw.video.name)}&at=${$("at").value}`; }
 const inPoint = p => {  // a point on the "in" side of a line
   const [[ax, ay], [bx, by]] = p.points, n = Math.hypot(bx - ax, by - ay) || 1, k = p.flip ? -1 : 1, far = draw.video.size[0] / 14;
   return [(ax + bx) / 2 + k * (by - ay) / n * far, (ay + by) / 2 - k * (bx - ax) / n * far];
@@ -599,7 +665,7 @@ const more = type => { draw.places.push(place(type)); draw.on = draw.places.leng
 $("undo").onclick = () => { draw.places[draw.on].points.pop(); paint(); };
 $("swap").onclick = () => { const p = draw.places[draw.on]; p.flip = !p.flip; paint(); };
 $("at").onchange = still; $("more-area").onclick = () => more("area"); $("more-line").onclick = () => more("line");
-$("still").onerror = () => { $("trouble").textContent = "The still could not be made. Choose another moment, or another video."; };
+$("still").onerror = () => { $("trouble").textContent = draw.video?.live ? "The picture is gone. Press Cancel and ask the camera again." : "The still could not be made. Choose another moment, or another video."; };
 $("again").onclick = setup; $("folder").onclick = () => ask("/api/open-folder", {}).catch(e => say(e.message, true));
 $("cancel").onclick = () => { draw.video = null; show("cameras"); };
 $("which").onchange = () => {  // a camera that has not moved can use its last drawing
@@ -620,7 +686,7 @@ $("save").onclick = async () => {
     ...(p.type === "area" ? { polygon:p.points } : { line:p.points, in_point:p.points.length === 2 ? inPoint(p) : [0, 0] }),
     alert:!p.alert ? null : p.type === "area" ? { minutes:+p.minutes } : { from:p.from, to:p.to } }));
   try {
-    await ask("/api/setup", { video:draw.video.name, at:+$("at").value, camera:$("which").value || $("cam-name").value, existing:!!$("which").value, places,
+    await ask("/api/setup", { ...(draw.video.live ? { live:draw.video.live } : { video:draw.video.name, at:+$("at").value }), camera:$("which").value || $("cam-name").value, existing:!!$("which").value, places,
       started:$("day").value && $("time").value ? `${$("day").value}T${$("time").value}` : null });
     draw.video = null; cams = await ask("/api/cameras"); show("cameras"); window.scrollTo(0, 0);
   } catch (e) { $("trouble").textContent = e.message; }
@@ -709,9 +775,9 @@ function doorway(first) {
   $("door-name").focus();
 }
 
-let current = null;
+let current = null, moment = 0;
 function play(e, end) {
-  current = e; $("screen").hidden = !e.picture; $("mend").hidden = false; if (!$("dlg").open) mend(false);
+  current = e; moment = end ? e.end_s : e.start_s; $("screen").hidden = !e.picture; $("mend").hidden = false; if (!$("dlg").open) mend(false);
   const v = $("vid"), url = `/media/${e.id}/${end ? "end" : "start"}.mp4?v=${named(e)}`;
   $("wait").hidden = false; $("wait").textContent = "Getting the clip ready…"; if (e.picture) v.src = url;
   $("cap").textContent = `${title(e)} · ${clock(end ? e.end_s : e.start_s)}`;
@@ -757,11 +823,11 @@ $("fix").onsubmit = ev => {
 $("mend").onclick = () => mend($("fix").hidden);
 $("fx-gone").onclick = () => keep("/api/fix", { entry:current.id, changes:{ removed:true } }); $("fx-back").onclick = () => keep("/api/undo", { entry:current.id });
 $("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; });
-$("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("wait").hidden = false; $("wait").textContent = "This clip could not be made. The video file may have moved."; } });
+$("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("wait").hidden = false; $("wait").textContent = fresh(moment) ? "This has just happened. The clip is ready in a minute." : "This clip could not be made. The video file may have moved."; } });
 $("first").onclick = () => play(current, false); $("last").onclick = () => play(current, true);
 $("close").onclick = () => $("dlg").close();
 $("dlg").addEventListener("close", () => { const v = $("vid"); v.pause(); v.removeAttribute("src"); v.load(); });
-for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(b.dataset.tab);
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => go(b.dataset.tab);
 $("camera").onchange = () => { fillDays(); load(); }; $("date").onchange = load;
 $("around").oninput = () => { if ($("around").value) $("from").value = $("to").value = ""; diary(); };
 for (const i of ["from", "to"]) $(i).oninput = () => { if ($(i).value) $("around").value = ""; diary(); };

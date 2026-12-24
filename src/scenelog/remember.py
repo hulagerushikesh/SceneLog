@@ -54,6 +54,16 @@ def clip_span(clip: str) -> tuple[float, float]:
     return clock_s(c.start_time.strftime("%H:%M:%S")), end.hour * 3600 + end.minute * 60 + end.second
 
 
+def remember_live(store: Store, folder: Path, camera_id: int, scene: dict) -> int:
+    """The day of a live camera up to now (``scripts/live_camera.py``); returns the number of lines.
+    The camera's own drawing is left alone: it may have been drawn again meanwhile."""
+    folder = Path(folder)
+    log, src = (json.loads((folder / f).read_text()) for f in ("all_events.json", "sources.json"))
+    vis = json.loads((folder / "visits.json").read_text())["visits"] if (folder / "visits.json").exists() else None
+    rec = store.recording(camera_id, log["date"], src["start_s"], src["sources"][-1]["end_s"], src["sources"])
+    return len(store.save_entries(rec, entries_from(log["events"], vis, scene.get("rules", []))))
+
+
 def _find(clip: str, dirs: list, pattern: str) -> str | None:
     return next((str(p.resolve()) for d in dirs for p in sorted(Path(d).glob(pattern.format(clip)))), None)
 

@@ -63,7 +63,8 @@ def main() -> int:
         return new_password(Path(args.store))
     page = f"http://localhost:{args.port}/"
     try:
-        server = make_server(Path(args.store), args.port, str(DETECTOR), ROOT / "scripts/phone_run.py")
+        server = make_server(Path(args.store), args.port, str(DETECTOR), ROOT / "scripts/phone_run.py",
+                             ROOT / "scripts/live_camera.py")
     except OSError:
         print(f"SceneLog seems to be open already at {page}")
         if args.open:

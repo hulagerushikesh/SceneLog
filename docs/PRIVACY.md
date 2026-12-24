@@ -22,6 +22,22 @@ folder without being added, is not deleted.
 A forgotten password is set again by double-clicking `Forgot password` in the
 SceneLog folder. The list shows that this was done.
 
+## A live camera
+
+- **Only a manager** can add, start, stop or change one, and each of these is
+  in the list of who did what.
+- **It records.** Watching keeps the camera's video on the laptop, roughly
+  40 to 55 GB for 24 hours, until auto-delete removes it. Choose the number of
+  days before leaving it on. With less than 10 GB free it goes on writing the
+  diary but keeps no more video.
+- **The camera's address, with its name and password, is saved readable** in
+  SceneLog's memory file on this laptop, because it is needed to connect
+  again. It is never shown in the app, not even to a manager. "Forget its
+  address" removes it.
+- **The picture goes from the camera to this laptop only.** Most cameras send
+  it unscrambled over the local network, so keep the camera on a network you
+  trust.
+
 ## How often is a head really blurred?
 
 Checked against MEVA's own labels on the 12 old tuning clips. Until today only

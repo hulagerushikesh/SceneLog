@@ -2,6 +2,7 @@ import http.client
 import json
 import threading
 
+import numpy as np
 import pytest
 
 from scenelog import access
@@ -204,3 +205,74 @@ def test_the_wall_notice_is_kept(app):
     assert app("POST", "/api/notice", n | {"contact": " "}, **MINE)[0].status == 400
     assert app("POST", "/api/notice", n, **MINE)[0].status == 200
     assert app("GET", "/api/privacy")[1]["notice"] == {"who": "Rao Transport", "contact": "the office", "why": ["vehicles"]}
+
+
+# -- a live camera: the address never comes back to the page --------------------------
+ADDRESS, WORD = "rtsp://10.9.8.7:554/secret-path", "swordfish-7"
+PLACES = [{"name": "bay", "type": "area", "polygon": [[10, 10], [600, 10], [600, 300]], "look_for": ["vehicle"], "minutes": 5}]
+
+
+@pytest.fixture
+def live_app(app, tmp_path, monkeypatch):
+    """The app with a pretend camera behind it: ask, and the memory file."""
+    monkeypatch.setattr("scenelog.app.one_picture", lambda url: np.zeros((360, 640, 3), np.uint8))
+    monkeypatch.setattr("scenelog.app.Setup._blurred_still", lambda self, rgb, out: out.write_bytes(b"jpg"))
+    return app, tmp_path / "scenelog.db"
+
+
+def look(ask, **more):
+    return ask("POST", "/api/live/look", {"address": ADDRESS, "name": "guest", "password": WORD} | more, **MINE)
+
+
+def test_set_up_start_stop_and_forget_without_the_address_coming_back(live_app):
+    ask, path = live_app
+    said = []
+
+    def do(*a, **k):
+        r, d = ask(*a, **k)
+        said.append(d if isinstance(d, bytes) else json.dumps(d).encode())
+        return r, d
+
+    p = look(do)[1]
+    assert p["size"] == [640, 360]
+    assert do("GET", f"/setup/still.jpg?live={p['live']}")[0].status == 200
+    assert do("GET", "/setup/still.jpg?live=0000")[0].status == 400
+    r, d = do("POST", "/api/setup", {"live": p["live"], "camera": "Gate", "places": PLACES}, **MINE)
+    assert r.status == 200, d
+    s = Store(path)
+    (c,) = s.live()
+    assert c["watching"] and c["address"] == "rtsp://guest:swordfish-7@10.9.8.7:554/secret-path" and c["scene"]["size"] == [640, 360]
+    s.close()
+    assert do("GET", "/api/live")[1] == [{"camera": "Gate", "watching": True}]
+    assert do("POST", "/api/live/do", {"camera": "Gate", "do": "forget"}, **MINE)[0].status == 409  # stop first
+    assert do("POST", "/api/live/do", {"camera": "Gate", "do": "stop"}, **MINE)[0].status == 200
+    assert do("POST", "/api/live/look", {"camera": "Gate"}, **MINE)[0].status == 200  # draw again, no address needed
+    assert do("POST", "/api/live/do", {"camera": "Gate", "do": "forget"}, **MINE)[0].status == 200
+    assert do("POST", "/api/live/do", {"camera": "Gate", "do": "start"}, **MINE)[0].status == 404
+    for url in ("/api/cameras", "/api/privacy", "/api/jobs", "/api/live"):
+        do("GET", url)
+    assert do("POST", "/api/live/look", {"address": ADDRESS + " x", "password": WORD}, **MINE)[0].status == 400
+    everything = b" ".join(said)
+    assert b"10.9.8.7" not in everything and b"secret-path" not in everything and WORD.encode() not in everything
+
+
+def test_only_a_manager_reaches_a_live_camera(live_app):
+    ask, _ = live_app
+    ask("POST", "/api/people", {"name": "Guard", "password": OTHER, "manager": False}, **MINE)
+    ask("POST", "/api/sign-out", {}, **MINE)
+    ask("POST", "/api/sign-in", {"name": "Guard", "password": OTHER}, **MINE)
+    assert look(ask)[0].status == 403
+    assert ask("POST", "/api/live/do", {"camera": "Gate", "do": "start"}, **MINE)[0].status == 403
+    assert ask("GET", "/api/live")[0].status == 200
+
+
+def test_one_camera_at_a_time(live_app):
+    ask, path = live_app
+    for name in ("Gate", "Yard 2"):
+        p = look(ask)[1]
+        assert ask("POST", "/api/setup", {"live": p["live"], "camera": name, "places": PLACES}, **MINE)[0].status == 200
+    s = Store(path)
+    assert {c["camera"]: bool(c["watching"]) for c in s.live()} == {"Gate": False, "Yard 2": True}
+    s.close()
+    r, d = ask("POST", "/api/live/do", {"camera": "Gate", "do": "start"}, **MINE)
+    assert r.status == 409 and "one live camera at a time" in d["error"]
