@@ -246,7 +246,11 @@ def extra_tracks(clip: str, camera: str, out: str, way: str) -> list[tuple]:
 
 
 def sheet(args) -> int:
-    todo = [(c, cam, args.out, args.way) for c, cam in clips() if (Path(args.out) / f"{c}.npz").exists()]
+    make_sheet([(c, cam, args.out, args.way) for c, cam in clips() if (Path(args.out) / f"{c}.npz").exists()], args)
+    return 0
+
+
+def make_sheet(todo: list[tuple], args) -> None:
     with ProcessPoolExecutor(3) as pool:
         found = [x for part in pool.map(extra_tracks, *zip(*todo, strict=True)) for x in part]
     per_cam: dict[str, int] = {}
@@ -277,7 +281,6 @@ def sheet(args) -> int:
     (Path(args.out) / f"extra_{args.way}.json").write_text(json.dumps({"extra": len(found), "per_camera": per_cam,
                                                                        "looked_at": pick}, indent=1) + "\n")
     print(args.way, "extra tracks:", len(found), per_cam, "pictures:", len(pick))
-    return 0
 
 
 def main() -> int:
