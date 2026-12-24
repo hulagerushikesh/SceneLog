@@ -33,20 +33,20 @@ from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
 from scene_run import write_log  # noqa: E402
 from scenelog.phone import parts, video_facts  # noqa: E402
 from scenelog.scene import load_scene, scene_events  # noqa: E402
-from scenelog.tracking import Detections, VideoInfo, detect_size, frames, make_detector, track_detections  # noqa: E402
+from scenelog.tracking import Detections, VideoInfo, closer_squares, detect_views, make_detector, track_detections  # noqa: E402
 from scenelog.view import edges, match, off_view_spans  # noqa: E402
 
 DETECTOR = ROOT.parent / "scenelog-data/models/detector/yolox_s.onnx"
 
 
-def detect_part(video: str, detector, size: tuple[int, int], scale: np.ndarray, start: float, length: float,
+def detect_part(video: str, detector, info: VideoInfo, squares: list, start: float, length: float,
                 fps: float, ref: np.ndarray | None) -> dict:
     """Detections (times from the start of the video) and, with a home view, how well each frame matches it."""
     rows, times, views = [], [], []
-    for n, frame in enumerate(frames(video, fps, size, start_s=start, duration_s=length)):
+    for n, (frame, found) in enumerate(detect_views(detector, video, info, fps, squares, start, length)):
         t = start + n / fps
         times.append(t)
-        rows += [[t, d.class_id, d.score, *(d.xyxy * scale)] for d in detector.detect(frame)]
+        rows += [[t, *r] for r in found]
         if ref is not None and n % max(1, int(round(fps / 2))) == 0:  # about 2 view checks a second
             views.append((t, match(edges(frame), ref)))
     v = np.array(views, dtype=float).reshape(-1, 2)
@@ -90,8 +90,8 @@ def main() -> int:
         hv = Path(scene["home_view"])
         ref = np.load(hv if hv.is_absolute() else ROOT / hv).astype(np.float32)
     detector = make_detector(args.detector)
-    size = detect_size(VideoInfo(facts.width, facts.height, facts.fps, facts.duration_s), detector.input_size)
-    scale = np.array([facts.width / size[0], facts.height / size[1]] * 2)
+    info = VideoInfo(facts.width, facts.height, facts.fps, facts.duration_s)
+    squares = closer_squares(scene, (facts.width, facts.height))
 
     worked = 0.0  # seconds of work since the last rest
     t_all = time.perf_counter()
@@ -104,7 +104,7 @@ def main() -> int:
             time.sleep(args.rest_min * 60)
             worked = 0.0
         t0 = time.perf_counter()
-        part = detect_part(args.video, detector, size, scale, start, length, args.fps, ref)
+        part = detect_part(args.video, detector, info, squares, start, length, args.fps, ref)
         tmp = f.with_name(f"{f.stem}.{os.getpid()}.tmp.npz")
         np.savez_compressed(tmp, **part)
         os.replace(tmp, f)  # a part is either fully saved or not there

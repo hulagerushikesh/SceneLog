@@ -1,5 +1,8 @@
 # What should the extra speed buy? (R2, rule fixed 2026-12-24, before any run)
 
+**Result:** no way passed, so today's way stays
+([numbers](../docs/EXTRA_SPEED_RESULT.md)). The rule below is unchanged.
+
 The faster chip leaves room to look harder at each video. The gap is known:
 people under 60 pixels tall are found only 1 time in 7
 ([by size](../docs/MISSED_BY_SIZE.md)). Vehicles are already found well, so

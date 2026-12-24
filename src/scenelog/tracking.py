@@ -67,6 +67,33 @@ def frames(path: str, sample_fps: float, out_wh: tuple[int, int], start_s: float
         gen.close()
 
 
+def looks(path: str, sample_fps: float, out_wh: tuple[int, int], squares: list[tuple[int, int, int, int]],
+          side: int = 640, start_s: float | None = None, duration_s: float | None = None
+          ) -> Iterator[tuple[np.ndarray, list[np.ndarray]]]:
+    """Like ``frames``, plus enlarged squares (x1, y1, x2, y2 in source pixels, even numbers) of the
+    same moment, each resized to ``side`` (at least as wide as the small whole picture). ffmpeg cuts and
+    resizes, so Python never holds a full-size frame."""
+    import imageio_ffmpeg
+
+    (w, h), k = out_wh, len(squares)
+    cuts = "".join(f"[s{i}]crop={x2 - x1}:{y2 - y1}:{x1}:{y1},scale={side}:{side},format=rgb24[c{i}];"
+                   for i, (x1, y1, x2, y2) in enumerate(squares))
+    graph = (f"fps={sample_fps},split={k + 1}[s]" + "".join(f"[s{i}]" for i in range(k)) + f";{cuts}"
+             f"[s]scale={w}:{h},format=rgb24,pad={side}:{h}[c];[c]" + "".join(f"[c{i}]" for i in range(k))
+             + f"vstack=inputs={k + 1}")
+    gen = imageio_ffmpeg.read_frames(
+        path, input_params=["-ss", f"{start_s:.3f}"] if start_s else None,
+        output_params=(["-t", f"{duration_s:.3f}"] if duration_s else []) + ["-vf", graph],
+    )
+    try:
+        next(gen)  # metadata
+        for buf in gen:
+            a = np.frombuffer(buf, dtype=np.uint8).reshape(h + k * side, side, 3)
+            yield np.ascontiguousarray(a[:h, :w]), [a[h + i * side:h + (i + 1) * side] for i in range(k)]
+    finally:
+        gen.close()
+
+
 def detect_size(info: VideoInfo, input_size: int) -> tuple[int, int]:
     """Frame size whose longest side equals the detector input (even numbers)."""
     scale = input_size / max(info.width, info.height)
@@ -225,6 +252,68 @@ def merge_people(rows: np.ndarray, iou: float = 0.5) -> np.ndarray:
         if not keep or _iou(r[3:7], np.array([k[3:7] for k in keep])).max() < iou:
             keep.append(r)
     return np.vstack([other, *keep]) if keep else other
+
+
+Square = tuple[int, int, int, int]
+CLOSER_MARGIN, CLOSER_LEAST_PX, MAX_CLOSER = 0.05, 640, 3
+
+
+def closer_square(points, size: tuple[int, int]) -> Square:
+    """The square to enlarge around a drawn place: the place with a margin, never smaller than
+    the detector's own input (enlarging more would add nothing), never larger than the picture."""
+    xy = np.clip(np.array(points, float), 0, size)
+    (x1, y1), (x2, y2) = xy.min(0), xy.max(0)
+    side = int(min(max(CLOSER_LEAST_PX, (1 + 2 * CLOSER_MARGIN) * max(x2 - x1, y2 - y1)), *size)) // 2 * 2
+    left = int(np.clip((x1 + x2) / 2 - side / 2, 0, size[0] - side)) // 2 * 2  # even, as the video stores colour
+    top = int(np.clip((y1 + y2) / 2 - side / 2, 0, size[1] - side)) // 2 * 2
+    return left, top, left + side, top + side
+
+
+def closer_squares(scene: dict, size: tuple[int, int]) -> list[Square]:
+    """One square per place that watches people, when the scene asks for a closer look."""
+    if not scene.get("closer_look"):
+        return []
+    out: list[Square] = []
+    for p in scene.get("places", []):
+        if "person" not in p.get("look_for", ["vehicle"]):
+            continue
+        q = closer_square(p.get("line") or p["polygon"], size)
+        if q not in out and len(out) < MAX_CLOSER:
+            out.append(q)
+    return out
+
+
+def people_in(detector, picture: np.ndarray, square: Square, size: tuple[int, int]) -> list[list[float]]:
+    """People in one enlarged square, as (class, score, box in source pixels); anyone cut by an
+    inner edge of the square is left to the look at the whole picture."""
+    x1, y1, x2, y2 = square
+    out = []
+    for d in detector.detect(picture):
+        b = d.xyxy * ((x2 - x1) / len(picture)) + np.array([x1, y1, x1, y1])
+        cut = ((b[0] <= x1 + 2 and x1 > 0) or (b[2] >= x2 - 2 and x2 < size[0])
+               or (b[1] <= y1 + 2 and y1 > 0) or (b[3] >= y2 - 2 and y2 < size[1]))
+        if d.class_id in COCO_PERSON and not cut:
+            out.append([d.class_id, d.score, *b])
+    return out
+
+
+def detect_views(detector, video: str, info: VideoInfo, sample_fps: float, squares: list[Square],
+                 start_s: float | None = None, length_s: float | None = None) -> Iterator[tuple[np.ndarray, list]]:
+    """(small whole picture, detector rows without their time) for each sampled moment. With
+    ``squares``, people are also looked for there, enlarged; everything else stays as it was."""
+    small, size = detect_size(info, detector.input_size), (info.width, info.height)
+    scale = np.array([info.width / small[0], info.height / small[1]] * 2)
+    if not squares:
+        for whole in frames(video, sample_fps, small, start_s, length_s):
+            yield whole, [[d.class_id, d.score, *(d.xyxy * scale)] for d in detector.detect(whole)]
+        return
+    for whole, pictures in looks(video, sample_fps, small, squares, detector.input_size, start_s, length_s):
+        rows = [[d.class_id, d.score, *(d.xyxy * scale)] for d in detector.detect(whole)]
+        for picture, square in zip(pictures, squares, strict=True):
+            rows += people_in(detector, picture, square, size)
+        if rows:  # one box per person where two looks saw them (the time column is a stand-in)
+            rows = merge_people(np.column_stack([np.zeros(len(rows)), np.array(rows, float)]))[:, 1:].tolist()
+        yield whole, rows
 
 
 def detect_clip(
