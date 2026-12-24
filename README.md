@@ -9,8 +9,11 @@ double-click `SceneLog.command`. Add a video, draw a loading bay or a gate on
 a still, and SceneLog reads the video by itself, with pause and carry on. You
 get a diary you can search by time, a clip behind every line, "fix this" for
 wrong lines (SceneLog's own version is kept beside yours), alerts, and a
-one-page daily report with a spreadsheet. It opens only on your own computer;
-nothing is uploaded, and heads are blurred wherever a person is found. It
+one-page daily report with a spreadsheet. Everyone signs in with their own
+name, what each person opens is listed, and old video is deleted after the
+days you choose ([privacy and access](docs/PRIVACY.md)). It opens only on your
+own computer; nothing is uploaded, and heads are blurred wherever a person is
+found. It
 needs the set-up below, `ffmpeg`, and the detector file from
 `scripts/fetch_weights.py`.
 

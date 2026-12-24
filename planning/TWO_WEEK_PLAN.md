@@ -5,16 +5,20 @@ small warehouses as the first customer.** 12 working days
 of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 11–15 January. Cost: ₹0.
 
-## Where we are (updated 2026-12-23)
+## Where we are (updated 2026-12-24)
 
 - **Gate 1: yes.** The faster chip gives the same answers with no heat warning
   ([result](../docs/FAST_CHIP_RESULT.md)).
 - **Built early:** D1 to D7, so the app already goes from video to diary,
   alerts and daily report. The owner has not tried it yet.
-- **R2 started:** vehicles are found well; small, far people are the gap
-  ([by size](../docs/MISSED_BY_SIZE.md)).
-- **Left:** the rest of R2, R3 to R6, D8 privacy, D9 live camera, D10 clean
-  start. The freed days go to testing, not to more features.
+- **D8 built:** logins, a list of who opened what, auto-delete, blurred heads
+  and a wall notice ([what it does and where it stops](../docs/PRIVACY.md)).
+- **R2, first answer:** an enlarged look follows far more small people (49%
+  against 1%), but no way passed the rule fixed beforehand, so today's way
+  stays ([result](../docs/EXTRA_SPEED_RESULT.md)).
+- **Left:** a second R2 check with a fairer rule, the newer detector (needs a
+  yes on 28 December), R3 to R6, D9 live camera, D10 clean start. The freed
+  days go to testing, not to more features.
 
 ## 1. The plan in one minute
 
