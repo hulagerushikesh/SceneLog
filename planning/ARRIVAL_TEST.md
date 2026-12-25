@@ -1,7 +1,7 @@
 # Arrival and leaving test (R3)
 
-**Written 2026-12-25, before any of the new clips was opened. Status: rules
-fixed, not run.** Nothing below changes after the first new clip is opened.
+**Written 2026-12-25, before any of the new clips was opened. Run once the same
+day: a miss, see [the result](../docs/ARRIVAL_TEST_RESULT.md).** Nothing below was changed.
 
 ## The question
 

@@ -101,6 +101,7 @@ downloaded video or labels run with `-I` (isolated mode).
 - [Week-1 dev result](docs/WEEK1_DEV_RESULT.md)
 - [Four ways of asking the model, compared on dev](docs/WEEK2_DEV_VARIANTS.md)
 - [Week-2 test protocol](docs/TEST_PROTOCOL.md) (frozen 2026-12-21)
+- [Arrival and leaving test](docs/ARRIVAL_TEST_RESULT.md): a miss, and why
 - [Week-2 test result](docs/WEEK2_TEST_RESULT.md) and the [owner's description check](docs/DESCRIPTION_CHECK.md)
 - [Project summary](docs/PROJECT_PAGE.md) and [what must be true before it goes public](docs/PUBLISHING.md)
 - [Downloads and approvals](docs/DOWNLOADS.md)

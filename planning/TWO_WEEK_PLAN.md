@@ -29,14 +29,20 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   in the detector's library was found and switched off
   ([result](../docs/CLEAN_START_RESULT.md), [guide](../docs/START.md)).
 - **Downloaded on 25 December:** the newer detector and the 11 new test clips,
-  1.91 GB ([the list](../docs/DOWNLOADS.md)). The clips are unopened.
+  1.91 GB ([the list](../docs/DOWNLOADS.md)). Three clips stay
+  unopened for the alerts work (R4).
 - **R2 finished, Gate 2 closed early:** the newer detector follows far more
   small people (17% against 1%) but missed one of its six conditions by a
   single track, so today's detector stays and is frozen
   ([result](../docs/NEW_DETECTOR_RESULT.md)). It is the first thing to try
   after 0.1.
-- **Left:** R3 to R6. The freed days go to testing, not to more
-  features.
+- **R3, arrival and leaving: a miss.** On 8 new clips 57% of the labelled
+  stops and departures were found (80% needed) and 66% of the logged ones were
+  real (90% needed). The app's present way found 12% on the same clips. The
+  tested way is not in the app yet
+  ([result](../docs/ARRIVAL_TEST_RESULT.md)).
+- **Left:** the school pickup retest (R3), then R4 to R6. The freed days go to
+  testing, not to more features.
 
 ## 1. The plan in one minute
 
