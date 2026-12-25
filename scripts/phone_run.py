@@ -31,12 +31,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
 from scene_run import write_log  # noqa: E402
+from scenelog.files import detector_file  # noqa: E402
 from scenelog.phone import parts, video_facts  # noqa: E402
 from scenelog.scene import load_scene, scene_events  # noqa: E402
 from scenelog.tracking import Detections, VideoInfo, closer_squares, detect_views, make_detector, track_detections  # noqa: E402
 from scenelog.view import edges, match, off_view_spans  # noqa: E402
 
-DETECTOR = ROOT.parent / "scenelog-data/models/detector/yolox_s.onnx"
+DETECTOR = detector_file(ROOT)
 
 
 def detect_part(video: str, detector, info: VideoInfo, squares: list, start: float, length: float,

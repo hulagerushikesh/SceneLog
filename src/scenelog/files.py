@@ -1,0 +1,19 @@
+"""Where the detector file is, and how to know it is the right one. Standard library only."""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+DETECTOR = "models/detector/yolox_s.onnx"
+DETECTOR_SHA256 = "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+
+
+def detector_file(root: Path) -> Path:
+    """Inside the SceneLog folder, or in the data folder beside it, where our own tests keep it."""
+    inside, beside = Path(root) / DETECTOR, Path(root).parent / "scenelog-data" / DETECTOR
+    return beside if beside.exists() and not inside.exists() else inside
+
+
+def is_detector(path: Path) -> bool:
+    """Exactly the file every test was run with, and all of it."""
+    return Path(path).is_file() and hashlib.sha256(Path(path).read_bytes()).hexdigest() == DETECTOR_SHA256

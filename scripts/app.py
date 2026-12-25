@@ -19,9 +19,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from scenelog import access  # noqa: E402
 from scenelog.app import make_server  # noqa: E402
+from scenelog.files import detector_file  # noqa: E402
 from scenelog.store import Store  # noqa: E402
 
-DETECTOR = ROOT.parent / "scenelog-data/models/detector/yolox_s.onnx"
+DETECTOR = detector_file(ROOT)
 
 
 def new_password(store_path: Path) -> int:
