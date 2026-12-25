@@ -3,14 +3,14 @@
 A phone recording differs from MEVA's camera clips: it is one long file
 (often an hour), compressed as HEVC, may be stored sideways with a "turn me"
 note, may change frame rate as the light changes, may be HDR, and carries the
-moment recording started. ``video_facts`` reads all of that with ffprobe so
-the run can use the picture the right way up and on the clock it was filmed.
+moment recording started. ``video_facts`` reads all of that so the run can use
+the picture the right way up and on the clock it was filmed. It asks the ffmpeg
+that comes with the Python packages, so nothing else has to be installed.
 """
 from __future__ import annotations
 
 import datetime as dt
-import json
-import shutil
+import re
 import subprocess
 from dataclasses import dataclass, field
 
@@ -30,20 +30,52 @@ class VideoFacts:
     warnings: list[str] = field(default_factory=list)
 
 
-def _ffprobe(path: str) -> dict:
-    exe = shutil.which("ffprobe")
-    if not exe:
-        raise RuntimeError("ffprobe is needed to read phone video (it comes with ffmpeg)")
-    out = subprocess.run([exe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path],
-                         capture_output=True, text=True, check=True)
-    return json.loads(out.stdout)
+def _number(text: str) -> float:
+    """'29.97', or '15k' as ffmpeg writes large ones."""
+    return float(text[:-1]) * 1000 if text.endswith("k") else float(text)
 
 
-def _rate(s: str | None) -> float:
-    if not s or s in ("0/0", "0"):
-        return 0.0
-    a, _, b = s.partition("/")
-    return float(a) / float(b or 1)
+def _described(text: str) -> dict:
+    """What ffmpeg says about a file, sorted into the file's facts and those of its first video."""
+    fmt: dict = {"tags": {}}
+    video: dict | None = None
+    part: dict | None = fmt  # whose lines we are reading; None: a stream that is not the video
+    for line in text.splitlines():
+        stream = re.match(r"\s*Stream #\S+: (\w+): (.*)", line)
+        if stream:
+            part = None
+            if stream[1] == "Video" and video is None and "(attached pic)" not in line:
+                about = stream[2]
+                size = re.search(r", (\d+)x(\d+)[ ,]", about + ",")
+                if size:
+                    fps, tbr = (re.search(rf", ([\d.]+k?) {unit}\b", about) for unit in ("fps", "tbr"))
+                    video = part = {"codec_name": about.split()[0].strip(","), "width": int(size[1]), "height": int(size[2]),
+                                    "avg": _number(fps[1]) if fps else 0.0, "nominal": _number(tbr[1]) if tbr else 0.0,
+                                    "hdr": bool(re.search(r"\b(smpte2084|arib-std-b67)\b", about)),
+                                    "side_data_list": [], "tags": {}}
+            continue
+        length = re.match(r"  Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", line)
+        if length and part is fmt:
+            fmt["duration"] = int(length[1]) * 3600 + int(length[2]) * 60 + float(length[3])
+            continue
+        turned = re.match(r"\s+Display ?Matrix: rotation of (-?[\d.]+) degrees", line, re.IGNORECASE)
+        if turned and part is not None and part is not fmt:
+            part["side_data_list"].append({"rotation": turned[1]})
+            continue
+        tag = re.match(r"\s{4,}([\w.-]+)\s*: (.*)", line)
+        if tag and part is not None:
+            part["tags"].setdefault(tag[1], tag[2].strip())
+    if video is None:
+        raise RuntimeError("no video could be read from this file")
+    return {"format": fmt, "video": video}
+
+
+def _ask(path: str) -> dict:
+    import imageio_ffmpeg
+
+    # ffmpeg ends with "no output file", which is fine: it has described the file by then
+    r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-nostdin", "-i", str(path)], capture_output=True)
+    return _described(r.stderr.decode("utf-8", "replace"))
 
 
 def _rotation(st: dict) -> int:
@@ -77,17 +109,15 @@ def _started(fmt: dict, st: dict) -> dt.datetime | None:
 
 
 def video_facts(path: str) -> VideoFacts:
-    info = _ffprobe(path)
-    st = next(s for s in info["streams"] if s.get("codec_type") == "video")
-    fmt = info.get("format", {})
-    w, h = int(st["width"]), int(st["height"])
+    info = _ask(path)
+    st, fmt = info["video"], info["format"]
+    w, h = st["width"], st["height"]
     rot = _rotation(st)
     if rot in (90, 270):
         w, h = h, w
-    avg, nominal = _rate(st.get("avg_frame_rate")), _rate(st.get("r_frame_rate"))
-    duration = float(st.get("duration") or fmt.get("duration") or 0.0)
-    hdr = st.get("color_transfer") in ("smpte2084", "arib-std-b67")
-    f = VideoFacts(path, w, h, duration, st.get("codec_name", "?"), avg or nominal,
+    avg, nominal, hdr = st["avg"], st["nominal"], st["hdr"]
+    duration = fmt.get("duration", 0.0)
+    f = VideoFacts(path, w, h, duration, st["codec_name"], avg or nominal,
                    bool(avg and nominal and abs(avg - nominal) > 0.5), rot, hdr, _started(fmt, st))
     if h > w:
         f.warnings.append("the video is upright (portrait); sideways (landscape) shows more of a car park")
