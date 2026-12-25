@@ -1,6 +1,8 @@
 # Is the newer detector better? (R2, rule fixed 2026-12-25, before the download)
 
-*Nothing has been downloaded or run yet.*
+*Done: [the result](../docs/NEW_DETECTOR_RESULT.md) is that today's detector stays.
+The rule was written before the download. The section "Settled on vehicles
+only" was added on 25 December, before anything about people was looked at.*
 
 SceneLog finds vehicles well, but follows almost nobody under 60 pixels tall.
 Enlarging part of the picture [did not pass](../docs/SECOND_ZOOM_RESULT.md).
@@ -47,6 +49,17 @@ change vehicles too, not only people.
 
 If fewer than 20 small people are followed in the drawn places, the answer is
 "not enough evidence", and today's detector stays.
+
+## Settled on vehicles only
+
+- **Feeding the picture:** with the colours evened out, it agreed with today's
+  detector on 84% of the sure vehicles in 20 pictures; without, on 82%. So the
+  colours are evened out.
+- **The cut-off:** both detectors must give the same number of vehicle boxes at
+  the follower's own line between a sure and an unsure detection (0.5). All of
+  the newer detector's scores are then multiplied by one number, so that its
+  cut-off lands on that line. The way of following things is not touched.
+- **Doubles** (two boxes on one thing) are dropped as they are today.
 
 ## Said before the run
 

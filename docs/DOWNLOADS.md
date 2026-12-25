@@ -136,7 +136,7 @@ folder is now 5.3 GB. Downloading took about an hour at roughly 1 MB/s.
 All 6 files arrived with the expected sizes (1.16 GB, checksums in the
 folder's `manifest.tsv`).
 
-## Batch 8: new test clips and one detector (asked 2026-12-25, not approved yet, 1.91 GB)
+## Batch 8: new test clips and one detector (approved 2026-12-25, 1.91 GB)
 
 (Batches 5 to 7 were the time-stayed and loading-bay clips; their lists are in
 `selection/stay_blocks.json`, `bay_blocks.json` and `bay_blocks2.json`.)
@@ -169,5 +169,7 @@ Licence CC BY 4.0. Folder: `scenelog-data/meva-geom-fresh/`.
 | `2018-03-11.16-35-02.16-40-02.school.G424.r13.avi` | 115 MB | 1.1 MB | kept closed |
 
 Sizes were read from each source on 2026-12-25 without downloading. Exact
-addresses are in `selection/fresh_clips.json`. At about 1 MB a second, as
-last time, this takes roughly half an hour. The laptop has 50 GB free.
+addresses are in `selection/fresh_clips.json`. Approved by
+the owner on 2026-12-25. All 23 files arrived the same day with the expected
+sizes; the detector file also matched its checksum. The clips' checksums are in
+the folder's `manifest.tsv`. None of the clips has been opened yet.

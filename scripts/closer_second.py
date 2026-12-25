@@ -95,17 +95,17 @@ def speed(args) -> int:
     return 0
 
 
-def held(clip: str, camera: str, folder: Path) -> dict:
-    """Who was followed by which track, second by second, for both ways."""
-    f = folder / f"{clip}.npz"
+def held(clip: str, camera: str, folder: Path, way: str = "place") -> dict:
+    """Who was followed by which track, second by second, today and the other ``way``."""
+    ways, f = ("today", way), folder / f"{clip}.npz"
     times, area = np.load(f)["frame_times"], Area(camera, tuple(map(tuple, first.PLACES[camera])))
-    tracks = {w: first.follow(f, w) for w in WAYS}
-    n, on = {w: [0, 0] for w in WAYS}, {w: {} for w in WAYS}
+    tracks = {w: first.follow(f, w) for w in ways}
+    n, on = {w: [0, 0] for w in ways}, {w: {} for w in ways}
     near: dict[str, dict[int, int]] = {}
     for s, people in first.labels(clip).items():
         if not times[0] + 1 <= s <= times[-1]:
             continue
-        for w in WAYS:
+        for w in ways:
             here = first.at_second(tracks[w], s)
             got = first.pairs(people, here)
             for i, (oid, b) in enumerate(people):
@@ -115,11 +115,11 @@ def held(clip: str, camera: str, folder: Path) -> dict:
                 if i in got:
                     tid = here[got[i]][0]
                     on[w][oid, s] = tid
-                    if small and w == "place":
+                    if small and w == way:
                         near.setdefault(oid, {})[tid] = near.setdefault(oid, {}).get(tid, 0) + 1
-    both = on["today"].keys() & on["place"].keys()
+    both = on["today"].keys() & on[way].keys()
     one = {}
-    for w in WAYS:
+    for w in ways:
         per: dict[str, dict[int, int]] = {}
         for oid, s in both:
             t = on[w][oid, s]
@@ -132,8 +132,16 @@ def held(clip: str, camera: str, folder: Path) -> dict:
 def score(args) -> int:
     with ProcessPoolExecutor(3) as pool:
         got = list(pool.map(held, *zip(*done(args), strict=True)))
+    out = summed(got, WAYS)
+    (Path(args.out) / "score.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out, indent=1))
+    return 0
+
+
+def summed(got: list[dict], ways: tuple[str, str]) -> dict:
+    """The rule's numbers from every piece of video."""
     out: dict = {"pieces": len(got), "followed": {}, "one_piece": {}, "lines": {}}
-    for w in WAYS:
+    for w in ways:
         per = {c: np.sum([g["followed"][w] for g in got if g["camera"] == c] or [[0, 0]], axis=0).tolist() for c in first.PLACES}
         out["followed"][w] = {"cameras": per, "share": round(float(np.mean([a / b for a, b in per.values() if b])), 3)}
         a, b = np.sum([g["one_piece"][w] for g in got], axis=0).tolist()
@@ -142,9 +150,7 @@ def score(args) -> int:
         out["lines"][c] = [sum(g[k] for g in got if g["camera"] == c) for k in ("people", "lines")]
     people, lines = (sum(v[i] for v in out["lines"].values()) for i in (0, 1))
     out["lines"]["all"] = [people, lines, round(lines / max(people, 1), 2)]
-    (Path(args.out) / "score.json").write_text(json.dumps(out, indent=1) + "\n")
-    print(json.dumps(out, indent=1))
-    return 0
+    return out
 
 
 def sheet(args) -> int:
