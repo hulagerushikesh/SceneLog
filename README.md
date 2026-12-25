@@ -4,8 +4,9 @@ SceneLog turns fixed-camera video into a plain-language timeline of events,
 such as "14:02, a white van stopped at the gate". It runs on an 8 GB MacBook
 Air M2 with no GPU and no paid services.
 
-**The app (in progress, [two-week plan](planning/TWO_WEEK_PLAN.md)).** On a Mac,
-double-click `SceneLog.command`. Add a video, draw a loading bay or a gate on
+**The app (in progress, [two-week plan](planning/TWO_WEEK_PLAN.md)).** On a Mac
+with an Apple chip, double-click `SceneLog.command`; the first time it says what
+it needs, asks, and sets itself up ([how to start](docs/START.md)). Add a video, draw a loading bay or a gate on
 a still, and SceneLog reads the video by itself, with pause and carry on. You
 get a diary you can search by time, a clip behind every line, "fix this" for
 wrong lines (SceneLog's own version is kept beside yours), alerts, and a
@@ -13,9 +14,7 @@ one-page daily report with a spreadsheet. Everyone signs in with their own
 name, what each person opens is listed, and old video is deleted after the
 days you choose ([privacy and access](docs/PRIVACY.md)). It opens only on your
 own computer; nothing is uploaded, and heads are blurred wherever a person is
-found. It
-needs the set-up below, `ffmpeg`, and the detector file from
-`scripts/fetch_weights.py`.
+found.
 
 **Phase 2: the first real job, the vehicle gate log.** A line is drawn once
 across a gate; SceneLog writes down each vehicle going in or out, with the
@@ -57,9 +56,9 @@ the test video is opened. A "no" is reported the same way as a "yes".
    confirms or rejects it, and writes one line.
 4. A local web page lists the events with a thumbnail, a time and a sentence.
 
-## Running it
+## Running the research scripts
 
-Set-up (once): a Python environment just for SceneLog, and llama.cpp from
+The app does not need this section. Set-up (once): a Python environment just for SceneLog, and llama.cpp from
 Homebrew for the vision-language model.
 
 ```bash
