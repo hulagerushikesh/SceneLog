@@ -1,0 +1,13 @@
+{
+ "_about": "Arrival and leaving test (planning/ARRIVAL_TEST.md). 'near lot' is the bay drawn on 2026-12-22 for the loading-bay job, unchanged. 'far row' was drawn on 2026-12-25 on the same old still (2018-03-13 16:01), before any new video was opened. The road behind them is left out.",
+ "camera": "G424",
+ "places": [
+  {"name": "near lot", "type": "area",
+   "polygon": [[0, 480], [860, 470], [1100, 440], [1920, 400], [1920, 1100], [0, 1100]],
+   "look_for": ["vehicle"]},
+  {"name": "far row", "type": "area",
+   "polygon": [[0, 280], [1100, 268], [1300, 285], [1520, 300], [1520, 355], [1100, 385], [0, 405]],
+   "look_for": ["vehicle"]}
+ ],
+ "rules": []
+}

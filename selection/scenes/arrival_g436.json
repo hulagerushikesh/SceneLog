@@ -1,0 +1,13 @@
+{
+ "_about": "Arrival and leaving test (planning/ARRIVAL_TEST.md). Drawn on 2026-12-25 on one still of an old video (2018-03-15 15:01), before any new video was opened. The near road with its side loop, and the hospital entrance. The far road at the top left is left out: vehicles there are about 50 dots wide.",
+ "camera": "G436",
+ "places": [
+  {"name": "near road", "type": "area",
+   "polygon": [[180, 640], [260, 480], [420, 380], [600, 335], [1000, 335], [1600, 340], [1600, 420], [1010, 440], [1100, 650], [1400, 1000], [1400, 1100], [0, 1100], [0, 900], [600, 940], [760, 900], [620, 640]],
+   "look_for": ["vehicle"]},
+  {"name": "entrance", "type": "area",
+   "polygon": [[1290, 135], [1720, 135], [1720, 215], [1290, 215]],
+   "look_for": ["vehicle"]}
+ ],
+ "rules": []
+}
