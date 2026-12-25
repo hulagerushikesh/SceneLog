@@ -24,11 +24,11 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   crash, at most 4.5 seconds behind (10 allowed), same vehicles as the usual
   reading. No real camera has been tried
   ([result](../docs/LIVE_CAMERA_RESULT.md)).
-- **D10 built and tried without internet:** a clean copy sets itself up on the
-  first double-click, and one hour of video took 16 minutes (25 allowed). The
-  real first start over the internet is still to be run
+- **D10 done:** a clean copy from GitHub set itself up over the internet in 42
+  seconds, and one hour of video took 16 minutes (25 allowed). Usage reporting
+  in the detector's library was found and switched off
   ([result](../docs/CLEAN_START_RESULT.md), [guide](../docs/START.md)).
-- **Left:** the first start over the internet, the newer detector (needs a yes
+- **Left:** the newer detector (needs a yes
   on 28 December), and R3 to R6. The freed days go to testing, not to more
   features.
 

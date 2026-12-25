@@ -29,6 +29,29 @@ failed, the app needed `ffmpeg` from Homebrew, the detector was looked for
 outside the folder, some helper packages had no fixed version, and the newest
 Python (3.15) would not have worked.
 
+### Then with the real internet
+
+The ZIP was downloaded from the public GitHub page into another new folder,
+with an empty home folder and no Homebrew tools.
+
+| Tried | Result |
+|---|---|
+| First double-click, answer "yes" | downloaded about 120 MB, set up and opened in **42 seconds** |
+| Detector file | the exact file expected |
+| A 4-minute video through the app | the same 3 diary lines as in the first test, in 52 seconds |
+| Second start | open in half a second |
+| Room used | 445 MB, with that video |
+
+**Found and fixed: a library that can send usage data.** The library that runs
+the detector (ONNX Runtime, made by Microsoft) has usage reporting
+[switched on by default](https://github.com/microsoft/onnxruntime/blob/main/docs/Privacy.md).
+It left a device number in the home folder. The app says "Everything stays on
+this laptop", so SceneLog now switches the reporting off before the library
+loads, and a test checks that. In a 15-second look we saw no connection being
+made, even before the fix, but that does not show that nothing was ever sent.
+Microsoft's page calls the data "trace events" and does not list what is in
+them.
+
 ## One hour through the app
 
 An iPhone-style file (HEVC, 1080p, 4.5 GB, 60 minutes, start time inside) made
@@ -62,11 +85,12 @@ comparison, and both sides are SceneLog's own answers, not a count by a person.
 
 ## Limits
 
-- The real first start over the internet has not been run. Neither has a Mac
-  other than this one, or an older macOS.
+- Only this Mac was used, with a fast connection and Python already on it. No
+  other Mac and no older macOS was tried.
 - Only Python 3.12 was tried. 3.13 and 3.14 are accepted because the packages
   are made for them.
-- macOS may ask for "Open Anyway" when the ZIP comes from the internet. The
-  steps are in the guide but were not tried here.
+- macOS may ask for "Open Anyway" when a browser downloads the ZIP. This ZIP
+  was fetched without a browser, so the question did not come up. The steps are
+  in the guide but were not tried here.
 - The hour is made of public clips in an iPhone-like file. It is not a real
   phone recording.
