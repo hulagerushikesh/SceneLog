@@ -62,14 +62,15 @@ comparison, not a second test.
 | | Found | Real |
 |---|---|---|
 | The new way, tested here | 29 of 51 | 33 of 50 |
-| The app today, visits of 5 seconds or more | 6 of 51 | 20 of 101 |
-| The app today, visits of 60 seconds or more | 6 of 51 | 8 of 28 |
+| The app on the day of the test, visits of 5 seconds or more | 6 of 51 | 20 of 101 |
+| The app on the day of the test, visits of 60 seconds or more | 6 of 51 | 8 of 28 |
 
 The app writes when a vehicle comes into the drawn area, not when it comes to
 a stand. In wide areas like these the two are far apart. In a tight bay they
 are closer, so this does not say how the app does on a single bay.
 
-The new way is clearly better here, but it is **not in the app yet**.
+The new way is clearly better here. It went into the app later the same day,
+with a fix ([below](#after-the-test-the-fix-and-the-app)).
 
 ## What this means
 
@@ -80,3 +81,51 @@ The new way is clearly better here, but it is **not in the app yet**.
   but cannot test the fix.
 - Both cameras had been used before. This was no proof for an unseen camera
   even had it passed. The owner's own video, of one bay, is that test.
+
+## After the test: the fix and the app
+
+Done later on 2026-12-25. **The verdict above stays a miss.** The 8 clips had
+been looked at by then, so the numbers here show that the fix works on what it
+was made for. They do not show how it does on new video.
+
+**The fix.** When a car drives past in front, SceneLog can lose track of which
+is which: the parked car seems to drive off, and another seems to pull in on
+the same spot within a second or two. Real cars do not swap places that fast,
+so within 3 seconds it now counts as one car that stayed.
+
+| Same 8 clips, now used | Found | Real |
+|---|---|---|
+| At the test | 29 of 51 (57%) | 33 of 50 (66%) |
+| With the fix | 30 of 51 (59%) | 34 of 45 (76%) |
+| The app's diary, with the fix | 26 of 51 (51%) | 29 of 40 (73%) |
+| The app before, for comparison | 6 of 51 (12%) | 8 of 28 (29%) |
+
+The diary finds fewer than the bare rule on purpose: a vehicle that moves up
+and stands again within 30 seconds is one visit, not two.
+
+**What the app does now, for vehicles in a drawn area**
+
+- Arrived is when the vehicle comes to a stand, left is when it drives off.
+  Driving through is not a visit.
+- Stops from 5 seconds are written down; before, only visits of a minute or
+  more.
+- A vehicle seen neither coming nor going needs a full minute, as before.
+- At the edge of the picture a smaller move counts as coming or going, because
+  only part of the vehicle is seen.
+- People in an area, and lines, work as before. Days already in a diary keep
+  the lines they have.
+
+**Checks on older videos**, all used before:
+
+| Video | Before | Now |
+|---|---|---|
+| Loading bay, 45 minutes | both complete visits | both complete visits, plus one real departure that was missing |
+| Second loading-bay video, 45 minutes | 13 vehicles | the same 13, with times a few seconds different |
+| Drop-off plaza, 30 minutes | 1 visit | the same visit, plus 7 short stops, each real when looked at |
+
+All other recorded answers (gate log, alerts, footpath, school pickup) are
+exactly the same as before. A live camera gives the same bay visits as a
+recorded video.
+
+Still wrong most often: vehicles that are small, or standing behind others.
+The owner's own video is the first fair test of all this.

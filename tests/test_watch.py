@@ -1,6 +1,6 @@
 import numpy as np
 
-from scenelog.scene import join_clips
+from scenelog.scene import join_clips, stand_visits
 from scenelog.watch import Day, not_seen_at_gaps
 
 SCENE = {"camera": "Yard", "size": [1920, 1080], "rules": [], "places": [
@@ -108,3 +108,27 @@ def test_nobody_is_said_to_leave_or_arrive_at_a_cut():
     assert [(x["arrived"], x["departed"]) for x in v] == [(True, False), (False, True)]
     not_seen_at_gaps(v, [(500.0, 500.2)])  # a seam is not a gap
     assert v[1]["departed"]
+
+
+def bay_visits(day):
+    return [(round(v["start_s"] - T0), round(v["end_s"] - T0), v["arrived"], v["departed"])
+            for v in stand_visits(SCENE, join_clips([tuple(x) for x in day.save()[0]]))]
+
+
+def test_a_car_that_parks_or_leaves_right_at_a_seam_keeps_its_time(tmp_path):
+    for i, off in enumerate((-6, -2, -0.4, 0, 0.4, 2, 6)):
+        day = Day(tmp_path / f"in{i}", SCENE, 0.3)
+        stop = T0 + 300 + off
+        drive(day, T0, T0 + 400, lambda s, stop=stop: None if s < stop - 8 else min(1500, 1500 + 100 * (s - stop)))
+        (v,) = bay_visits(day)
+        assert abs(v[0] - (300 + off)) <= 2 and v[2:] == (True, False), (off, v)
+        day = Day(tmp_path / f"out{i}", SCENE, 0.3)
+        drive(day, T0, T0 + 400, lambda s, go=stop: x if (x := max(1500, 1500 + 100 * (s - go))) < 1850 else None)
+        (v,) = bay_visits(day)
+        assert abs(v[1] - (300 + off)) <= 2 and v[2:] == (False, True), (off, v)
+
+
+def test_a_parked_car_is_one_visit_across_seams(tmp_path):
+    day = Day(tmp_path, SCENE, 0.3)
+    drive(day, T0, T0 + 700, lambda s: 1500)
+    assert bay_visits(day) == [(0, 700, False, False)]

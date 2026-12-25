@@ -14,11 +14,17 @@ vehicle comes to a stand, and leaving is the moment it drives off:
    up, the piece that drove up to that spot counts too.
 4. Stands shorter than ``min_stand_s`` are pauses, not arrivals.
 
-Settled on old clips and frozen in planning/ARRIVAL_TEST.md.
+5. A car driving past in front can take over a parked car's track, or leave
+   its own on it. The parked car then seems to drive off and another to pull in
+   at once. One spot does not change vehicles within ``mix_up_s``, so that is
+   one stand. The same vehicle followed twice at once is one stand too.
+
+Rules 1 to 4 were frozen in planning/ARRIVAL_TEST.md and tested once. Rule 5 was
+added after that test, on videos already used, so no test has judged it yet.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -39,6 +45,9 @@ class StandConfig:
     hand_over_s: float = 4.0  # longest break between driving up and standing
     hidden_s: float = 60.0  # longest break inside one stand
     same_spot_iou: float = 0.5
+    mix_up_s: float = 3.0  # one vehicle cannot leave a spot and another take it this fast
+    mix_up_iou: float = 0.6
+    edge_move: float = 0.2  # box heights; enough at the edge of the picture, when its size is given
 
 
 @dataclass
@@ -103,8 +112,36 @@ def _handed_over(p: _Path, i: int, others: list[_Path], cfg: StandConfig, coming
     return False
 
 
-def stands(tracks: list[Track], length_s: float, cfg: StandConfig | None = None) -> list[Stand]:
-    """Every stand of every vehicle, pauses left out, in time order."""
+def _at_edge(p: _Path, a: int, b: int, frame: tuple[int, int] | None, cfg: StandConfig) -> tuple[bool, bool]:
+    """(came, went) for a vehicle that stands cut by the edge of the picture. It can come and go
+    without moving a whole box size, so a smaller move counts when the following began or ended there."""
+    if frame is None:
+        return False, False
+    w, h = frame
+    near = lambda x: x[0] <= w * 0.005 or x[1] <= h * 0.005 or x[2] >= w * 0.995 or x[3] >= h * 0.995  # noqa: E731
+    t, boxes = p.track.times, p.track.boxes
+    if not (near(boxes[a]) or near(boxes[b])):
+        return False, False
+    ground = foot(boxes)
+
+    def moved(some: np.ndarray, i: int) -> bool:
+        return bool(np.hypot(*(ground[some] - ground[i]).T).max() >= cfg.edge_move * (boxes[i][3] - boxes[i][1]))
+
+    return (bool(t[a] - t[0] <= cfg.look_s and moved(t <= t[a] + cfg.look_s, 0)),
+            bool(t[-1] - t[b] <= cfg.look_s and moved(t >= t[b] - cfg.look_s, -1)))
+
+
+def _same_stand(q: Stand, s: Stand, cfg: StandConfig) -> bool:
+    """Whether ``s`` is the vehicle of ``q`` standing on, after the following broke or was mixed up."""
+    gap = s.start - q.end
+    if -1.0 <= gap <= cfg.hidden_s and not q.went and not s.came \
+            and max(iou(q.end_box, s.box), iou(q.end_box, s.end_box)) >= cfg.same_spot_iou:  # it may come back half hidden
+        return True
+    return gap <= cfg.mix_up_s and max(iou(q.box, s.box), iou(q.end_box, s.box)) >= cfg.mix_up_iou
+
+
+def pieces(tracks: list[Track], cfg: StandConfig | None = None, frame: tuple[int, int] | None = None) -> list[Stand]:
+    """Every stand of every followed vehicle, however short, before any joining. ``frame``: width, height."""
     cfg = cfg or StandConfig()
     paths = [_path(t) for t in tracks if t.kind == "vehicle" and len(t.times) > 1]
     found: list[Stand] = []
@@ -115,20 +152,33 @@ def stands(tracks: list[Track], length_s: float, cfg: StandConfig | None = None)
             after = np.flatnonzero((t > t[b]) & (t <= t[b] + cfg.look_s))
             came = _far(p, before, a, cfg) or (t[a] - t[0] <= 1.5 and _handed_over(p, a, paths, cfg, True))
             went = _far(p, after, b, cfg) or (t[-1] - t[b] <= 1.5 and _handed_over(p, b, paths, cfg, False))
-            found.append(Stand(float(t[a]), float(t[b]), came, went, tuple(map(float, p.track.boxes[a])),
+            cut = _at_edge(p, a, b, frame, cfg)
+            came, went = came or cut[0], went or cut[1]
+            found.append(Stand(float(t[a]), float(t[b]), bool(came), bool(went), tuple(map(float, p.track.boxes[a])),
                                tuple(map(float, p.track.boxes[b])), (p.track.track_id,)))
-    found.sort(key=lambda s: s.start)
+    return found
+
+
+def join(found: list[Stand], cfg: StandConfig | None = None) -> list[Stand]:
+    """Pieces that are one vehicle standing in one spot, put together, in time order."""
+    cfg = cfg or StandConfig()
     joined: list[Stand] = []
-    for s in found:
-        prev = next((q for q in reversed(joined) if not q.went and not s.came
-                     and -1.0 <= s.start - q.end <= cfg.hidden_s and iou(q.end_box, s.box) >= cfg.same_spot_iou), None)
-        if prev is None:
-            joined.append(s)
+    for s in sorted(found, key=lambda s: s.start):
+        q = next((q for q in reversed(joined) if _same_stand(q, s, cfg)), None)
+        if q is None:
+            joined.append(replace(s))
             continue
-        if s.end >= prev.end:
-            prev.end, prev.went, prev.end_box = s.end, s.went, s.end_box
-        prev.track_ids += s.track_ids
-    return [s for s in joined if s.end - s.start >= (
+        q.came = q.came or s.came and s.start - q.start <= 1.0
+        if s.end >= q.end or s.went and not q.went and q.end - s.end <= 1.0:
+            q.end, q.went, q.end_box = s.end, s.went, s.end_box
+        q.track_ids += s.track_ids
+    return joined
+
+
+def stands(tracks: list[Track], length_s: float, cfg: StandConfig | None = None) -> list[Stand]:
+    """Every stand of every vehicle, pauses left out, in time order."""
+    cfg = cfg or StandConfig()
+    return [s for s in join(pieces(tracks, cfg), cfg) if s.end - s.start >= (
         cfg.edge_stand_s if s.start <= 1.0 or s.end >= length_s - 1.0 else cfg.min_stand_s)]
 
 

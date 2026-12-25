@@ -33,7 +33,7 @@ from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
 from scene_run import write_log  # noqa: E402
 from scenelog.files import detector_file  # noqa: E402
 from scenelog.phone import parts, video_facts  # noqa: E402
-from scenelog.scene import load_scene, scene_events  # noqa: E402
+from scenelog.scene import load_scene, scene_events, stand_events  # noqa: E402
 from scenelog.tracking import Detections, VideoInfo, closer_squares, detect_views, make_detector, track_detections  # noqa: E402
 from scenelog.view import edges, match, off_view_spans  # noqa: E402
 
@@ -123,7 +123,7 @@ def main() -> int:
                                 np.concatenate([z["view_scores"] for z in zs]), VIEW_THRESHOLD)
     dets.save(out / "dets.npz")  # kept so the app can blur heads in pictures and clips
     tracks = track_detections(dets, gate_tracker_config())
-    events = scene_events(scene, tracks, paused)
+    events = scene_events(scene, tracks, paused) + stand_events(scene, tracks, paused)
     date = started.date().isoformat()
     label = f"{date}.phone.{Path(args.video).stem}"
     c0 = started.hour * 3600 + started.minute * 60 + started.second + started.microsecond / 1e6
@@ -133,7 +133,7 @@ def main() -> int:
               (facts.width, facts.height))
     (out / "run.json").write_text(json.dumps(
         {**about, "paused": [[round(a, 1), round(b, 1)] for a, b in paused], "tracks": len(tracks),
-         "events": len(events), "minutes_this_run": round((time.perf_counter() - t_all) / 60, 1)}, indent=1) + "\n")
+         "events": sum(e["event"] != "stand" for e in events), "minutes_this_run": round((time.perf_counter() - t_all) / 60, 1)}, indent=1) + "\n")
     print(f"done in {(time.perf_counter() - t_all) / 60:.1f} min", flush=True)
     return 0
 

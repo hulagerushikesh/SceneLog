@@ -1,4 +1,5 @@
 """Stopping and leaving in a drawn area, on made-up drives."""
+import json
 import sys
 from pathlib import Path
 
@@ -7,7 +8,8 @@ import numpy as np
 from scenelog.areas import Area
 from scenelog.events import Track
 from scenelog.matching import LabelledEvent
-from scenelog.stands import stands, stops_and_leaves
+from scenelog.scene import join_clips, stand_events, stand_visits
+from scenelog.stands import join, pieces, stands, stops_and_leaves
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import arrival_test  # noqa: E402
@@ -84,3 +86,61 @@ def test_each_label_is_used_once_and_kinds_must_agree():
     assert arrival_test.match([line, dict(line)], ms) == {0: 0}
     assert arrival_test.match([line | {"event": "left"}], ms) == {}
     assert arrival_test.match([line | {"time_s": 13.0}], ms) == {}
+
+
+def test_a_parked_car_whose_followed_number_is_taken_by_a_passer_stays_parked():
+    # number 1 is parked at 1100, then runs off with the car driving past; number 2 is left on the parked car
+    taken = drive([(0, 1100), (60, 1100), (66, 1900)])
+    left_on = drive([(52, 300), (60, 1100), (120, 1100)], tid=2)
+    assert said([taken, left_on]) == []
+    assert len(stands([taken, left_on], 300.0)) == 1
+
+
+def test_the_next_car_in_the_same_spot_is_another_visit():
+    first = drive([(10, 100), (20, 1100), (60, 1100), (70, 1900)])
+    after = drive([(65, 100), (75, 1100), (120, 1100), (130, 1900)], tid=2)
+    assert said([first, after]) == [("stopped", 20), ("left", 60), ("stopped", 75), ("left", 120)]
+
+
+def test_a_car_cut_by_the_edge_of_the_picture_needs_a_smaller_move():
+    t = np.arange(20, 60, 0.2)
+    x1 = np.interp(t, [20, 22], [1840, 1785])
+    box = np.stack([x1, np.full_like(t, 435), np.minimum(x1 + 200, 1919), np.full_like(t, 530)], axis=1)
+    car = Track(1, "vehicle", t, box)
+    assert [(s.came, s.went) for s in join(pieces([car]))] == [(False, False)]
+    assert [(s.came, s.went) for s in join(pieces([car], frame=(1920, 1080)))] == [(True, False)]
+
+
+YARD = {"size": [2000, 1100], "places": [{"name": "yard", "type": "area", "look_for": ["vehicle"],
+                                          "polygon": [[0, 0], [2000, 0], [2000, 1100], [0, 1100]]}]}
+
+
+def diary(*clips, paused=None):
+    """(start, end, arrived, departed) of every visit; ``clips``: (start on the clock, tracks)."""
+    events = [(c0, c0 + 300.0, json.loads(json.dumps(stand_events(YARD, tracks, paused)))) for c0, tracks in clips]
+    return [(round(v["start_s"]), round(v["end_s"]), v["arrived"], v["departed"])
+            for v in stand_visits(YARD, join_clips(events))]
+
+
+def test_moving_up_in_between_is_one_visit():
+    assert diary((0, [drive([(10, 100), (20, 900), (60, 900), (64, 1300), (90, 1300), (100, 100)])])) == [(20, 90, True, True)]
+
+
+def test_a_visit_across_two_clips_is_one():
+    a, b = drive([(280, 100), (290, 900), (299.8, 900)]), drive([(0, 900), (50, 900), (60, 1900)])
+    assert diary((0, [a]), (300, [b])) == [(290, 350, True, True)]
+
+
+def test_seen_neither_coming_nor_going_needs_a_minute():
+    assert diary((0, [drive([(100, 900), (140, 900)])])) == []
+    assert diary((0, [drive([(100, 900), (180, 900)])])) == [(100, 180, False, False)]
+
+
+def test_nothing_comes_or_goes_while_the_camera_turns():
+    parked = drive([(0, 900), (100, 900), (104, 1500)])  # the picture moves, not the car
+    assert diary((0, [parked]), paused=[(103.0, 150.0)]) == [(0, 100, False, False)]
+
+
+def test_no_visits_of_vehicles_without_an_area_for_them():
+    people = {"places": [YARD["places"][0] | {"look_for": ["person"]}]}
+    assert stand_events(people, [drive([(10, 100), (20, 1100), (60, 1100)])]) == []

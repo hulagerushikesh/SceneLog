@@ -7,6 +7,10 @@ and the alerts all share:
 
 * line:  {"event": "cross", "dir": "in" | "out", ...}
 * area:  {"event": "stay", "start", "end", "duration", "entered", "left", ...}
+
+The arrivals and departures of vehicles in an area come from when they stood
+still (``stand_events``, ``stand_visits``); those of people from their stays
+(``visits``).
 """
 from __future__ import annotations
 
@@ -14,9 +18,12 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from .areas import Area, AreaConfig, area_stays
+import numpy as np
+
+from .areas import Area, AreaConfig, area_stays, foot
 from .events import Track
 from .gate import Gate, GateConfig, gate_log
+from .stands import Stand, StandConfig, join, pieces
 
 
 # Line settings that differ by what is being looked for (tuned on G336 15:15-15:20,
@@ -73,6 +80,83 @@ def scene_events(scene: dict, tracks: list[Track], paused: list[tuple[float, flo
                             "start_move": round(s.start_move, 1), "end_move": round(s.end_move, 1)})
     out.sort(key=lambda e: e["time_s"])
     return out
+
+
+# In a diary a vehicle hidden for up to 10 minutes and back in the same spot is one visit, and a
+# pause right at the end of the video is not written down early (live, it may drive on).
+DIARY = StandConfig(hidden_s=600.0, edge_stand_s=5.0)
+SHUFFLE_S = 30.0  # a vehicle that moves up and stands again this soon is still on the same visit
+UNSEEN_S = 60.0  # seen neither coming nor going: a vehicle must have stood this long to be written down
+
+
+def _vehicle_areas(scene: dict) -> list[Area]:
+    return [Area(p["name"], tuple(tuple(xy) for xy in p["polygon"]), ("vehicle",)) for p in scene["places"]
+            if p["type"] == "area" and "vehicle" in p.get("look_for", ["vehicle"])]
+
+
+def stand_events(scene: dict, tracks: list[Track], paused: list[tuple[float, float]] | None = None) -> list[dict]:
+    """Where vehicles stood still in one clip, in pieces, for ``stand_visits``; none without an area for vehicles.
+
+    What was seen while the camera was turned away (``paused``) is left out, and
+    nothing is said to come or go right beside such a time: then the whole picture moves."""
+    if not _vehicle_areas(scene):
+        return []
+    if paused:
+        cut = []
+        for t in tracks:
+            keep = ~np.any([(t.times >= a) & (t.times <= b) for a, b in paused], axis=0)
+            if keep.any():
+                cut.append(replace(t, times=t.times[keep], boxes=t.boxes[keep]))
+        tracks = cut
+    out = []
+    for s in pieces(tracks, DIARY, tuple(scene.get("size", (1920, 1080)))):
+        came = s.came and not any(a <= s.start and b >= s.start - DIARY.look_s for a, b in paused or [])
+        went = s.went and not any(a <= s.end + DIARY.look_s and b >= s.end for a, b in paused or [])
+        out.append({"type": "area", "event": "stand", "kind": "vehicle", "time_s": round(s.start, 2),
+                    "start": round(s.start, 2), "end": round(s.end, 2), "came": came, "went": went,
+                    "track_ids": list(s.track_ids), "box": [round(v, 1) for v in s.box],
+                    "end_box": [round(v, 1) for v in s.end_box]})
+    return sorted(out, key=lambda e: e["time_s"])
+
+
+def stand_visits(scene: dict, events: list[dict]) -> list[dict]:
+    """The visits of vehicles, from the ``stand_events`` of all clips on one clock (``s``).
+
+    A visit begins when the vehicle comes to a stand in the area and ends when it
+    drives off; moving up or straightening in between does not end it. ``arrived``
+    and ``departed`` say whether that was seen happening."""
+    from_key: dict[tuple, dict] = {}
+    found = []
+    for e in (e for e in events if e["event"] == "stand"):
+        s = Stand(e["s"], round(e["s"] + e["end"] - e["start"], 2), e["came"], e["went"], tuple(e["box"]),
+                  tuple(e["end_box"]), tuple((round(e["s"] - e["time_s"]), i) for i in e["track_ids"]))
+        from_key.setdefault((s.start, s.box), e)
+        found.append(s)
+    out = []
+    stood = join(found, DIARY)
+    for area in _vehicle_areas(scene):
+        here: list[Stand] = []
+        for s in stood:
+            if not area.contains(foot(np.array([s.box, s.end_box], float))).any():
+                continue
+            q = next((q for q in reversed(here) if set(q.track_ids) & set(s.track_ids)
+                      and 0 <= s.start - q.end <= SHUFFLE_S), None)
+            if s.end - s.start < DIARY.min_stand_s:  # a pause; it only shows that a vehicle did go
+                if q is not None and s.went:
+                    q.went = True
+            elif q is None:
+                here.append(replace(s))
+            else:
+                q.end, q.went, q.end_box, q.track_ids = s.end, s.went, s.end_box, q.track_ids + s.track_ids
+        for s in here:
+            first = from_key[(s.start, s.box)]
+            if s.came or s.went or s.end - s.start >= UNSEEN_S:
+                out.append({"place": area.name, "type": "area", "event": "stay", "kind": "vehicle",
+                            "time_s": first["time_s"], "s": s.start, "start_s": s.start, "end_s": s.end,
+                            "duration": round(s.end - s.start, 1), "arrived": s.came, "departed": s.went,
+                            "track_ids": [i for _, i in s.track_ids], "box": list(s.box), "end_box": list(s.end_box)}
+                           | ({"clip": first["clip"]} if "clip" in first else {}))
+    return sorted(out, key=lambda v: v["start_s"])
 
 
 def join_clips(clip_events: list[tuple[float, float, list[dict]]], max_gap_s: float = 2.0,

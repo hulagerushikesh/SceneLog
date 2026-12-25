@@ -38,9 +38,13 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   after 0.1.
 - **R3, arrival and leaving: a miss.** On 8 new clips 57% of the labelled
   stops and departures were found (80% needed) and 66% of the logged ones were
-  real (90% needed). The app's present way found 12% on the same clips. The
-  tested way is not in the app yet
+  real (90% needed). The app's way until then found 12% on the same clips
   ([result](../docs/ARRIVAL_TEST_RESULT.md)).
+- **After the test:** the most common mistake, a parked car "moving" when
+  another passes in front, is fixed, and the app now logs arrivals and
+  departures the new way. On the same clips, now used, 76% of the logged ones
+  are real. That is not a test; the owner's video is
+  ([details](../docs/ARRIVAL_TEST_RESULT.md#after-the-test-the-fix-and-the-app)).
 - **Left:** the school pickup retest (R3), then R4 to R6. The freed days go to
   testing, not to more features.
 

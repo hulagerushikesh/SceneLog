@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from scenelog.crops import frame_at  # noqa: E402
 from scenelog.matching import iou  # noqa: E402
-from scenelog.meva import Clip, is_vehicle, load_geometry, load_types  # noqa: E402
+from scenelog.meva import is_vehicle, load_geometry, load_types  # noqa: E402
 from scenelog.tracking import COCO_PERSON, detect_size, make_detector, probe  # noqa: E402
 
 SEED = 20261220

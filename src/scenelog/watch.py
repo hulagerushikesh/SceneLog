@@ -13,18 +13,19 @@ from __future__ import annotations
 import json
 import os
 from collections import deque
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
-from .scene import scene_events
+from .scene import scene_events, stand_events
 from .tracking import Detections, gate_tracker_config, track_detections
 from .view import off_view_spans
 
 STRETCH_S = 300.0
 EDGE_S = 15.0  # as at the start and end of a recorded video (scenelog.scene.visits)
 GAP_S = 2.0  # pictures further apart than this are not one stretch
-LEAD_S, LATE_S = 20.0, 5.0  # for lines: how far to look back past a stretch's start, and what its end leaves to the next
+LEAD_S, LATE_S = 20.0, 5.0  # how far to look back past a stretch's start; for lines, what its end leaves to the next
 
 
 def _write(path: Path, obj) -> None:
@@ -151,16 +152,17 @@ class Day:
 
     def _events(self) -> list[dict]:
         """The events of the stretch going on now, with times counted from its start."""
-        c0, places, out = self._c0, self.scene["places"], []
-        for kind in ("line", "area"):
-            some = [p for p in places if p["type"] == kind]
-            if not some:
-                continue
-            back = LEAD_S if kind == "line" and self._lead else 0.0
-            tracks = track_detections(self._found(c0, c0 - back, self._last), gate_tracker_config())
-            paused = [(p - back, q - back) for p, q in self._paused(c0 - back, self._last)]
-            found = scene_events(self.scene | {"places": some}, tracks, paused)
-            out += [e for e in found if e["event"] != "cross" or e["time_s"] >= (-LATE_S if self._lead else 0.0) and not self._told(e)]
+        c0, back = self._c0, LEAD_S if self._lead else 0.0
+        lines, areas = ([p for p in self.scene["places"] if p["type"] == kind] for kind in ("line", "area"))
+        tracks = track_detections(self._found(c0, c0 - back, self._last), gate_tracker_config())
+        paused = [(p - back, q - back) for p, q in self._paused(c0 - back, self._last)]
+        out = [e for e in scene_events(self.scene | {"places": lines}, tracks, paused)
+               if e["time_s"] >= (-LATE_S if self._lead else 0.0) and not self._told(e)]
+        if areas:
+            here = [replace(t, times=t.times[k], boxes=t.boxes[k]) for t in tracks if (k := t.times >= 0).any()]
+            out += scene_events(self.scene | {"places": areas}, here, paused)
+            # looking back joins a vehicle that comes or goes right at a seam to where it stood before
+            out += stand_events(self.scene, tracks, paused)
         return sorted(out, key=lambda e: e["time_s"])
 
     def _told(self, e: dict) -> bool:

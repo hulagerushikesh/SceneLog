@@ -83,7 +83,8 @@ def publish(day: Day, scene: dict, date: str) -> None:
     log = day.folder / "visits.json"
     if log.exists():
         v = json.loads(log.read_text())
-        not_seen_at_gaps(v["visits"], [(a[1], b[0]) for a, b in zip(stretches, stretches[1:], strict=False)])
+        # a vehicle's time is given only when it was seen driving, so a gap beside it changes nothing
+        not_seen_at_gaps([x for x in v["visits"] if x["kind"] != "vehicle"], [(a[1], b[0]) for a, b in zip(stretches, stretches[1:], strict=False)])
         log.write_text(json.dumps(v))
     (day.folder / "sources.json").write_text(json.dumps({"start_s": round(stretches[0][0], 2), "sources": sources}))
     say(diary=str(day.folder))

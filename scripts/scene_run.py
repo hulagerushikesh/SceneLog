@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
 from scenelog.meva import Clip  # noqa: E402
-from scenelog.scene import join_clips, load_scene, scene_events, visits  # noqa: E402
+from scenelog.scene import join_clips, load_scene, scene_events, stand_events, stand_visits, visits  # noqa: E402
 from scenelog.tracking import Detections, detect_clip, track_detections  # noqa: E402
 from scenelog.view import off_view_spans, view_scores  # noqa: E402
 
@@ -77,10 +77,10 @@ def main() -> int:
                 np.savez_compressed(view_file, times=vt, scores=vs)
             paused = off_view_spans(vt, vs, VIEW_THRESHOLD)
         tracks = track_detections(dets, gate_tracker_config())
-        events = scene_events(scene, tracks, paused)
+        events = scene_events(scene, tracks, paused) + stand_events(scene, tracks, paused)
         for e in events:
             e["clip"], e["clock"] = clip, clock(clip, e["time_s"])
-            if e["event"] == "stay":
+            if "end" in e:
                 e["end_clock"] = clock(clip, e["end"])
         (out / clip).mkdir(exist_ok=True)
         (out / clip / "events.json").write_text(json.dumps(
@@ -103,7 +103,8 @@ def main() -> int:
 
 
 # Arrival and departure times are given only when seen happening (planning/PHONE_READY.md):
-# the vehicle moved at least this share of its box height in its first or last seconds.
+# a person moved at least this share of their box height in their first or last seconds.
+# Vehicles have a stricter rule of their own (scenelog.stands).
 SEEN_MOVE = 0.2
 
 
@@ -112,7 +113,8 @@ def write_log(scene: dict, scene_name: str, date: str, clips: list[str],
               frame_wh: tuple[int, int] = (1920, 1080)) -> None:
     """Put all clips on one clock (stays cut by a clip boundary joined) and write
     ``all_events.json``, ``visits.json`` (scenes with an area) and ``events.csv``."""
-    joined = join_clips(per_clip)
+    everything = join_clips(per_clip)
+    joined = [e for e in everything if e["event"] != "stand"]  # those are only for the visits
     hms = lambda s: f"{int(s) // 3600:02d}:{int(s) // 60 % 60:02d}:{int(s) % 60:02d}"  # noqa: E731
     for e in joined:
         e["clock"] = hms(e["s"])
@@ -122,8 +124,9 @@ def write_log(scene: dict, scene_name: str, date: str, clips: list[str],
         {"scene": scene_name, "camera": scene["camera"], "date": date,
          "clips": clips, "events": joined}, indent=1) + "\n")
     if any(p["type"] == "area" for p in scene["places"]):  # a log of visits: arrived, left, stayed
-        vis = visits(joined, per_clip[0][0], per_clip[-1][1], seen_move=SEEN_MOVE,
-                     frame_w=frame_wh[0], frame_h=frame_wh[1])
+        vis = visits([e for e in joined if e["kind"] != "vehicle"], per_clip[0][0], per_clip[-1][1],
+                     seen_move=SEEN_MOVE, frame_w=frame_wh[0], frame_h=frame_wh[1])
+        vis = sorted(vis + stand_visits(scene, everything), key=lambda v: v["start_s"])
         for v in vis:
             v["clock"], v["end_clock"] = hms(v["start_s"]), hms(v["end_s"])
         (out / "visits.json").write_text(json.dumps(
