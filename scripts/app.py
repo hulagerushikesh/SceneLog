@@ -73,10 +73,10 @@ def main() -> int:
         return 1
     for s in (signal.SIGTERM, signal.SIGHUP):  # closing the window also stops the reading, safely
         signal.signal(s, lambda *_: sys.exit(0))
-    print(f"SceneLog is open at {page}\nKeep this window open while you use it. To stop, press Control and C.", flush=True)
-    if args.open:
-        webbrowser.open(page)
     try:
+        print(f"SceneLog is open at {page}\nKeep this window open while you use it. To stop, press Control and C.", flush=True)
+        if args.open:
+            webbrowser.open(page)
         server.serve_forever()
     except KeyboardInterrupt:
         pass
