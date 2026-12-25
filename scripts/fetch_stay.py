@@ -34,7 +34,7 @@ def resume_download(url: str, dest: Path) -> tuple[int, str]:
     tmp = dest.with_name(dest.name + ".part")
     if not dest.exists():
         for attempt in range(30):  # a stalled or broken connection resumes from where it stopped
-            r = subprocess.run(["curl", "-sS", "--fail", "-C", "-", "--speed-limit", "20000",
+            r = subprocess.run(["curl", "-sS", "--fail", "-L", "--proto-redir", "=https", "-C", "-", "--speed-limit", "20000",
                                 "--speed-time", "45", "--connect-timeout", "20", "-o", str(tmp), url])
             if r.returncode == 0:
                 break

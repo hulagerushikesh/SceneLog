@@ -135,3 +135,39 @@ folder is now 5.3 GB. Downloading took about an hour at roughly 1 MB/s.
 `scenelog-data/meva-video-gate-fresh/`. Approved by the owner on 2026-12-22.
 All 6 files arrived with the expected sizes (1.16 GB, checksums in the
 folder's `manifest.tsv`).
+
+## Batch 8: new test clips and one detector (asked 2026-12-25, not approved yet, 1.91 GB)
+
+(Batches 5 to 7 were the time-stayed and loading-bay clips; their lists are in
+`selection/stay_blocks.json`, `bay_blocks.json` and `bay_blocks2.json`.)
+
+**A. One detector file, 115 MB.** RF-DETR small, licence Apache-2.0. Source:
+Hugging Face, `onnx-community/rfdetr_small-ONNX`, file `onnx/model.onnx`,
+114,680,416 bytes, checksum `121cc147…81aeb7f1`. Roboflow made the detector;
+this ready-to-run copy was converted by Hugging Face's ONNX community, not by
+Roboflow. Folder: `scenelog-data/models/detector/`.
+
+**B. 11 video files, 1.75 GB,** from the public S3 bucket
+`mevadata-public-01`, folder `drops-123-r13/<date>/<hour>/`. Licence CC BY 4.0.
+Folder: `scenelog-data/meva-video-fresh/`.
+
+**C. 11 label box files, 46 MB,** `<clip>.geom.yml`, from Kitware's GitLab.
+Licence CC BY 4.0. Folder: `scenelog-data/meva-geom-fresh/`.
+
+| Video | Size | Its label boxes | Use |
+|---|---|---|---|
+| `2018-03-15.15-45-07.15-50-07.hospital.G436.r13.avi` | 243 MB | 11.2 MB | test |
+| `2018-03-12.11-10-00.11-15-00.hospital.G436.r13.avi` | 149 MB | 1.4 MB | test |
+| `2018-03-11.16-35-08.16-40-08.hospital.G436.r13.avi` | 175 MB | 4.6 MB | test |
+| `2018-03-12.10-05-00.10-10-00.hospital.G436.r13.avi` | 137 MB | 0.8 MB | kept closed |
+| `2018-03-07.17-25-01.17-30-01.hospital.G436.r13.avi` | 174 MB | 10.8 MB | test |
+| `2018-03-07.17-05-01.17-10-01.hospital.G436.r13.avi` | 228 MB | 6.2 MB | kept closed |
+| `2018-03-07.17-25-06.17-30-06.school.G424.r13.avi` | 118 MB | 5.3 MB | test |
+| `2018-03-05.13-20-00.13-25-00.school.G424.r13.avi` | 185 MB | 1.4 MB | test |
+| `2018-03-13.17-05-03.17-10-03.school.G424.r13.avi` | 114 MB | 2.3 MB | test |
+| `2018-03-11.17-25-02.17-30-02.school.G424.r13.avi` | 109 MB | 0.6 MB | test |
+| `2018-03-11.16-35-02.16-40-02.school.G424.r13.avi` | 115 MB | 1.1 MB | kept closed |
+
+Sizes were read from each source on 2026-12-25 without downloading. Exact
+addresses are in `selection/fresh_clips.json`. At about 1 MB a second, as
+last time, this takes roughly half an hour. The laptop has 50 GB free.

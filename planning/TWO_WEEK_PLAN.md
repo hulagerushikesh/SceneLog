@@ -28,8 +28,10 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   seconds, and one hour of video took 16 minutes (25 allowed). Usage reporting
   in the detector's library was found and switched off
   ([result](../docs/CLEAN_START_RESULT.md), [guide](../docs/START.md)).
-- **Left:** the newer detector (needs a yes
-  on 28 December), and R3 to R6. The freed days go to testing, not to more
+- **Asked early, on 25 December:** one download of 1.91 GB for the newer
+  detector and the new test clips ([the list](../docs/DOWNLOADS.md)). How the
+  detector will be judged is [fixed beforehand](NEW_DETECTOR.md).
+- **Left:** the newer detector and R3 to R6. The freed days go to testing, not to more
   features.
 
 ## 1. The plan in one minute
