@@ -23,6 +23,14 @@ def small_detector(monkeypatch):
     return body
 
 
+def test_the_detector_library_sends_nothing_home(tmp_path):
+    """Loading SceneLog first must stop it leaving its device number behind, which it needs for sending."""
+    code = (f"import sys; sys.path.insert(0, {str(ROOT / 'src')!r}); import scenelog, onnxruntime as o; "
+            "o.SessionOptions(); o.get_available_providers()")
+    subprocess.run([sys.executable, "-I", "-c", code], check=True, env={"HOME": str(tmp_path)})
+    assert not list(tmp_path.rglob("*onnxruntime*"))
+
+
 def test_a_fitting_mac_passes_and_others_hear_why():
     assert start.unfit(*GOOD) is None
     assert "Apple chip" in start.unfit("Darwin", "x86_64", *GOOD[2:])

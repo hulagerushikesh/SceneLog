@@ -1,4 +1,9 @@
 """SceneLog: fixed-camera video in, plain-language event timeline out."""
+import os
+
+# The library that runs the detector sends usage data to Microsoft unless this
+# is set before it loads. SceneLog promises that nothing leaves the laptop.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 __version__ = "0.0.1"
 
