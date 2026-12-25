@@ -31,6 +31,9 @@ written.
 At this speed an hour would take **about 11 minutes**. That is worked out from
 35 minutes, not timed on a full hour. The bar is 25 minutes.
 
+*Timed on 25 December: a full hour took **16 minutes**
+([result](CLEAN_START_RESULT.md)).*
+
 ## Found on the way
 
 "Parked over 30 minutes" missed vehicles that were hidden for a while, because

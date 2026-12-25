@@ -5,7 +5,7 @@ small warehouses as the first customer.** 12 working days
 of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 11–15 January. Cost: ₹0.
 
-## Where we are (updated 2026-12-24)
+## Where we are (updated 2026-12-25)
 
 - **Gate 1: yes.** The faster chip gives the same answers with no heat warning
   ([result](../docs/FAST_CHIP_RESULT.md)).
@@ -24,8 +24,13 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   crash, at most 4.5 seconds behind (10 allowed), same vehicles as the usual
   reading. No real camera has been tried
   ([result](../docs/LIVE_CAMERA_RESULT.md)).
-- **Left:** the newer detector (needs a yes on 28 December), R3 to R6 and D10
-  clean start. The freed days go to testing, not to more features.
+- **D10 built and tried without internet:** a clean copy sets itself up on the
+  first double-click, and one hour of video took 16 minutes (25 allowed). The
+  real first start over the internet is still to be run
+  ([result](../docs/CLEAN_START_RESULT.md), [guide](../docs/START.md)).
+- **Left:** the first start over the internet, the newer detector (needs a yes
+  on 28 December), and R3 to R6. The freed days go to testing, not to more
+  features.
 
 ## 1. The plan in one minute
 
