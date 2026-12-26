@@ -8,7 +8,7 @@ to protect the people it films, and where that stops.
 | | How it works |
 |---|---|
 | **Login** | Everyone has their own name and password. Nothing but the empty sign-in page opens without one. Signed out after 30 minutes unused, 12 hours at most, or when the app closes |
-| **Two kinds of people** | A manager can do everything. Everyone else reads the diary, marks alerts and fixes lines |
+| **Two kinds of people** | A manager can do everything. Everyone else reads the diary, marks alerts and fixes lines. Only a manager can hide a kind of alert |
 | **Who opened what** | Sign-ins, wrong passwords, diaries opened, clips played, spreadsheets downloaded, lines changed and videos deleted are listed with name and time. Nobody can change the list in the app. Kept for a year |
 | **Auto-delete** | A manager chooses how many days video is kept, and how many days the written diary is kept. **Nothing is deleted until a manager has chosen.** What would go at once is shown first and needs a yes |
 | **Blurred heads** | Always on, in every picture and clip. There is no switch to turn it off |

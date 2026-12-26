@@ -1,6 +1,8 @@
 # Alerts that learn from clicks (R4)
 
-**Written 2026-12-26, before any of the three closed clips was opened.** This
+**Written 2026-12-26, before any of the three closed clips was opened. Run once
+the same day: both bars met, but not thanks to the clicks, see
+[the result](../docs/ALERT_LEARNING_RESULT.md).** This
 is the "fewer, real alerts" row of the aim and done-measure 5 in
 [TWO_WEEK_PLAN.md](TWO_WEEK_PLAN.md).
 
@@ -27,7 +29,7 @@ is the "fewer, real alerts" row of the aim and done-measure 5 in
 
 ## The way (frozen in `selection/alert_learning.json`)
 
-1. Seven simple facts about each alert: what kind it is, how tall, how long it
+1. Six simple facts about each alert: what kind it is, how tall, how long it
    was followed, whether the vehicle really drove, whether the person came back
    after a break, and how fast they walked.
 2. Starting weights come from labelled old video of the **other** cameras, as

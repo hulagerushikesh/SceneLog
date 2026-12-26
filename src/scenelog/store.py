@@ -19,6 +19,8 @@ import os
 import sqlite3
 from pathlib import Path
 
+from .alerts import like_key
+
 VERSION = 4
 REMATCH_S = 5.0
 FIELDS = ("start_s", "end_s", "direction", "what", "removed")  # what a person may correct
@@ -331,13 +333,33 @@ class Store:
 
     # -- alerts ------------------------------------------------------------------------
     def alerts(self, camera: str | None = None, date: str | None = None) -> list[dict]:
-        """Alerts in time order with the last click on each (``useful``: True, False or None)."""
+        """Alerts in time order with the last click on each (``useful``: True, False or None).
+
+        ``like`` says which alerts count as alike on a camera (``scenelog.alerts.like_key``), ``alike``
+        says it in words, and ``hidden`` is True when a person chose to hide alerts like it."""
         rows = self.db.execute(
-            "SELECT a.*, r.date, c.name AS camera, (SELECT useful FROM clicks WHERE alert_id = a.id ORDER BY id DESC LIMIT 1) "
+            "SELECT a.*, r.date, c.name AS camera, e.direction, e.detail, (SELECT useful FROM clicks WHERE alert_id = a.id ORDER BY id DESC LIMIT 1) "
             "AS useful FROM alerts a JOIN entries e ON e.id = a.entry_id JOIN recordings r ON r.id = e.recording_id "
             "JOIN cameras c ON c.id = r.camera_id WHERE (?1 IS NULL OR c.name = ?1) AND (?2 IS NULL OR r.date = ?2) "
             "ORDER BY r.date, a.s, a.id", (camera, date)).fetchall()
-        return [dict(r) | {"useful": None if r["useful"] is None else bool(r["useful"])} for r in rows]
+        mutes = {(m["camera"], m["like"]) for m in self.muted()}
+        out = []
+        for r in rows:
+            a = dict(r) | {"useful": None if r["useful"] is None else bool(r["useful"])}
+            seen, way = json.loads(a.pop("detail")), a.pop("direction")
+            a["like"] = like_key(a["rule"], {"colour": seen.get("colour") or "", "dir": way or ""})
+            a["alike"] = ", ".join(x for x in (a["name"], seen.get("colour"), seen.get("dir_word") or way) if x)
+            out.append(a | {"hidden": (a["camera"], a["like"]) in mutes})
+        return out
+
+    def muted(self) -> list[dict]:
+        """The kinds of alert people chose to hide: {camera, like, alike, who, at}. The alerts themselves are kept."""
+        return self.setting("muted", [])
+
+    def mute(self, camera: str, like: str, alike: str, on: bool, who: str) -> None:
+        rest = [m for m in self.muted() if (m["camera"], m["like"]) != (camera, like)]
+        new = [{"camera": camera, "like": like, "alike": alike, "who": who, "at": _now()}] if on else []
+        self.set_setting("muted", rest + new)
 
     def click(self, alert_id: int, useful: bool, who: str) -> None:
         with self.db:

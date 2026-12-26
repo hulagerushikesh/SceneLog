@@ -374,28 +374,38 @@ function diary() {
   if (gone) { const b = el("button", "plain", showGone ? "Hide removed lines" : `Show ${many(gone, "removed line")}`); b.type = "button"; b.onclick = () => { showGone = !showGone; diary(); }; end.append(b); }
   end.style.marginTop = "24px"; $("list").append(end);
 }
+let showHidden = false;
 function alerts() {
   if (!data) return;
   const byId = new Map(data.entries.map(e => [e.id, e]));
-  const rows = data.alerts;
-  if (!rows.length) { say("No alerts on this day."); $("list").replaceChildren(el("p", "empty", "Alerts come from the camera's rules, such as a vehicle after closing time or one that stays too long.")); return; }
-  const count = () => { const left = rows.filter(a => a.useful === null).length; say(`${many(rows.length, "alert")}. ${left ? `${left} not marked yet. Your marks are kept, so alerts can learn from them.` : "All marked."}`); };
+  const hidden = data.alerts.filter(a => a.hidden).length, rows = data.alerts.filter(a => showHidden || !a.hidden);
+  if (!data.alerts.length) { say("No alerts on this day."); $("list").replaceChildren(el("p", "empty", "Alerts come from the camera's rules, such as a vehicle after closing time or one that stays too long.")); return; }
+  const count = () => { const open = data.alerts.filter(a => !a.hidden), left = open.filter(a => a.useful === null).length;
+    say(`${many(open.length, "alert")}${hidden ? `, and ${hidden} hidden` : ""}. ${!open.length ? "" : left ? `${left} not marked yet.` : "All marked."}`); };
+  const hide = async (a, on) => { try { await ask("/api/mute", { alert:a.id, hide:on }); await load(); } catch (x) { say(x.message, true); } };
   count();
   grouped(rows, a => a.s, a => {
     const e = byId.get(a.entry_id), li = el("li", "line"), mid = el("div"), what = el("div", "what");
     what.append(el("time", "", clock(a.s)), a.name); mid.append(what, el("div", "more", e ? `${title(e)} · ${e.place}` : ""));
+    if (a.hidden) mid.append(el("div", "more", `Hidden, like every “${a.alike}” alert on this camera`));
     const acts = el("div", "acts");
     for (const [word, v] of [["Useful", true], ["Not useful", false]]) {
       const b = el("button", "plain", word); b.type = "button"; b.setAttribute("aria-pressed", String(a.useful === v));
       b.onclick = async () => {
-        const before = a.useful; a.useful = v; for (const o of acts.children) o.setAttribute("aria-pressed", String(o === b)); count();
+        const before = a.useful; a.useful = v; for (const o of acts.children) o.setAttribute("aria-pressed", String(o === b)); count(); offer();
         try { await ask("/api/click", { alert:a.id, useful:v }); }
         catch (x) { a.useful = before; alerts(); say(x.message, true); }
       };
       acts.append(b);
     }
-    li.append(e ? shot(e, false) : el("div"), mid, acts); return li;
+    const more = el("div"); mid.append(more);
+    const offer = () => {  // hiding is a manager's own choice, never done by itself
+      more.replaceChildren(); if (!me.manager || !(a.hidden || a.useful === false)) return;
+      const b = button(a.hidden ? "Show these again" : `Hide every “${a.alike}” alert`, () => hide(a, !a.hidden)); b.style.marginTop = "8px"; more.append(b);
+    };
+    offer(); li.append(e ? shot(e, false) : el("div"), mid, acts); return li;
   });
+  if (hidden) { const end = el("div", "days"); end.style.marginTop = "24px"; end.append(button(showHidden ? "Leave out hidden alerts" : `Show ${many(hidden, "hidden alert")}`, () => { showHidden = !showHidden; alerts(); })); $("list").append(end); }
 }
 // ---- the day on one page ----
 function table(heads, rows, numbers = []) {
@@ -425,7 +435,8 @@ function report() {
   if (waits.length || still) box.append(el("h3", "", "Longest stays"));
   if (waits.length) box.append(table(["Place", "From", "Until", "Stayed"], waits.map(e => [e.place, e.arrival_seen === 0 ? `before ${clock(e.start_s)}` : clock(e.start_s), e.leaving_seen === 0 ? `after ${clock(e.end_s)}` : clock(e.end_s), `${whole(e) ? "" : "at least "}${long(e.end_s - e.start_s)}`]), [3]));
   if (still) box.append(el("p", "note", `${still} ${waits.length ? "more " : ""}${still === 1 ? "was" : "were"} there and never seen moving, such as a parked vehicle.`));
-  if (data.alerts.length) { const n = {}; for (const a of data.alerts) (n[a.name] ||= []).push(a); box.append(el("h3", "", "Alerts"), table(["Alert", "Times", "Marked useful", "Marked not useful"], Object.entries(n).map(([k, v]) => [k, v.length, v.filter(a => a.useful === true).length, v.filter(a => a.useful === false).length]), [1, 2, 3])); }
+  const shown = data.alerts.filter(a => !a.hidden), hid = data.alerts.length - shown.length;
+  if (data.alerts.length) { const n = {}; for (const a of shown) (n[a.name] ||= []).push(a); box.append(el("h3", "", "Alerts"), table(["Alert", "Times", "Marked useful", "Marked not useful"], Object.entries(n).map(([k, v]) => [k, v.length, v.filter(a => a.useful === true).length, v.filter(a => a.useful === false).length]), [1, 2, 3])); if (hid) box.append(el("p", "note", `${many(hid, "alert")} of a kind that was hidden ${hid === 1 ? "is" : "are"} not counted here.`)); }
   const gaps = unwatched(Math.min(...data.covered.map(c => c[0])), Math.max(...data.covered.map(c => c[1]))), fixed = data.entries.filter(e => e.corrected_by || e.by_person).length;
   box.append(el("h3", "", "How far to trust this"));
   box.append(el("p", "note", `The video covers ${spans().join(" and ")}. ${gaps.length ? `Not watched in between: ${gaps.join(", ")}.` : "There are no gaps in between."} ${fixed ? `${many(fixed, "line")} corrected, added or removed by a person.` : "No line has been checked by a person yet."}`));

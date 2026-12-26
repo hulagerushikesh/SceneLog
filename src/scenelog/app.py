@@ -136,7 +136,7 @@ def day(store: Store, camera: str, date: str) -> dict:
     recs = store.recordings(camera, date)
     alerts = store.alerts(camera, date)
     by_entry: dict[int, list] = {}
-    for a in alerts:
+    for a in (a for a in alerts if not a["hidden"]):
         by_entry.setdefault(a["entry_id"], []).append(a["name"])
     entries = []
     for e in store.diary(camera, date, with_removed=True):
@@ -331,7 +331,7 @@ def add(store: Store, d: dict, who: str) -> int:
 
 
 OPEN = {"/", "/api/me", "/api/first", "/api/sign-in"}  # what works before signing in
-MANAGER = {"/setup/still.jpg", "/api/videos", "/api/setup", "/api/job", "/api/open-folder", "/api/privacy", "/api/keep",
+MANAGER = {"/setup/still.jpg", "/api/videos", "/api/setup", "/api/job", "/api/mute", "/api/open-folder", "/api/privacy", "/api/keep",
            "/api/people", "/api/people/remove", "/api/notice", "/api/live/look", "/api/live/do"}
 BY_ITSELF = {"/api/jobs", "/api/live"}  # what the page asks for without anyone touching it
 
@@ -516,6 +516,13 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 store.click(int(body["alert"]), bool(body["useful"]), me)
                 note(store, me, f"Marked an alert {'useful' if body['useful'] else 'not useful'}",
                      f"{a['camera']}, {a['date']}, {a['name']} at {clock(a['s'])}", again=True)
+            elif self.path == "/api/mute":  # hide alerts like this one from now on, or show them again
+                a = next((a for a in store.alerts() if a["id"] == body["alert"]), None)
+                if a is None:
+                    raise Problem(404, "That alert is no longer in the diary; reload the page")
+                store.mute(a["camera"], a["like"], a["alike"], bool(body["hide"]), me)
+                note(store, me, "Hid alerts of one kind" if body["hide"] else "Showed alerts of one kind again",
+                     f"{a['camera']}: {a['alike']}", again=True)
             elif self.path == "/api/fix":
                 e = fix(store, int(body["entry"]), body["changes"], me)
                 note(store, me, "Removed a line" if body["changes"].get("removed") else "Corrected a line", line_about(e), again=True)

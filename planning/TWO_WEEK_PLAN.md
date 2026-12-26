@@ -49,7 +49,13 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   and 47% of the logged ones were real (70% needed for both). It stays out of
   version 0.1 and is parked until a camera looks at the side where the car
   doors open ([result](../docs/PICKUP_TEST_RESULT.md)). R3 is finished.
-- **Left:** R4 to R6. The freed days go to testing, not to more features.
+- **R4, alerts that learn from clicks: both bars met, but not by the clicks.**
+  On the 3 closed clips 53% of the false alerts were hidden (50% needed) and
+  94% of the real ones kept (90% needed). Without any click it was 61% and 94%.
+  What it learned is about people at cars, which the app does not alert on, so
+  the app gets a hide button for a manager instead, and the learning waits for
+  real clicks ([result](../docs/ALERT_LEARNING_RESULT.md)).
+- **Left:** R5 and R6, both waiting for the owner's own video. The freed days go to testing, not to more features.
 
 ## 1. The plan in one minute
 

@@ -123,3 +123,21 @@ def test_a_file_from_before_live_cameras_is_brought_along(tmp_path):
     s = Store(tmp_path / "old.db")
     assert s.live() == [] and len(s.diary()) == 1
     s.close()
+
+
+def test_hiding_one_kind_of_alert_leaves_the_others_and_new_ones_of_it_are_hidden_too(tmp_path):
+    s = Store(tmp_path / "m.db")
+    cam, other = s.camera("Gate", {}), s.camera("Yard", {})
+
+    def cross(at, way):
+        return {"place": "gate", "kind": "crossing", "what": "vehicle", "direction": way, "start_s": at,
+                "alerts": [{"rule": "late", "name": "After closing", "s": at}]}
+    s.save_entries(s.recording(cam, "2026-12-24", 0.0, 100.0, []), [cross(10.0, "in"), cross(20.0, "out")])
+    s.save_entries(s.recording(other, "2026-12-24", 0.0, 100.0, []), [cross(10.0, "in")])
+    a = s.alerts("Gate")[0]
+    s.mute("Gate", a["like"], a["alike"], True, "Asha")
+    s.save_entries(s.recording(cam, "2026-12-25", 0.0, 100.0, []), [cross(30.0, "in")])  # the next day
+    assert [(x["camera"], x["s"], x["hidden"]) for x in s.alerts()] == [
+        ("Gate", 10.0, True), ("Yard", 10.0, False), ("Gate", 20.0, False), ("Gate", 30.0, True)]
+    s.mute("Gate", a["like"], a["alike"], False, "Asha")
+    assert not any(x["hidden"] for x in s.alerts()) and s.muted() == []

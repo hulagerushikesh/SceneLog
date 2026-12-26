@@ -276,3 +276,17 @@ def test_one_camera_at_a_time(live_app):
     s.close()
     r, d = ask("POST", "/api/live/do", {"camera": "Gate", "do": "start"}, **MINE)
     assert r.status == 409 and "one live camera at a time" in d["error"]
+
+
+def test_alerts_like_one_can_be_hidden_and_shown_again_by_a_manager(app):
+    a = app("GET", DAY)[1]["alerts"][0]
+    assert (a["hidden"], a["alike"]) == (False, "Stayed long")
+    assert app("POST", "/api/mute", {"alert": a["id"], "hide": True}, **MINE)[0].status == 200
+    d = app("GET", DAY)[1]
+    assert d["alerts"][0]["hidden"] and d["entries"][0]["alerts"] == []  # kept, but no longer shown
+    app("POST", "/api/mute", {"alert": a["id"], "hide": False}, **MINE)
+    d = app("GET", DAY)[1]
+    assert not d["alerts"][0]["hidden"] and d["entries"][0]["alerts"] == ["Stayed long"]
+    app("POST", "/api/people", {"name": "Ravi", "password": OTHER}, **MINE)
+    app("POST", "/api/sign-in", {"name": "Ravi", "password": OTHER}, **MINE)
+    assert app("POST", "/api/mute", {"alert": a["id"], "hide": True}, **MINE)[0].status == 403
