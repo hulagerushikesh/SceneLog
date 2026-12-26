@@ -4,12 +4,17 @@
 only, scored against MEVA's labels, and writes the chosen settings.
 ``test`` runs once on the test clips with those settings and writes the log
 and the score. Detections are read from (or saved to) the detections folder.
+``count`` says how many labelled moments the retest clips hold, and ``retest``
+runs once on those 8 clips with the same frozen settings and scoring.
 
 Usage (isolated, it reads downloaded labels and video)::
 
     .venv/bin/python -I scripts/pickup_run.py tune --dets runs/bay_dets --out runs/pickup_tune.json
     .venv/bin/python -I scripts/pickup_run.py test --dets runs/bay_dets --videos DIR \
         --settings selection/pickup_settings.json --out runs/pickup_test
+    .venv/bin/python -I scripts/pickup_run.py count
+    .venv/bin/python -I scripts/pickup_run.py retest --dets runs/arrival_test \
+        --settings selection/pickup_settings.json --out runs/pickup_retest
 """
 from __future__ import annotations
 
@@ -32,6 +37,7 @@ from scenelog.tracking import Detections, detect_clip, track_detections  # noqa:
 
 KINDS = {"person_enters_vehicle", "person_exits_vehicle"}
 LABELS = ROOT.parent / "scenelog-data/meva-labels/annotation/DIVA-phase-2/MEVA/kitware"
+GEOM = ROOT.parent / "scenelog-data/meva-geom-fresh"
 DETECTOR = ROOT.parent / "scenelog-data/models/detector/yolox_s.onnx"
 SLACK_S = 5.0  # "within 5 s" (planning/SCHOOL_PICKUP.md)
 TUNE = [
@@ -126,15 +132,64 @@ def test(args) -> int:
     return 0
 
 
+def retest_labels(clip: str, boxes: bool) -> list:
+    """The labelled get-ins and get-outs of a retest clip; ``boxes``: with the labelled car's place."""
+    act = next(LABELS.glob(f"*/*/{clip}.activities.yml"))
+    geom = next(GEOM.rglob(f"{clip}.geom.yml")) if boxes else None
+    return from_meva(act, act.with_name(f"{clip}.types.yml"), geom, 30.0, KINDS)
+
+
+def retest_clips() -> list[str]:
+    return [c["clip"] for c in json.loads((ROOT / "selection/fresh_clips.json").read_text())["test"]]
+
+
+def count() -> int:
+    n = {c: len(retest_labels(c, False)) for c in retest_clips()}
+    for c, k in n.items():
+        print(c[:19], c[-4:], k)
+    print("all", sum(n.values()), "enough" if sum(n.values()) >= 10 else "NOT ENOUGH")
+    return 0
+
+
+def retest(args) -> int:
+    cfg = dataclasses.replace(RuleConfig(), **json.loads(Path(args.settings).read_text())["settings"])
+    clips = []
+    for clip in retest_clips():
+        tracks = track_detections(Detections.load(Path(args.dets) / f"{clip}.npz"), gate_tracker_config())
+        log = [x for x in propose(tracks, (1920, 1080), 300.0, cfg) if x.kind in KINDS]
+        labs, placed = retest_labels(clip, False), retest_labels(clip, True)
+        pairs, strict = match(log, labs, slack_s=SLACK_S), match(log, placed, slack_s=SLACK_S)
+        near = lambda x: next(iter((x.vehicle_boxes or {}).values()), None)  # noqa: E731
+        clips.append({
+            "clip": clip, "labelled": len(labs), "logged": len(log), "matched": len(pairs), "same_car": len(strict),
+            "log": [{"kind": x.kind, "time_s": round(x.time_s, 1), "person_box": x.person_box, "vehicle_box": x.vehicle_box,
+                     "matches_label": i in pairs, "same_car": i in strict} for i, x in enumerate(log)],
+            "labels": [{"kind": x.kind, "start_s": round(x.start_s, 1), "end_s": round(x.end_s, 1), "car": near(y),
+                        "found": j in pairs.values(), "same_car": j in strict.values()}
+                       for j, (x, y) in enumerate(zip(labs, placed, strict=True))]})
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "score.json").write_text(json.dumps(clips, indent=1) + "\n")
+    for cam in ("G424", "G436", ""):
+        some = [c for c in clips if c["clip"].endswith(cam)]
+        a, b, m, s = (sum(c[k] for c in some) for k in ("labelled", "logged", "matched", "same_car"))
+        print(f"{cam or 'all'}: found {m} of {a}, real {m} of {b}; at the same car: found {s} of {a}, real {s} of {b}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["tune", "test"])
-    ap.add_argument("--dets", required=True)
-    ap.add_argument("--out", required=True)
+    ap.add_argument("mode", choices=["tune", "test", "count", "retest"])
+    ap.add_argument("--dets")
+    ap.add_argument("--out")
     ap.add_argument("--videos", nargs="*", default=[])
     ap.add_argument("--settings")
     args = ap.parse_args()
-    return tune(args) if args.mode == "tune" else test(args)
+    if args.mode == "count":
+        return count()
+    if not args.dets or not args.out:
+        ap.error("--dets and --out are needed")
+    return {"tune": tune, "test": test, "retest": retest}[args.mode](args)
 
 
 if __name__ == "__main__":

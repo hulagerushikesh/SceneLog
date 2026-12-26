@@ -66,3 +66,29 @@ video means "not enough evidence", not a pass. (The test has 14.)
 1. Write this plan and the numbers (done).
 2. Tune the get-in and get-out rules on the tuning video only, freeze (done).
 3. Run the test once, score, record (done). Faces blurred in anything published.
+
+## The retest (R3 of the two-week plan)
+
+**Written 2026-12-26, before the get-in and get-out rules were run on these
+clips.** One retest, promised in [TWO_WEEK_PLAN.md](TWO_WEEK_PLAN.md).
+
+- **Clips:** the 8 test clips of the [arrival test](ARRIVAL_TEST.md), 40
+  minutes, cameras G424 (school car park) and G436 (hospital road). They hold
+  **81 labelled moments**: 43 on G436 and 38 on G424.
+- **Not fully new:** these clips were opened on 25 December to study vehicles,
+  and the vehicle labels were read. Nothing about people getting in or out was
+  looked at, and no get-in or get-out setting has changed since 23 December.
+- **Settings:** `selection/pickup_settings.json`, frozen 2026-12-23. Today's
+  detector, already run on these clips; nothing is detected again.
+- **Scoring, the same as in the first test:** right kind (in or out), within 5
+  seconds of the labelled moment, each label used once. A logged moment
+  without a label is false.
+- **Bars:** 70% found and 70% real, both, over all 8 clips together.
+- **A second, stricter count:** these clips also say where the labelled car is,
+  so the logged car must also overlap it. Matching by time alone can be lucky
+  where many people come and go. If the first count reaches the bars and this
+  one does not, that is **not** a pass.
+- **Miss:** school pickup stays out of version 0.1 and is parked until there is
+  a closer camera. No setting is changed and run again on these clips.
+- **Expected:** a miss. The first test found 3 of 14, and people on both
+  cameras are mostly small.
