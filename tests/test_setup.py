@@ -36,6 +36,7 @@ def test_an_area_drawn_to_the_edge_holds_vehicles_cut_by_the_edge():
 
 @pytest.mark.parametrize("change, says", [
     ({"polygon": [[0, 0], [9, 9]]}, "at least 3 corners"),
+    ({"polygon": [], "name": ""}, "Draw the area on the picture"),
     ({"polygon": [[0, 500], [900, 1000], [900, 500], [0, 1000]]}, "cross each other"),
     ({"polygon": [[0, 0], [20, 0], [20, 20]]}, "too small"),
     ({"polygon": [[0, 0], [5000, 0], [20, 900]]}, "outside the picture"),

@@ -16,7 +16,7 @@ if a.video.endswith("bad.mov"): sys.exit(1)
 done = lambda: len(list(out.glob("part-*")))
 print(json.dumps({"parts": 3, "parts_done": done()}), flush=True)
 for i in range(done(), 3):
-    time.sleep(float(a.video.split("_")[1]))
+    time.sleep(float(a.video.split("_")[-2]))
     (out / f"part-{i}").write_text("x"); (out / "order").open("a").write(f"{i}")
     print(json.dumps({"part": i + 1, "of": 3, "seconds": 1.0}), flush=True)
 visit = {"place": "bay", "kind": "vehicle", "start_s": 32500.0, "end_s": 33000.0, "arrived": True, "departed": False, "time_s": 100.0, "box": [1, 2, 3, 4], "end_box": [1, 2, 3, 4], "clip": "c"}
@@ -69,6 +69,27 @@ def test_a_video_in_line_ends_up_in_the_diary(work):
     (r,) = store.recordings("Yard", "2026-12-30")
     assert (r["start_s"], r["end_s"], r["sources"][0]["paused"]) == (32400.0, 36000.0, [[5.0, 9.0]])
     assert store.moment(e["id"])["t"] == 100.0
+
+
+def test_drawing_again_reuses_what_was_seen_unless_the_file_was_replaced(work, tmp_path):
+    from scenelog.runner import already_read
+
+    store, _, new, folder = work
+    video, scene = tmp_path / "a_0_.mov", SCENE | {"home_view": "home.npy"}
+    video.write_bytes(b"first")
+    cam = store.camera("Yard", scene)
+    one = store.add_job(cam, scene, str(video), "2026-12-30 09:00:00")
+    new()
+    until(lambda: state(store, one)["state"] == "done")
+    (folder / f"video-{one}/dets").mkdir()
+    (folder / f"video-{one}/dets/part-000.npz").write_bytes(b"seen")
+    assert already_read(store, folder, str(video))["id"] == one
+    two = store.add_job(cam, scene, str(video), "2026-12-30 10:00:00")  # drawn again, and the start time put right
+    until(lambda: state(store, two)["state"] == "done")
+    assert (folder / f"video-{two}/dets/part-000.npz").read_bytes() == b"seen"
+    assert [r["start_s"] for r in store.recordings("Yard", "2026-12-30")] == [36000.0]
+    video.write_bytes(b"another video")
+    assert already_read(store, folder, str(video)) is None
 
 
 def test_pause_keeps_finished_parts_and_carry_on_does_only_the_rest(work):
@@ -126,7 +147,7 @@ def test_a_reader_that_cannot_start_is_reported_and_the_line_moves_on(work, monk
 
 def test_a_video_taken_out_of_the_line_leaves_nothing_behind(work):
     store, add, new, folder = work
-    job = add("a_0.3")
+    job = add("a_0.3_.mov")
     r = new()
     until(lambda: state(store, job)["done"] >= 1)
     r.remove(store, job)  # still being read: nothing happens

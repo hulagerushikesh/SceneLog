@@ -27,11 +27,21 @@ the internet. After that it opens in a few seconds and needs no internet.
 
 ## Your first diary
 
-1. Press **Add a video**, then **Open the folder**. Drop your video in and press
-   **Look again**.
-2. Choose it, draw your bay or gate on the picture, and save.
-3. SceneLog reads it by itself. You can close the lid or the window at any time;
-   it carries on the next time SceneLog is open.
+1. **Bring the video from your phone.** iPhone: open it in Photos, press Share,
+   **AirDrop**, and choose this Mac; it lands in Downloads. Android: use the
+   cable, or Google Drive. **Not WhatsApp:** it makes the picture worse and
+   loses the time the video was filmed.
+2. Press **Cameras**, **Add a video**, then **Open the folder**. Drop your
+   video in and press **Look again**.
+3. Choose it and draw your bay or gate: click its corners on the picture, one
+   after another. Give the place and the camera a name, and save.
+4. SceneLog reads it by itself, about 16 minutes for an hour of video on an M2
+   MacBook Air. You can close the lid or the window at any time; it carries on
+   the next time SceneLog is open.
+5. Press **Diary**. Press a picture to play that moment.
+
+**Drew it wrong?** Press **Cameras**, then **Draw again**. The video is not read
+a second time, so the new diary is there in under a minute.
 
 ## Every other time
 

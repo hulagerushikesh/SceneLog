@@ -55,6 +55,10 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   What it learned is about people at cars, which the app does not alert on, so
   the app gets a hide button for a manager instead, and the learning waits for
   real clicks ([result](../docs/ALERT_LEARNING_RESULT.md)).
+- **Practice run of the owner's try done:** the app works from an empty copy to
+  a finished diary, and 11 confusing or broken things were fixed. A wrongly
+  drawn area is now put right in seconds
+  ([what was found, and the owner's 20 minutes](../docs/PRACTICE_RUN.md)).
 - **Left:** R5 and R6, both waiting for the owner's own video. The freed days go to testing, not to more features.
 
 ## 1. The plan in one minute

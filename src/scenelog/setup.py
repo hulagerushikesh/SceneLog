@@ -97,34 +97,40 @@ def _to_edge(pts, size) -> list[list[float]]:
     return [[push(x, size[0]), push(y, size[1])] for x, y in pts]
 
 
-def _place(d: dict, size) -> dict:
-    name = str(d.get("name", "")).strip()[:60]
+def _named(name: str) -> None:
     if not name:
         raise SetupProblem("Give every place a name, such as bay 1 or main gate")
+
+
+def _place(d: dict, size) -> dict:
+    name = str(d.get("name", "")).strip()[:60]
+    what = name or ("the line" if d.get("type") == "line" else "the area")  # drawing comes first on the page, names after
     look = sorted(set(d.get("look_for") or ["vehicle"]))
     if not set(look) <= KINDS:
         raise SetupProblem("SceneLog can look for vehicles and people")
     if d.get("type") == "line":
-        pts = _points(d.get("line", []), size, name)
+        pts = _points(d.get("line", []), size, what)
         if len(pts) != 2 or np.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) < MIN_LINE_PX:
-            raise SetupProblem(f"Draw {name} as a line with two ends, right across the way in")
+            raise SetupProblem(f"Draw {what} on the picture: click its two ends, right across the way in")
         (ax, ay), (bx, by) = pts
         ix, iy = (float(v) for v in d["in_point"])
         if abs((bx - ax) * (iy - ay) - (by - ay) * (ix - ax)) < MIN_LINE_PX:
-            raise SetupProblem(f"Say which side of {name} is in")
+            raise SetupProblem(f"Say which side of {what} is in")
+        _named(name)
         return {"name": name, "type": "line", "line": pts, "in_point": [ix, iy], "look_for": look,
                 "in_word": "in", "out_word": "out"}
     if d.get("type") != "area":
         raise SetupProblem("A place is an area or a line")
-    pts = _points(d.get("polygon", []), size, name)
+    pts = _points(d.get("polygon", []), size, what)
     if not 3 <= len(pts) <= MAX_POINTS:
-        raise SetupProblem(f"{name} needs at least 3 corners" if len(pts) < 3 else f"{name} has too many corners")
+        raise SetupProblem(f"Draw {what} on the picture: click at least 3 corners" if len(pts) < 3 else f"There are too many corners on {what}")
     n = len(pts)
     if any(_crosses(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n]) for i in range(n) for j in range(i + 1, n)):
-        raise SetupProblem(f"The sides of {name} cross each other; drag a corner until they do not")
+        raise SetupProblem(f"The sides of {what} cross each other; drag a corner until they do not")
     x, y = np.array(pts).T
     if abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2 < MIN_AREA_SHARE * size[0] * size[1]:
-        raise SetupProblem(f"{name} is too small to see anything stop in it")
+        raise SetupProblem(f"There is no room for anything to stop: {what} is too small")
+    _named(name)
     return {"name": name, "type": "area", "polygon": _to_edge(pts, size), "look_for": look}
 
 
@@ -146,15 +152,15 @@ def _rule(d: dict, place: dict, i: int) -> list[dict]:
 
 def scene_from(body: dict, size: tuple[int, int]) -> dict:
     """The camera's scene settings from what was drawn; ``SetupProblem`` when it cannot work."""
-    camera = str(body.get("camera", "")).strip()[:60]
-    if not camera:
-        raise SetupProblem("Give the camera a name, such as Loading bay")
     drawn = body.get("places") or []
     if not 1 <= len(drawn) <= MAX_PLACES:
         raise SetupProblem("Draw at least one place to watch" if not drawn else "That is too many places for one camera")
     places = [_place(d, size) for d in drawn]
     if len({p["name"].lower() for p in places}) < len(places):
         raise SetupProblem("Two places have the same name")
+    camera = str(body.get("camera", "")).strip()[:60]
+    if not camera:
+        raise SetupProblem("Give the camera a name, such as Loading bay")
     rules = [r for i, (d, p) in enumerate(zip(drawn, places, strict=True), 1) for r in _rule(d, p, i)]
     return {"camera": camera, "size": [int(size[0]), int(size[1])], "places": places, "rules": rules}
 

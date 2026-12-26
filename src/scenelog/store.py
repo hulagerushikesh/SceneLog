@@ -122,6 +122,15 @@ class Store:
         return self.db.execute("SELECT id FROM recordings WHERE camera_id = ? AND date = ? AND start_s = ?",
                                (camera_id, date, start_s)).fetchone()[0]
 
+    def forget_recording(self, recording_id: int) -> bool:
+        """Drop a stretch of video with its lines, unless a person has worked on one of them."""
+        rows = self.db.execute("SELECT id, by_person FROM entries WHERE recording_id = ?", (recording_id,)).fetchall()
+        if any(r["by_person"] or self._touched(r["id"]) for r in rows):
+            return False
+        with self.db:
+            self.db.execute("DELETE FROM recordings WHERE id = ?", (recording_id,))
+        return True
+
     # -- videos to read --------------------------------------------------------------
     def add_job(self, camera_id: int, scene: dict, video: str, started: str) -> int:
         """Put a video in line to be read; it keeps the drawing it was added with."""

@@ -32,7 +32,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import access
 from .access import Door, note
 from .keep import Cleaner, Folders, checked, chosen, due, says
-from .runner import Runner
+from .runner import Runner, already_read
 from .setup import SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
 from .stream import address, one_picture
@@ -160,7 +160,8 @@ def day(store: Store, camera: str, date: str) -> dict:
 class Setup:
     """The folder new videos go in, and stills to draw on (heads blurred, like every other picture)."""
 
-    def __init__(self, folder: Path, views: Path, stills: Path, detector_path: str | None):
+    def __init__(self, folder: Path, views: Path, stills: Path, detector_path: str | None, work: Path | None = None):
+        self.work = work
         self.folder, self.views, self.stills, self.detector_path = Path(folder), Path(views), Path(stills), detector_path
         for d in (self.folder, self.views, self.stills):
             d.mkdir(parents=True, exist_ok=True)
@@ -226,6 +227,9 @@ class Setup:
         size = (facts.width, facts.height)
         scene, started = scene_from(body, size), start_of(body, facts)
         scene = self._keep_drawing(store, body, scene, size, lambda: picture(path, float(body.get("at") or 0)))
+        before = already_read(store, self.work, str(path.resolve())) if self.work else None
+        if before:  # the same home view, so what was seen in this video can be used again
+            scene["home_view"] = before["scene"]["home_view"]
         return store.add_job(store.camera(scene["camera"], scene), scene, str(path.resolve()), started.isoformat(sep=" "))
 
     def _keep_drawing(self, store: Store, body: dict, scene: dict, size: tuple[int, int], still) -> dict:
@@ -404,7 +408,9 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 work(store)
             except Problem as e:
                 self._json({"error": str(e)}, e.status)
-            except (KeyError, ValueError, TypeError) as e:
+            except (KeyError, TypeError):  # nothing the page itself sends
+                self._json({"error": "SceneLog did not understand that. Reload the page and try again"}, 400)
+            except ValueError as e:
                 self._json({"error": str(e)}, 400)
             except (BrokenPipeError, ConnectionResetError):
                 pass
@@ -632,7 +638,7 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
     Store(store_path).close()  # made now if new, and refused now if from another version
     folders = Folders.beside(store_path)
     pictures = Pictures(folders.pictures, detector)
-    setup = Setup(folders.videos, store_path.with_suffix(".views"), pictures.folder, detector)
+    setup = Setup(folders.videos, store_path.with_suffix(".views"), pictures.folder, detector, folders.work)
     runner = Runner(store_path, folders.work, script) if script else None
     watcher = Watcher(store_path, folders.work, live_script, detector) if live_script and detector else None
     cleaner = Cleaner(store_path, folders, pictures.lock)

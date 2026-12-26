@@ -23,6 +23,23 @@ from .store import Store
 LOOK_S = 1.0  # how often to look for a new video in line
 
 
+def _mark(video: str) -> str:
+    """Tells a video file from another one put in its place under the same name."""
+    st = Path(video).stat()
+    return f"{st.st_size} {st.st_mtime_ns}"
+
+
+def already_read(store: Store, work: Path, video: str) -> dict | None:
+    """The newest finished reading of this very video file. What was seen in it can be used again
+    when only the drawing changed, because the drawing plays no part in the looking."""
+    for j in store.jobs():
+        if j["state"] == "done" and j["video"] == video:
+            mark = Path(work) / f"video-{j['id']}" / "file.txt"
+            same = mark.exists() and Path(video).exists() and mark.read_text() == _mark(video)
+            return j if same and j["scene"].get("home_view") and not j["scene"].get("closer_look") else None
+    return None
+
+
 class Runner:
     def __init__(self, store_path: Path, work: Path, script: Path):
         self.store_path, self.work, self.script = Path(store_path), Path(work), Path(script)
@@ -93,6 +110,13 @@ class Runner:
         out = self.work / f"video-{job['id']}"
         out.mkdir(exist_ok=True)
         (out / "scene.json").write_text(json.dumps(job["scene"], indent=1))
+        before = already_read(store, self.work, job["video"])
+        if before and before["scene"]["home_view"] == job["scene"].get("home_view") and not (out / "dets").exists():
+            parts = self.work / f"video-{before['id']}" / "dets"
+            if parts.is_dir():
+                shutil.copytree(parts, out / "dets")
+        if Path(job["video"]).exists():
+            (out / "file.txt").write_text(_mark(job["video"]))
         cmd = [sys.executable, "-I", str(self.script), "--scene", str(out / "scene.json"), "--video", job["video"],
                "--out", str(out), "--start", job["started"]]
         with self._lock:
@@ -148,6 +172,11 @@ class Runner:
         a = t.hour * 3600 + t.minute * 60 + t.second + t.microsecond / 1e6
         source = {"start_s": a, "end_s": a + run["seconds"], "paused": run["paused"], "video": job["video"],
                   "dets": str((out / "dets.npz").resolve())}
+        for r in store.db.execute("SELECT r.id, r.date, r.start_s, r.sources FROM recordings r JOIN cameras c ON c.id = r.camera_id "
+                                  "WHERE c.name = ?", (job["camera"],)).fetchall():
+            same = [s for s in json.loads(r["sources"]) if isinstance(s, dict) and s.get("video") == job["video"]]
+            if same and (r["date"], r["start_s"]) != (t.date().isoformat(), a):
+                store.forget_recording(r["id"])  # the same video with its start time put right: not a second day
         drawing = next(c["scene"] for c in store.cameras() if c["name"] == job["camera"])
         remember_run(store, out, job["scene"], job["camera"], sources=[source])
         store.camera(job["camera"], drawing)  # it may have been drawn again while this video was read

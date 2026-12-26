@@ -42,7 +42,7 @@ class Folders:
 
 
 def chosen(store: Store) -> dict:
-    """{"video_days", "line_days"}: a number of days, or None for "until I delete it"."""
+    """{"video_days", "line_days"}: a number of days, or None for "keep for good"."""
     return {"video_days": None, "line_days": None} | store.setting("keep", {})
 
 
