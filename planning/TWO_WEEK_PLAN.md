@@ -5,7 +5,7 @@ small warehouses as the first customer.** 12 working days
 of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 11–15 January. Cost: ₹0.
 
-## Where we are (updated 2026-12-25)
+## Where we are (updated 2026-12-26)
 
 - **Gate 1: yes.** The faster chip gives the same answers with no heat warning
   ([result](../docs/FAST_CHIP_RESULT.md)).
@@ -45,8 +45,11 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   departures the new way. On the same clips, now used, 76% of the logged ones
   are real. That is not a test; the owner's video is
   ([details](../docs/ARRIVAL_TEST_RESULT.md#after-the-test-the-fix-and-the-app)).
-- **Left:** the school pickup retest (R3), then R4 to R6. The freed days go to
-  testing, not to more features.
+- **R3, school pickup retest: a miss.** 20% of the labelled moments were found
+  and 47% of the logged ones were real (70% needed for both). It stays out of
+  version 0.1 and is parked until a camera looks at the side where the car
+  doors open ([result](../docs/PICKUP_TEST_RESULT.md)). R3 is finished.
+- **Left:** R4 to R6. The freed days go to testing, not to more features.
 
 ## 1. The plan in one minute
 

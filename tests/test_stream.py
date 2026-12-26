@@ -72,7 +72,9 @@ def test_pictures_come_with_the_right_time_and_video_is_kept(camera, tmp_path, c
     ps = subprocess.run(["ps", "-axww", "-o", "command="], capture_output=True, text=True).stdout
     mine = [x for x in ps.splitlines() if str(tmp_path) in x]  # what any other program can read about it
     assert mine and not any("made%20up" in x or "127.0.0.1" in x for x in mine)
-    got, end = [], time.time() + 9
+    first = c.next(10.0)  # on a busy laptop the camera can take a while to start
+    assert first
+    got, end = [first], time.time() + 9
     while time.time() < end and (p := c.next(4.0)):
         got.append(p)
     parts = c.parts()

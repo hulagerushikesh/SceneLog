@@ -1,7 +1,8 @@
 # School pickup: a log of people getting into and out of cars
 
 **Started 2026-12-23 at the owner's "go next". Status: tested once,
-2026-12-23: does not work yet (3 of 14 found). See the
+2026-12-23: does not work yet (3 of 14 found). Retested once, 2026-12-26: a
+miss again (16 of 81 found), so it is parked. See the
 [result](../docs/PICKUP_TEST_RESULT.md).** This is the school-pickup row of the aim in [REAL_WORLD.md](REAL_WORLD.md):
 *"Did a child get into an unknown car at 3:10?"*
 

@@ -73,3 +73,47 @@ getting into cars on this camera. The cause is the same as in phase 1:
 are useless close to the camera (the front-row moments on tuning were mostly
 found). The slow speed on this run may be partly the laptop being warm; the
 same detector ran faster than real time earlier this week.
+
+## The retest on 8 more clips (2026-12-26): a miss again
+
+Rules fixed and committed beforehand
+([the plan](../planning/SCHOOL_PICKUP.md#the-retest-r3-of-the-two-week-plan)),
+settings unchanged since 23 December, run once.
+
+| | Needed | All 8 clips | G424, car park | G436, hospital road |
+|---|---|---|---|---|
+| Labelled moments found | 70% | **16 of 81 (20%)** | 10 of 38 | 6 of 43 |
+| Logged moments that are real | 70% | **16 of 34 (47%)** | 10 of 16 | 6 of 18 |
+| Found, and at the right car | none set | 8 of 81 (10%) | 4 of 38 | 4 of 43 |
+| Real, and at the right car | none set | 8 of 34 (24%) | 4 of 16 | 4 of 18 |
+
+The last two rows are the stricter count. Half of the matches were at the
+right time but not at the labelled car, so the first two rows flatter it.
+
+**The 65 missed moments**
+
+- **31: the person is under 60 pixels tall**, too small for the detector.
+- **34: the person is big enough but mostly hidden.** In the pictures they are
+  behind the car, behind an open door or between two cars. 13 of these are at
+  the door of one bus. In 32 of the 34, SceneLog was following nobody at the
+  labelled spot.
+
+**The 18 wrong lines**, looked at by the same assistant that built SceneLog:
+
+| What the pictures show | Lines |
+|---|---|
+| Road workers standing behind a parked pickup truck | 6 |
+| People walking past a parked car | 7 |
+| Cyclists passing a parked car | 2 |
+| Damaged or jumping video | 2 |
+| A real get-out that did not match a free label in time | 1 |
+
+**What is new here.** The first test blamed small, far-away people. That is
+only half of it. Even close to the camera, the car itself hides the moment of
+getting in. A closer camera is not enough: it must also **look at the side
+where the doors open**.
+
+**Decision, by the rule set beforehand:** school pickup stays out of version
+0.1 and is parked. Nothing is tuned and run again on these clips. The app does
+log a car that stops at a drop-off point and drives off again, which needs no
+person to be seen ([details](ARRIVAL_TEST_RESULT.md#after-the-test-the-fix-and-the-app)).
