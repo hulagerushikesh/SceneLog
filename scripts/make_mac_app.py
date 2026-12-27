@@ -4,9 +4,13 @@ Makes ``dist/SceneLog.app`` and ``dist/SceneLog.dmg`` (open it, drag SceneLog
 onto Applications, done). Whoever gets it needs no Python, no commands and no
 further downloads. Nothing is fetched while building either: the packages come
 from this project's own ``.venv``, where they are checked against
-``requirements.txt``, the detector file from where the app finds it, and Python
+``requirements.txt``, the detector file from where the app finds it, Python
 from a copy that can be moved (python-build-standalone, which ``uv python
-install 3.12`` keeps under ``~/.local/share/uv/python``).
+install 3.12`` keeps under ``~/.local/share/uv/python``), and the video program
+from ``scripts/make_video_tool.py``.
+
+Wherever ``SceneLog.dmg`` is offered, the source of the video program (the
+``ffmpeg-*.tar.xz`` that is copied beside it) has to be offered too.
 
 The app is signed for this Mac only. On another Mac, macOS asks once for "Open
 Anyway" (docs/START.md) until it is signed with an Apple developer account.
@@ -26,7 +30,9 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
+
+from make_video_tool import VERSION as FFMPEG  # noqa: E402
 
 from scenelog.files import DETECTOR, detector_file, is_detector  # noqa: E402
 
@@ -36,10 +42,18 @@ FOR_TESTS = {"pytest", "pluggy", "iniconfig", "pygments"}  # in requirements.txt
 SCRIPTS = ("app.py", "phone_run.py", "live_camera.py", "gate_side.py", "scene_run.py")
 NOT_NEEDED = ("test", "idlelib", "tkinter", "turtledemo", "turtle.py", "ensurepip", "lib2to3", "pydoc_data", "config-3.12-darwin",
               "site-packages", "__pycache__")
-FFMPEG = """SceneLog comes with a separate program, ffmpeg, which reads and writes the video files.
-It is free software under the GNU General Public License, version 2 or later. Its source code:
-https://ffmpeg.org/download.html (the version is shown by running the program with -version).
-SceneLog's own code, under the MIT licence: https://github.com/hulagerushikesh/SceneLog
+READ_ME = """SceneLog's own code is under the MIT licence (SceneLog.txt): https://github.com/hulagerushikesh/SceneLog
+
+It comes with work by other people, each under its own licence, in the files beside this one.
+
+FFmpeg {ffmpeg} is here twice: as a separate program that reads and writes video files (app/bin/ffmpeg), and as
+libraries inside OpenCV (cv2/.dylibs). Both are used unchanged under the GNU Lesser General Public License,
+version 2.1 or later (FFmpeg.txt). The source code is offered beside the app on
+https://github.com/hulagerushikesh/SceneLog/releases as ffmpeg-{ffmpeg}.tar.xz, and how the program was built is in
+scripts/make_video_tool.py in SceneLog's code. You may replace either with your own build.
+
+The detector, YOLOX-S, is by Megvii (https://github.com/Megvii-BaseDetection/YOLOX), unchanged, under the
+Apache License 2.0 (YOLOX.txt).
 """
 
 
@@ -73,6 +87,29 @@ def wanted() -> list[tuple[str, str]]:
     return [(name, version) for name, version in pairs if name not in FOR_TESTS]
 
 
+def licence_files(folder: Path) -> list[Path]:
+    """Every licence text a package brings, each once."""
+    found = [f for f in sorted(folder.rglob("*")) if f.is_file() and any(w in f.name.lower() for w in ("licen", "copying", "notice"))
+             and f.suffix.lower() in ("", ".txt", ".md", ".apache", ".bsd")]
+    return list({f.read_bytes(): f for f in reversed(found)}.values())[::-1]
+
+
+def licences(to: Path, python: Path, site: Path, tool: Path) -> None:
+    to.mkdir()
+    (to / "READ ME.txt").write_text(READ_ME.format(ffmpeg=FFMPEG))
+    shutil.copy2(ROOT / "LICENSE", to / "SceneLog.txt")
+    shutil.copy2(python / "lib/python3.12/LICENSE.txt", to / "Python.txt")
+    shutil.copy2(tool / "COPYING.LGPLv2.1", to / "FFmpeg.txt")
+    apache = (site / f"packaging-{dict(wanted())['packaging']}.dist-info/licenses/LICENSE.APACHE").read_text()
+    (to / "YOLOX.txt").write_text("Copyright (c) 2021-2022 Megvii Inc. All rights reserved.\n\n" + apache)
+    for info in sorted(site.glob("*.dist-info")):
+        name = info.name.removesuffix(".dist-info").rsplit("-", 1)[0]
+        texts = licence_files(info) or licence_files(site / name)
+        if not texts:
+            raise SystemExit(f"{name} brings no licence text")
+        (to / f"{name}.txt").write_text("\n\n".join(f"--- {t.name}\n\n{t.read_text(errors='replace')}" for t in texts))
+
+
 def packages(to: Path) -> None:
     to.mkdir()
     for name, version in wanted():
@@ -82,19 +119,21 @@ def packages(to: Path) -> None:
         base = Path(d.locate_file("")).resolve()
         for f in d.files or []:
             src = Path(d.locate_file(f)).resolve()
-            if not src.is_relative_to(base) or "__pycache__" in f.parts:
-                continue  # its commands, and what Python makes again
+            if not src.is_relative_to(base) or "__pycache__" in f.parts or f.match("imageio_ffmpeg/binaries/ffmpeg*"):
+                continue  # its commands, what Python makes again, and the GPL video program (ours is used)
             out = to / src.relative_to(base)
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, out)
 
 
-def build(python: Path, dist: Path) -> Path:
+def build(python: Path, tool: Path, dist: Path) -> Path:
     detector = detector_file(ROOT)
     if not is_detector(detector):
         raise SystemExit("The detector file is missing or is not the tested one. Open SceneLog.command once to get it.")
     if not (python / "bin/python3.12").exists():
         raise SystemExit(f"There is no Python 3.12 that can be moved in {python}. Get one with: uv python install 3.12")
+    if not (tool / "ffmpeg").exists():
+        raise SystemExit(f"There is no video program in {tool}. Build it first: scripts/make_video_tool.py")
     work = dist / "work"
     app = dist / "SceneLog.app"
     for old in (work, app):
@@ -123,16 +162,16 @@ def build(python: Path, dist: Path) -> Path:
     (code / DETECTOR).parent.mkdir(parents=True)
     shutil.copy2(detector, code / DETECTOR)
 
+    (code / "bin").mkdir()
+    shutil.copy2(tool / "ffmpeg", code / "bin/ffmpeg")
+
     py, lib = resources / "python", resources / "python/lib/python3.12"
     (py / "bin").mkdir(parents=True)
     shutil.copy2(python / "bin/python3.12", py / "bin/python3.12")
     shutil.copytree(python / "lib/python3.12", lib, symlinks=True, ignore=shutil.ignore_patterns(*NOT_NEEDED))
     shutil.copy2(python / "lib/libpython3.12.dylib", py / "lib/libpython3.12.dylib")
     packages(lib / "site-packages")
-    (resources / "Licences").mkdir()
-    shutil.copy2(ROOT / "LICENSE", resources / "Licences/SceneLog.txt")
-    shutil.copy2(python / "lib/python3.12/LICENSE.txt", resources / "Licences/Python.txt")
-    (resources / "Licences/ffmpeg.txt").write_text(FFMPEG)
+    licences(resources / "Licences", python, lib / "site-packages", tool)
 
     # made now and never checked again, so running the app changes nothing in it and its signature stays right
     run(py / "bin/python3.12", "-I", "-m", "compileall", "-q", "-j", "4", "--invalidation-mode", "unchecked-hash", lib, code)
@@ -157,12 +196,15 @@ def disk_image(app: Path) -> Path:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--python", type=Path, help="the folder of a Python 3.12 that can be moved")
+    ap.add_argument("--video-tool", type=Path, default=ROOT / "dist/video-tool", help="the folder scripts/make_video_tool.py made")
     ap.add_argument("--out", type=Path, default=ROOT / "dist")
     args = ap.parse_args()
     kept = sorted((Path.home() / ".local/share/uv/python").glob("cpython-3.12.*-macos-aarch64-none"))
     python = args.python or (kept[-1] if kept else Path("no-python"))
-    app = build(python, args.out)
+    app = build(python, args.video_tool, args.out)
     dmg = disk_image(app)
+    source = f"ffmpeg-{FFMPEG}.tar.xz"
+    shutil.copy2(args.video_tool / source, args.out / source)
     size = sum(f.stat().st_size for f in app.rglob("*") if f.is_file() and not f.is_symlink())
     print(f"{app}  {size / 1e6:.0f} MB\n{dmg}  {dmg.stat().st_size / 1e6:.0f} MB")
     return 0

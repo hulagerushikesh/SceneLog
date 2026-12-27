@@ -204,9 +204,9 @@ class Setup:
                     left -= len(data)
             os.utime(part, ns=(changed, changed))
             try:
-                facts_of(part)
+                picture(part, 0)
             except Exception as e:  # noqa: BLE001 - whatever the reason, it is of no use here
-                raise Problem(400, "This file cannot be read as a video. Try another one") from e
+                raise Problem(400, "SceneLog cannot read this video. Try another one, or set the phone's camera to H.264 or HEVC") from e
             os.replace(part, to)
         finally:
             part.unlink(missing_ok=True)

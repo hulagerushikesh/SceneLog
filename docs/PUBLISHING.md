@@ -21,3 +21,17 @@ GitHub repository and posts; Claude only pushes after the owner's yes.
   in week 3.
 - **MEVA credit** stays in the README and the demo's credits card, as
   CC BY 4.0 requires.
+
+## Before the Mac download goes on GitHub Releases
+
+Two files go up together, always: `SceneLog.dmg` and the source of its video
+program, `ffmpeg-9.0.2.tar.xz`. The licence of that program (LGPL) asks for the
+source wherever the app is offered.
+
+| Check | Status |
+|---|---|
+| No GPL program inside the app | **Done** (2026-12-27). SceneLog builds its own video program under the LGPL. It gave exactly the same pictures as the old one on 20 seconds from each of 16 videos of 9 kinds, and the saved test answers did not change |
+| Every part's licence text inside the app | **Done.** `Contents/Resources/Licences`, with a READ ME. Read with care, but not by a lawyer |
+| Works with nothing borrowed from the builder's Mac | **Done.** Login, video, drawing, reading, diary and clip, on an empty account folder |
+| macOS refuses it once, as the guide says | **Half done.** macOS marks it as refused; a person still has to go through **Open Anyway** on a real download |
+| Owner's yes to put the files up | **not asked yet** |

@@ -9,13 +9,16 @@ nothing else to install, and no internet once you have it.
 ## Get the app
 
 1. On [the download page](https://github.com/hulagerushikesh/SceneLog/releases),
-   press **SceneLog.dmg** (about 170 MB). If there is nothing there yet, use
+   press **SceneLog.dmg** (about 160 MB). The other file there, `ffmpeg`, is
+   source code for programmers; you do not need it. If there is nothing there yet, use
    "From the project folder" at the end of this page.
 2. Open the downloaded file and drag **SceneLog** onto **Applications**.
 3. Open **SceneLog** from Applications. The first time, macOS refuses, because
-   the app does not come from the App Store. If you are happy to go on: press
-   **Done**, open **System Settings, Privacy & Security**, scroll down, press
-   **Open Anyway** next to SceneLog, and open it again. This is needed once.
+   Apple has not checked this app. That warning is there to protect you, so go
+   on only if you got the file from the page above. Press **Done** (not **Move
+   to Bin**), open **System Settings, Privacy & Security**, scroll down, and
+   press **Open Anyway** next to SceneLog. macOS asks once more, and for your
+   Mac's password. This is needed once.
 4. **Make up a name and a password.** You use them each time you open SceneLog.
 
 ## Your first diary

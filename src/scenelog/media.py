@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import cv2
@@ -19,6 +20,9 @@ from .redact import boxes_from_tracks
 
 BEFORE_S, AFTER_S, CLIP_FPS, CLIP_W = 4.0, 6.0, 10, 960
 THUMB_W, MIN_W, ASPECT = 480, 560, 1.6
+# a Mac writes H.264 by itself, so the app needs no encoder of its own (the usual one is under the GPL)
+H264 = (["h264_videotoolbox", "-allow_sw", "1", "-q:v", "65"] if sys.platform == "darwin"
+        else ["libx264", "-preset", "veryfast", "-crf", "26"])
 
 
 def context_box(box, fw, fh):
@@ -51,8 +55,8 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: 
     h_out = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) * w_out / cap.get(cv2.CAP_PROP_FRAME_WIDTH) / 2) * 2)
     proc = subprocess.Popen(
         [imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24",
-         "-s", f"{w_out}x{h_out}", "-r", str(CLIP_FPS), "-i", "-", "-c:v", "libx264",
-         "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)],
+         "-s", f"{w_out}x{h_out}", "-r", str(CLIP_FPS), "-i", "-", "-c:v", *H264,
+         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)],
         stdin=subprocess.PIPE)
     start = max(0.0, t0)
     cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000.0)

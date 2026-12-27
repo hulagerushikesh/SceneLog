@@ -20,9 +20,11 @@ def film(tmp_path_factory):
     """Six seconds, one picture darker after another, as a camera would send them."""
     import imageio_ffmpeg
 
+    from scenelog.media import H264
+
     out = tmp_path_factory.mktemp("film") / "cam.h264"
     r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=6",
-                        "-c:v", "libx264", "-preset", "ultrafast", "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p", "-f", "h264", str(out)])
+                        "-c:v", *H264, "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p", "-f", "h264", str(out)])
     assert r.returncode == 0
     return out
 

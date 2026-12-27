@@ -295,7 +295,7 @@ def test_alerts_like_one_can_be_hidden_and_shown_again_by_a_manager(app):
 
 def test_a_chosen_video_is_copied_once_under_its_own_name(tmp_path, monkeypatch):
     from scenelog import app as appmod
-    monkeypatch.setattr(appmod, "facts_of", lambda p: None)
+    monkeypatch.setattr(appmod, "picture", lambda p, at: None)
     up = appmod.Setup(tmp_path / "in", tmp_path / "views", tmp_path / "stills", None)
 
     def take(name, data, changed=1_700_000_000_000, size=None):
@@ -308,8 +308,8 @@ def test_a_chosen_video_is_copied_once_under_its_own_name(tmp_path, monkeypatch)
     for name, data, size in (("notes.txt", b"x", None), ("half.mov", b"half", 99)):
         with pytest.raises(appmod.Problem):
             take(name, data, size=size)
-    monkeypatch.setattr(appmod, "facts_of", lambda p: 1 / 0)
-    with pytest.raises(appmod.Problem, match="cannot be read"):
+    monkeypatch.setattr(appmod, "picture", lambda p, at: 1 / 0)
+    with pytest.raises(appmod.Problem, match="cannot read"):
         take("bad.mov", b"bad")
     monkeypatch.setattr(appmod.shutil, "disk_usage", lambda p: type("D", (), {"free": 10})())
     with pytest.raises(appmod.Problem, match="free space"):

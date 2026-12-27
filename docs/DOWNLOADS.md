@@ -173,3 +173,12 @@ addresses are in `selection/fresh_clips.json`. Approved by
 the owner on 2026-12-25. All 23 files arrived the same day with the expected
 sizes; the detector file also matched its checksum. The clips' checksums are in
 the folder's `manifest.tsv`. None of the clips has been opened yet.
+
+## Batch 9: the video program's source (approved 2026-12-27, 12 MB)
+
+`ffmpeg-9.0.2.tar.xz`, 12,040,788 bytes, from `https://ffmpeg.org/releases/`,
+with its signature (520 bytes) and FFmpeg's public key (1,709 bytes). Licence
+LGPL 2.1 or later when built without its GPL parts, which is how
+`scripts/make_video_tool.py` builds it. SHA-256
+`8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e`; the
+signature is good and is from the key printed on ffmpeg.org's download page.
