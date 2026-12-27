@@ -37,5 +37,5 @@ source wherever the app is offered.
 | No folder names of the builder's Mac inside | **Done.** The build stops if it finds any |
 | Files on GitHub as a draft, seen only by the owner | **Done**, with the owner's yes (2026-12-27) |
 | Owner's yes to make the page public | **Done** (2026-12-27) |
-| **Next version:** no login, new screens, example video | Built and tried out of sight on practice copies (2026-12-27). **Waits for the owner's yes** to replace the public file |
-| Example video may go public | MEVA, CC BY 4.0, credited in the app and in its Licences folder. Heads are blurred in the file, checked by eye on 6 pictures only; people far away are tiny and some are not blurred |
+| **Next version:** no login, new screens, example video | **Done** (2026-12-27), with the owner's yes. Built and tried on practice copies on one Mac; it replaced the first file on the same page. The page's tag still marks the first version's code; this version's code is commit `50188be` |
+| Example video may go public | **Done**, with the same yes. MEVA, CC BY 4.0, credited in the app and in its Licences folder. Heads are blurred in the file, checked by eye on 6 pictures only; people far away are tiny and some are not blurred |
