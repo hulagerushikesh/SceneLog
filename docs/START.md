@@ -10,8 +10,7 @@ nothing else to install, and no internet once you have it.
 
 1. On [the download page](https://github.com/hulagerushikesh/SceneLog/releases),
    press **SceneLog.dmg** (about 160 MB). The other file there, `ffmpeg`, is
-   source code for programmers; you do not need it. If there is nothing there yet, use
-   "From the project folder" at the end of this page.
+   source code for programmers; you do not need it.
 2. Open the downloaded file and drag **SceneLog** onto **Applications**.
 3. Open **SceneLog** from Applications. The first time, macOS refuses, because
    Apple has not checked this app. That warning is there to protect you, so go

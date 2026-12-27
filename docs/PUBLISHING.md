@@ -36,4 +36,4 @@ source wherever the app is offered.
 | Opens after the macOS warning, as the guide says | **Done on one Mac** (2026-12-27). The owner downloaded it from the draft page with Chrome, went through **Open Anyway**, and it runs with the diary whole. Not tried: a second Mac, or someone new |
 | No folder names of the builder's Mac inside | **Done.** The build stops if it finds any |
 | Files on GitHub as a draft, seen only by the owner | **Done**, with the owner's yes (2026-12-27) |
-| Owner's yes to make the page public | **not given yet** |
+| Owner's yes to make the page public | **Done** (2026-12-27) |
