@@ -11,7 +11,8 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   feel like an application, and hard to install. All three were rebuilt the same
   day: a real Mac window, one question at a time when adding a video, and one
   file to download with everything inside ([how to start](../docs/START.md)).
-  The owner has not tried the new version yet. Their own test video will show
+  The owner downloaded it from a hidden draft page and opened it the same day;
+  their full try of the app is still to come. Their own test video will show
   their own car coming and going, so that no strangers are filmed.
 - **Gate 1: yes.** The faster chip gives the same answers with no heat warning
   ([result](../docs/FAST_CHIP_RESULT.md)).
