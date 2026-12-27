@@ -5,12 +5,18 @@ small warehouses as the first customer.** 12 working days
 of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 11–15 January. Cost: ₹0.
 
-## Where we are (updated 2026-12-26)
+## Where we are (updated 2026-12-27)
 
+- **First words from the owner on the app (27 December):** hard to use, did not
+  feel like an application, and hard to install. All three were rebuilt the same
+  day: a real Mac window, one question at a time when adding a video, and one
+  file to download with everything inside ([how to start](../docs/START.md)).
+  The owner has not tried the new version yet. Their own test video will show
+  their own car coming and going, so that no strangers are filmed.
 - **Gate 1: yes.** The faster chip gives the same answers with no heat warning
   ([result](../docs/FAST_CHIP_RESULT.md)).
 - **Built early:** D1 to D7, so the app already goes from video to diary,
-  alerts and daily report. The owner has not tried it yet.
+  alerts and daily report.
 - **D8 built:** logins, a list of who opened what, auto-delete, blurred heads
   and a wall notice ([what it does and where it stops](../docs/PRIVACY.md)).
 - **R2, first answer:** an enlarged look follows far more small people (49%

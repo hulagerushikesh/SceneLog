@@ -17,23 +17,26 @@ kept in a folder next to the memory file.
 from __future__ import annotations
 
 import csv
+import fcntl
 import io
 import json
+import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import access
 from .access import Door, note
 from .keep import Cleaner, Folders, checked, chosen, due, says
 from .runner import Runner, already_read
-from .setup import SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
+from .setup import VIDEO, SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
 from .stream import address, one_picture
 from .watcher import Watcher
@@ -42,6 +45,7 @@ PAGE = Path(__file__).with_name("app_page.html")
 HOSTS = {"localhost", "127.0.0.1", "[::1]"}
 MEDIA = re.compile(r"^/media/(\d+)/(start|end)\.(jpg|mp4)$")
 MAX_BODY = 64 * 1024
+ROOM_LEFT = 2_000_000_000  # bytes of disk a new video must leave free
 CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 
 
@@ -165,9 +169,48 @@ class Setup:
         self.folder, self.views, self.stills, self.detector_path = Path(folder), Path(views), Path(stills), detector_path
         for d in (self.folder, self.views, self.stills):
             d.mkdir(parents=True, exist_ok=True)
+        for p in self.folder.glob(".adding-*"):  # half a video, from when SceneLog was closed meanwhile
+            p.unlink()
         self._detector = None
         self._lock = threading.Lock()
         self._live: tuple[str, str, object, Path] | None = None  # (number, address, picture, still) being drawn on
+
+    def take(self, name: str, changed_ms: float, size: int, read) -> str:
+        """Copy a video chosen on the page into the folder, and say under which name it is there.
+        The file's own date goes along, so the same video chosen twice is kept once."""
+        name = re.sub(r"[/\\:\x00-\x1f]", "-", name).lstrip(". ")[-120:]
+        if Path(name).suffix.lower() not in VIDEO:
+            raise Problem(400, "That is not a video SceneLog can read. Choose a file that ends in .mov or .mp4")
+        if size <= 0:
+            raise Problem(400, "That file is empty")
+        stem, suffix, changed = Path(name).stem, Path(name).suffix, int(changed_ms) * 1_000_000
+        for i in range(1, 1000):
+            to = self.folder / (f"{stem} {i}{suffix}" if i > 1 else name)
+            if not to.exists():
+                break
+            if to.stat().st_size == size and abs(to.stat().st_mtime_ns - changed) < 2_000_000_000:
+                return to.name  # it is here already
+        if shutil.disk_usage(self.folder).free - size < ROOM_LEFT:
+            raise Problem(507, f"There is not enough free space on this Mac. This video needs {(size + ROOM_LEFT) / 1e9:.0f} GB")
+        part = self.folder / f".adding-{secrets.token_hex(8)}"
+        try:
+            with open(part, "wb") as f:
+                left = size
+                while left:
+                    data = read(min(left, 1 << 20))
+                    if not data:
+                        raise Problem(400, "The video did not arrive in full. Choose it again")
+                    f.write(data)
+                    left -= len(data)
+            os.utime(part, ns=(changed, changed))
+            try:
+                facts_of(part)
+            except Exception as e:  # noqa: BLE001 - whatever the reason, it is of no use here
+                raise Problem(400, "This file cannot be read as a video. Try another one") from e
+            os.replace(part, to)
+        finally:
+            part.unlink(missing_ok=True)
+        return to.name
 
     def _blurred_still(self, rgb, out: Path) -> None:
         import cv2
@@ -336,8 +379,16 @@ def add(store: Store, d: dict, who: str) -> int:
 
 OPEN = {"/", "/api/me", "/api/first", "/api/sign-in"}  # what works before signing in
 MANAGER = {"/setup/still.jpg", "/api/videos", "/api/setup", "/api/job", "/api/mute", "/api/open-folder", "/api/privacy", "/api/keep",
-           "/api/people", "/api/people/remove", "/api/notice", "/api/live/look", "/api/live/do"}
+           "/api/people", "/api/people/remove", "/api/notice", "/api/live/look", "/api/live/do", "/api/add-video"}
 BY_ITSELF = {"/api/jobs", "/api/live"}  # what the page asks for without anyone touching it
+
+
+def latest_picture(store: Store, camera: dict) -> int | None:
+    """A diary line of the camera's newest day whose picture can stand for the camera."""
+    if not camera["days"]:
+        return None
+    newest = max(d["date"] for d in camera["days"])
+    return next((e["id"] for e in day(store, camera["name"], newest)["entries"] if e["picture"] and not e["removed"]), None)
 
 
 def notice_of(d: dict) -> dict:
@@ -439,7 +490,7 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 return self._json({"people": access.people(store), "keep": keep, "trouble": cleaner.trouble, "notice": store.setting("notice"),
                                    "opened": access.opened(store, int(q["before"]) if "before" in q else None)})
             if url.path == "/api/cameras":
-                return self._json([{"name": c["name"], "days": c["days"], "places": [
+                return self._json([{"name": c["name"], "days": c["days"], "picture": latest_picture(store, c), "places": [
                     {"name": p["name"], "type": p["type"]} for p in c["scene"].get("places", [])],
                     "rules": [r["name"] for r in c["scene"].get("rules", [])],
                     "drawing": {k: c["scene"].get(k) for k in ("size", "places", "rules")}} for c in store.cameras()])
@@ -484,6 +535,10 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             if self.headers.get("X-SceneLog") != "1":
                 raise Problem(403, "Changes can only be made from the SceneLog page")
             size = int(self.headers.get("Content-Length") or 0)
+            if self.path == "/api/add-video":  # the file itself, straight to disk; what is done with it is noted when it is set up
+                self.close_connection = True
+                return self._json({"video": setup.take(unquote(self.headers.get("X-Name", "")), float(self.headers.get("X-Changed") or 0),
+                                                       size, self.rfile.read)})
             if size > MAX_BODY:
                 raise Problem(413, "Too much text")
             body = json.loads(self.rfile.read(size) or b"{}")
@@ -622,11 +677,14 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
 class AppServer(ThreadingHTTPServer):
     daemon_threads = True
     helpers: tuple = ()  # what works in the background while the app is open
+    only = None  # held while this memory file is in use
 
     def server_close(self):
         for h in self.helpers:
             h.close()
         super().server_close()
+        if self.only:
+            self.only.close()
 
 
 def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
@@ -635,6 +693,12 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
     (``scripts/live_camera.py``); without them the app only shows the diary."""
     store_path = Path(store_path)
     store_path.parent.mkdir(parents=True, exist_ok=True)
+    only = open(store_path.with_suffix(".lock"), "w")  # noqa: SIM115 - held until the app closes
+    try:
+        fcntl.flock(only, fcntl.LOCK_EX | fcntl.LOCK_NB)  # two apps must never read the same video
+    except OSError:
+        only.close()
+        raise
     Store(store_path).close()  # made now if new, and refused now if from another version
     folders = Folders.beside(store_path)
     pictures = Pictures(folders.pictures, detector)
@@ -646,6 +710,7 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
         if d.exists():
             d.chmod(0o700)  # no other account on the laptop can look in
     server = AppServer(("127.0.0.1", port), make_handler(store_path, pictures, setup, runner, Door(), cleaner, watcher))
+    server.only = only
     server.helpers = tuple(h for h in (cleaner, runner, watcher) if h)
     for h in server.helpers:  # only once the address is ours, so two apps never read the same video
         h.start()

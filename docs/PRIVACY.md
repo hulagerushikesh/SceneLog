@@ -19,8 +19,8 @@ anywhere else is never deleted; SceneLog forgets where it is and removes its
 own pictures of it. A video that has not been read yet, or that lies in the
 folder without being added, is not deleted.
 
-A forgotten password is set again by double-clicking `Forgot password` in the
-SceneLog folder. The list shows that this was done.
+A forgotten password is set again from the app's own menu (SceneLog, Forgot
+Password), or by double-clicking `Forgot password` in the project folder. The list shows that this was done.
 
 ## A live camera
 

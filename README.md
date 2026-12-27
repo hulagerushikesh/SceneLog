@@ -4,10 +4,9 @@ SceneLog turns fixed-camera video into a plain-language timeline of events,
 such as "14:02, a white van stopped at the gate". It runs on an 8 GB MacBook
 Air M2 with no GPU and no paid services.
 
-**The app (in progress, [two-week plan](planning/TWO_WEEK_PLAN.md)).** On a Mac
-with an Apple chip, double-click `SceneLog.command`; the first time it says what
-it needs, asks, and sets itself up ([how to start](docs/START.md)). Add a video, draw a loading bay or a gate on
-a still, and SceneLog reads the video by itself, with pause and carry on. You
+**The app (in progress, [two-week plan](planning/TWO_WEEK_PLAN.md)).** An
+ordinary Mac app with its own window and everything it needs inside, for Macs with an Apple chip
+([how to start](docs/START.md)). Choose a video, mark a loading bay or a gate on its picture, and SceneLog reads the video by itself, with pause and carry on. You
 get a diary you can search by time, a clip behind every line, "fix this" for
 wrong lines (SceneLog's own version is kept beside yours), alerts, and a
 one-page daily report with a spreadsheet. Everyone signs in with their own

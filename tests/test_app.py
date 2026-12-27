@@ -1,4 +1,5 @@
 import http.client
+import io
 import json
 import threading
 
@@ -167,7 +168,7 @@ def test_only_a_manager_changes_cameras_people_and_privacy(app):
     assert app("GET", DAY)[0].status == 200
     for url in ("/api/privacy", "/api/videos", "/setup/still.jpg?video=a.mov"):
         assert app("GET", url)[0].status == 403, url
-    for url in ("/api/people", "/api/people/remove", "/api/keep", "/api/notice", "/api/setup", "/api/job", "/api/open-folder"):
+    for url in ("/api/people", "/api/people/remove", "/api/keep", "/api/notice", "/api/setup", "/api/job", "/api/open-folder", "/api/add-video"):
         assert app("POST", url, {}, **MINE)[0].status == 403, url
     e = app("GET", DAY)[1]["entries"][0]
     app("POST", "/api/fix", {"entry": e["id"], "changes": {"end_s": 37060.0}}, **MINE)
@@ -290,3 +291,44 @@ def test_alerts_like_one_can_be_hidden_and_shown_again_by_a_manager(app):
     app("POST", "/api/people", {"name": "Ravi", "password": OTHER}, **MINE)
     app("POST", "/api/sign-in", {"name": "Ravi", "password": OTHER}, **MINE)
     assert app("POST", "/api/mute", {"alert": a["id"], "hide": True}, **MINE)[0].status == 403
+
+
+def test_a_chosen_video_is_copied_once_under_its_own_name(tmp_path, monkeypatch):
+    from scenelog import app as appmod
+    monkeypatch.setattr(appmod, "facts_of", lambda p: None)
+    up = appmod.Setup(tmp_path / "in", tmp_path / "views", tmp_path / "stills", None)
+
+    def take(name, data, changed=1_700_000_000_000, size=None):
+        return up.take(name, changed, size or len(data), io.BytesIO(data).read)
+
+    assert take("IMG_1.MOV", b"one") == "IMG_1.MOV" and take("IMG_1.MOV", b"one") == "IMG_1.MOV"
+    assert take("IMG_1.MOV", b"another") == "IMG_1 2.MOV"  # a different video of the same name is kept beside it
+    assert take("../../out.mov", b"x") == "-..-out.mov"  # it cannot leave the folder
+    assert int((tmp_path / "in/IMG_1.MOV").stat().st_mtime) == 1_700_000_000
+    for name, data, size in (("notes.txt", b"x", None), ("half.mov", b"half", 99)):
+        with pytest.raises(appmod.Problem):
+            take(name, data, size=size)
+    monkeypatch.setattr(appmod, "facts_of", lambda p: 1 / 0)
+    with pytest.raises(appmod.Problem, match="cannot be read"):
+        take("bad.mov", b"bad")
+    monkeypatch.setattr(appmod.shutil, "disk_usage", lambda p: type("D", (), {"free": 10})())
+    with pytest.raises(appmod.Problem, match="free space"):
+        take("big.mov", b"big")
+    assert sorted(p.name for p in (tmp_path / "in").iterdir()) == ["-..-out.mov", "IMG_1 2.MOV", "IMG_1.MOV"]
+
+
+def test_half_a_video_from_last_time_is_cleared_away(tmp_path):
+    from scenelog import app as appmod
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in/.adding-1234").write_bytes(b"half")
+    appmod.Setup(tmp_path / "in", tmp_path / "views", tmp_path / "stills", None)
+    assert not list((tmp_path / "in").iterdir())
+
+
+def test_a_second_app_on_the_same_diary_is_refused(tmp_path):
+    path = tmp_path / "scenelog.db"
+    first = make_server(path, 0)
+    with pytest.raises(OSError):
+        make_server(path, 0)
+    first.server_close()
+    make_server(path, 0).server_close()

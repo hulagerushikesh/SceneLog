@@ -37,3 +37,6 @@ __pycache__/
 # Private career drafts and local tool config
 planning/CAREER_DRAFTS.md
 .claude/
+
+# The built Mac app
+dist/

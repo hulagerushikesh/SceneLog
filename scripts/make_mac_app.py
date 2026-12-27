@@ -1,0 +1,172 @@
+"""Build SceneLog as an ordinary Mac app, with everything it needs inside.
+
+Makes ``dist/SceneLog.app`` and ``dist/SceneLog.dmg`` (open it, drag SceneLog
+onto Applications, done). Whoever gets it needs no Python, no commands and no
+further downloads. Nothing is fetched while building either: the packages come
+from this project's own ``.venv``, where they are checked against
+``requirements.txt``, the detector file from where the app finds it, and Python
+from a copy that can be moved (python-build-standalone, which ``uv python
+install 3.12`` keeps under ``~/.local/share/uv/python``).
+
+The app is signed for this Mac only. On another Mac, macOS asks once for "Open
+Anyway" (docs/START.md) until it is signed with an Apple developer account.
+
+Usage::
+
+    .venv/bin/python -I scripts/make_mac_app.py
+"""
+from __future__ import annotations
+
+import argparse
+import plistlib
+import shutil
+import subprocess
+import sys
+from importlib.metadata import distribution
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from scenelog.files import DETECTOR, detector_file, is_detector  # noqa: E402
+
+VERSION = "0.1"
+MACOS = "15.0"
+FOR_TESTS = {"pytest", "pluggy", "iniconfig", "pygments"}  # in requirements.txt, but not needed to run the app
+SCRIPTS = ("app.py", "phone_run.py", "live_camera.py", "gate_side.py", "scene_run.py")
+NOT_NEEDED = ("test", "idlelib", "tkinter", "turtledemo", "turtle.py", "ensurepip", "lib2to3", "pydoc_data", "config-3.12-darwin",
+              "site-packages", "__pycache__")
+FFMPEG = """SceneLog comes with a separate program, ffmpeg, which reads and writes the video files.
+It is free software under the GNU General Public License, version 2 or later. Its source code:
+https://ffmpeg.org/download.html (the version is shown by running the program with -version).
+SceneLog's own code, under the MIT licence: https://github.com/hulagerushikesh/SceneLog
+"""
+
+
+def run(*cmd) -> None:
+    subprocess.run([str(c) for c in cmd], check=True)
+
+
+def icon(to: Path, work: Path) -> None:
+    """A camera's eye above three diary lines."""
+    from PIL import Image, ImageDraw
+
+    n = 2048
+    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((200, 200, 1848, 1848), 370, fill="#14577f")
+    for r, colour in ((320, "#fcfdfd"), (200, "#14577f"), (100, "#fcfdfd")):
+        d.ellipse((1024 - r, 740 - r, 1024 + r, 740 + r), fill=colour)
+    for y, x in ((1200, 1500), (1360, 1500), (1520, 1180)):
+        d.rounded_rectangle((548, y, x, y + 72), 36, fill="#dceaf3")
+    folder = work / "SceneLog.iconset"
+    folder.mkdir()
+    for s in (16, 32, 128, 256, 512):
+        im.resize((s, s), Image.LANCZOS).save(folder / f"icon_{s}x{s}.png")
+        im.resize((2 * s, 2 * s), Image.LANCZOS).save(folder / f"icon_{s}x{s}@2x.png")
+    run("iconutil", "-c", "icns", folder, "-o", to)
+
+
+def wanted() -> list[tuple[str, str]]:
+    lines = [t.strip() for t in (ROOT / "requirements.txt").read_text().splitlines()]
+    pairs = [tuple(t.split("==")) for t in lines if t and not t.startswith("#")]
+    return [(name, version) for name, version in pairs if name not in FOR_TESTS]
+
+
+def packages(to: Path) -> None:
+    to.mkdir()
+    for name, version in wanted():
+        d = distribution(name)
+        if d.version != version:
+            raise SystemExit(f"{name} is {d.version} here, but requirements.txt says {version}")
+        base = Path(d.locate_file("")).resolve()
+        for f in d.files or []:
+            src = Path(d.locate_file(f)).resolve()
+            if not src.is_relative_to(base) or "__pycache__" in f.parts:
+                continue  # its commands, and what Python makes again
+            out = to / src.relative_to(base)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, out)
+
+
+def build(python: Path, dist: Path) -> Path:
+    detector = detector_file(ROOT)
+    if not is_detector(detector):
+        raise SystemExit("The detector file is missing or is not the tested one. Open SceneLog.command once to get it.")
+    if not (python / "bin/python3.12").exists():
+        raise SystemExit(f"There is no Python 3.12 that can be moved in {python}. Get one with: uv python install 3.12")
+    work = dist / "work"
+    app = dist / "SceneLog.app"
+    for old in (work, app):
+        shutil.rmtree(old, ignore_errors=True)
+    inside = app / "Contents"
+    resources = inside / "Resources"
+    for d in (work, inside / "MacOS", resources):
+        d.mkdir(parents=True)
+
+    run("swiftc", "-O", "-parse-as-library", "-target", f"arm64-apple-macos{MACOS}", ROOT / "mac/SceneLog.swift", "-o", inside / "MacOS/SceneLog")
+    icon(resources / "SceneLog.icns", work)
+    (inside / "Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleName": "SceneLog", "CFBundleDisplayName": "SceneLog", "CFBundleIdentifier": "io.github.hulagerushikesh.scenelog",
+        "CFBundleExecutable": "SceneLog", "CFBundleIconFile": "SceneLog", "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": VERSION, "CFBundleVersion": VERSION, "LSMinimumSystemVersion": MACOS,
+        "LSApplicationCategoryType": "public.app-category.utilities", "NSHighResolutionCapable": True,
+        "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
+        "NSLocalNetworkUsageDescription": "SceneLog reaches your cameras on this network when you connect a live camera.",
+        "NSHumanReadableCopyright": "MIT licence. Everything stays on this Mac."}))
+
+    code = resources / "app"
+    shutil.copytree(ROOT / "src/scenelog", code / "src/scenelog", ignore=shutil.ignore_patterns("__pycache__"))
+    (code / "scripts").mkdir()
+    for s in SCRIPTS:
+        shutil.copy2(ROOT / "scripts" / s, code / "scripts" / s)
+    (code / DETECTOR).parent.mkdir(parents=True)
+    shutil.copy2(detector, code / DETECTOR)
+
+    py, lib = resources / "python", resources / "python/lib/python3.12"
+    (py / "bin").mkdir(parents=True)
+    shutil.copy2(python / "bin/python3.12", py / "bin/python3.12")
+    shutil.copytree(python / "lib/python3.12", lib, symlinks=True, ignore=shutil.ignore_patterns(*NOT_NEEDED))
+    shutil.copy2(python / "lib/libpython3.12.dylib", py / "lib/libpython3.12.dylib")
+    packages(lib / "site-packages")
+    (resources / "Licences").mkdir()
+    shutil.copy2(ROOT / "LICENSE", resources / "Licences/SceneLog.txt")
+    shutil.copy2(python / "lib/python3.12/LICENSE.txt", resources / "Licences/Python.txt")
+    (resources / "Licences/ffmpeg.txt").write_text(FFMPEG)
+
+    # made now and never checked again, so running the app changes nothing in it and its signature stays right
+    run(py / "bin/python3.12", "-I", "-m", "compileall", "-q", "-j", "4", "--invalidation-mode", "unchecked-hash", lib, code)
+    run("codesign", "--force", "--sign", "-", app)
+    run("codesign", "--verify", "--strict", app)
+    shutil.rmtree(work)
+    return app
+
+
+def disk_image(app: Path) -> Path:
+    """The file people download: SceneLog beside a link to Applications."""
+    dmg, folder = app.with_name("SceneLog.dmg"), app.with_name("image")
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    run("cp", "-Rc", app, folder / app.name)  # shares the disk space with the app
+    (folder / "Applications").symlink_to("/Applications")
+    run("hdiutil", "create", "-quiet", "-ov", "-volname", "SceneLog", "-srcfolder", folder, "-format", "ULFO", dmg)
+    shutil.rmtree(folder)
+    return dmg
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--python", type=Path, help="the folder of a Python 3.12 that can be moved")
+    ap.add_argument("--out", type=Path, default=ROOT / "dist")
+    args = ap.parse_args()
+    kept = sorted((Path.home() / ".local/share/uv/python").glob("cpython-3.12.*-macos-aarch64-none"))
+    python = args.python or (kept[-1] if kept else Path("no-python"))
+    app = build(python, args.out)
+    dmg = disk_image(app)
+    size = sum(f.stat().st_size for f in app.rglob("*") if f.is_file() and not f.is_symlink())
+    print(f"{app}  {size / 1e6:.0f} MB\n{dmg}  {dmg.stat().st_size / 1e6:.0f} MB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

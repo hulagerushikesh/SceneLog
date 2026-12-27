@@ -32,13 +32,32 @@ Best with a phone video of 5 to 10 minutes: phone held still by something, on
 its side, looking at a place where vehicles stop. It takes 2 to 3 minutes to
 read.
 
-1. Double-click `SceneLog`, and make your login.
+1. Open `SceneLog` from Applications, and sign in.
 2. Follow "Your first diary" in [the guide](START.md).
 3. Answer from the diary: when did a vehicle come, and when did it leave?
 4. Write down every place where you stopped to think.
 
 Three old test cameras from 2018 are in the owner's copy. They can be ignored;
 the app opens on the newest day.
+
+## Rebuilt the day after (27 December)
+
+The owner's first words on the app were that it was hard to use, did not look
+like an application, and was hard to install. What changed:
+
+| Before | Now |
+|---|---|
+| A page in the browser and a window full of text | One Mac window with its own icon |
+| Put the video in a folder, then press Look again | Press **Choose a video**, or drop it on the window |
+| Everything about a new camera on one long page | Four short steps with one question each |
+| The app opened on a diary full of boxes to fill in | It opens on pictures of your cameras |
+| Times like 15:53:42, and three time boxes | 3:53 pm, and one choice: the whole day, around a time, or between two times |
+| Python, a ZIP and a 120 MB fetch on first use | One file to download, with everything inside |
+
+Checked by the builder on practice copies: a video from choosing to diary, a
+changed drawing, a corrected event, clips, printing, the spreadsheet, a
+forgotten password, and a 2.6 GB video copied in under 4 seconds. Not checked:
+a second Mac, a real camera in the new screens, and a new person.
 
 ## Limits
 
