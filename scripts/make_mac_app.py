@@ -173,8 +173,18 @@ def build(python: Path, tool: Path, dist: Path) -> Path:
     packages(lib / "site-packages")
     licences(resources / "Licences", python, lib / "site-packages", tool)
 
+    # Python notes the folder it came from in two places; whoever gets the app has no use for this Mac's folder names
+    dylib, notes = py / "lib/libpython3.12.dylib", lib / "_sysconfigdata__darwin_darwin.py"
+    run("install_name_tool", "-id", "@rpath/libpython3.12.dylib", dylib)
+    run("codesign", "--force", "--sign", "-", dylib)
+    notes.write_text(notes.read_text().replace(str(python), "/python"))
     # made now and never checked again, so running the app changes nothing in it and its signature stays right
-    run(py / "bin/python3.12", "-I", "-m", "compileall", "-q", "-j", "4", "--invalidation-mode", "unchecked-hash", lib, code)
+    run(py / "bin/python3.12", "-I", "-B", "-m", "compileall", "-f", "-q", "-j", "4", "--invalidation-mode", "unchecked-hash",
+        "-s", app, "-p", "/SceneLog.app", lib, code)
+    home = str(Path.home()).encode()
+    told = [f for f in app.rglob("*") if f.is_file() and home in f.read_bytes()]
+    if told:
+        raise SystemExit(f"These files in the app name this Mac's home folder: {told[:5]}")
     run("codesign", "--force", "--sign", "-", app)
     run("codesign", "--verify", "--strict", app)
     shutil.rmtree(work)
