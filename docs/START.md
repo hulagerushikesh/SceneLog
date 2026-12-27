@@ -50,6 +50,7 @@ the menu at the top stops it. A video that was being read carries on next time.
 
 | What you see | What to do |
 |---|---|
+| The icon only bounces and no window comes | macOS is still at its security check. Look for a window asking for your fingerprint or password, perhaps behind other windows, and answer it. If there is none, right-click the icon, press **Force Quit**, restart the Mac, and open SceneLog again |
 | "SceneLog is already open" | It is open in another window or browser page. Close that one first |
 | A camera you no longer need | **Settings, Your cameras, Remove**. Its diary goes too |
 | "SceneLog stopped" | Open it again. It carries on where it was |
