@@ -11,14 +11,17 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   feel like an application, and hard to install. All three were rebuilt the same
   day: a real Mac window, one question at a time when adding a video, and one
   file to download with everything inside ([how to start](../docs/START.md)).
-  The owner downloaded it from a hidden draft page and opened it the same day;
-  their full try of the app is still to come. Their own test video will show
+  The owner downloaded it, tried it on their Mac the same day and did not get
+  stuck. **Two wishes before friends get it, both built the same evening:** no
+  login for now (it comes back near the end), and better screens: light and
+  dark, a strip that shows the whole day, pictures first, and an example video
+  to try. Nobody new has used them yet. Their own test video will show
   their own car coming and going, so that no strangers are filmed.
 - **Gate 1: yes.** The faster chip gives the same answers with no heat warning
   ([result](../docs/FAST_CHIP_RESULT.md)).
 - **Built early:** D1 to D7, so the app already goes from video to diary,
   alerts and daily report.
-- **D8 built:** logins, a list of who opened what, auto-delete, blurred heads
+- **D8 built (the login is switched off for now):** logins, a list of who opened what, auto-delete, blurred heads
   and a wall notice ([what it does and where it stops](../docs/PRIVACY.md)).
 - **R2, first answer:** an enlarged look follows far more small people (49%
   against 1%), but no way passed the rule fixed beforehand, so today's way

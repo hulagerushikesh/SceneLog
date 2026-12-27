@@ -7,7 +7,8 @@ from this project's own ``.venv``, where they are checked against
 ``requirements.txt``, the detector file from where the app finds it, Python
 from a copy that can be moved (python-build-standalone, which ``uv python
 install 3.12`` keeps under ``~/.local/share/uv/python``), and the video program
-from ``scripts/make_video_tool.py``.
+from ``scripts/make_video_tool.py``. The example video comes from
+``scripts/make_example.py``.
 
 Wherever ``SceneLog.dmg`` is offered, the source of the video program (the
 ``ffmpeg-*.tar.xz`` that is copied beside it) has to be offered too.
@@ -54,6 +55,9 @@ scripts/make_video_tool.py in SceneLog's code. You may replace either with your 
 
 The detector, YOLOX-S, is by Megvii (https://github.com/Megvii-BaseDetection/YOLOX), unchanged, under the
 Apache License 2.0 (YOLOX.txt).
+
+The example video (app/example) is from the MEVA dataset by Kitware Inc. and IARPA (https://mevadata.org), under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). It was shortened and made smaller, and heads were blurred.
 """
 
 
@@ -134,6 +138,8 @@ def build(python: Path, tool: Path, dist: Path) -> Path:
         raise SystemExit(f"There is no Python 3.12 that can be moved in {python}. Get one with: uv python install 3.12")
     if not (tool / "ffmpeg").exists():
         raise SystemExit(f"There is no video program in {tool}. Build it first: scripts/make_video_tool.py")
+    if not (ROOT / "example/example.json").exists():
+        raise SystemExit("There is no example video. Make it first: scripts/make_example.py")
     work = dist / "work"
     app = dist / "SceneLog.app"
     for old in (work, app):
@@ -161,6 +167,8 @@ def build(python: Path, tool: Path, dist: Path) -> Path:
         shutil.copy2(ROOT / "scripts" / s, code / "scripts" / s)
     (code / DETECTOR).parent.mkdir(parents=True)
     shutil.copy2(detector, code / DETECTOR)
+
+    shutil.copytree(ROOT / "example", code / "example")
 
     (code / "bin").mkdir()
     shutil.copy2(tool / "ffmpeg", code / "bin/ffmpeg")

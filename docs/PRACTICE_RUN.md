@@ -32,7 +32,7 @@ Best with a phone video of 5 to 10 minutes: phone held still by something, on
 its side, looking at a place where vehicles stop. It takes 2 to 3 minutes to
 read.
 
-1. Open `SceneLog` from Applications, and sign in.
+1. Open `SceneLog` from Applications.
 2. Follow "Your first diary" in [the guide](START.md).
 3. Answer from the diary: when did a vehicle come, and when did it leave?
 4. Write down every place where you stopped to think.

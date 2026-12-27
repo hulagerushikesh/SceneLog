@@ -7,9 +7,12 @@ outside site cannot point its own name here), a request the browser marks as
 coming from another site is refused, and anything that changes the diary must
 carry a header that only the app's own page sends.
 
-Nothing but the empty page opens without signing in (``scenelog.access``), and
-what each person opens or changes is written in a list. Old video and lines
-are deleted after the days the manager chose (``scenelog.keep``).
+There are two ways to open it. Without a login (how the app starts today), the
+page opens straight away, but only with the key in the address SceneLog itself
+opens: a new one each time, so another program or another account on this Mac
+cannot just ask. With ``login=True`` everyone signs in (``scenelog.access``),
+and what each person opens or changes is written in a list. Old video and lines
+are deleted after the days that were chosen (``scenelog.keep``).
 
 Pictures and clips are made when first asked for, with heads blurred, and
 kept in a folder next to the memory file.
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import csv
 import fcntl
+import hmac
 import io
 import json
 import os
@@ -33,8 +37,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import access
-from .access import Door, note
-from .keep import Cleaner, Folders, checked, chosen, due, says
+from .access import Door
+from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
 from .runner import Runner, already_read
 from .setup import VIDEO, SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
@@ -275,6 +279,14 @@ class Setup:
             scene["home_view"] = before["scene"]["home_view"]
         return store.add_job(store.camera(scene["camera"], scene), scene, str(path.resolve()), started.isoformat(sep=" "))
 
+    def example(self, store: Store, folder: Path) -> int:
+        """The video that comes with the app, with its drawing, put in line to be read like any other."""
+        d = json.loads((folder / "example.json").read_text())
+        src = folder / d["video"]
+        with open(src, "rb") as f:
+            d["video"] = self.take(src.name, src.stat().st_mtime * 1000, src.stat().st_size, f.read)
+        return self.save(store, d)
+
     def _keep_drawing(self, store: Store, body: dict, scene: dict, size: tuple[int, int], still) -> dict:
         """The scene under the camera's own name, with the alerts this screen does not offer and its home view."""
         import numpy as np
@@ -379,16 +391,23 @@ def add(store: Store, d: dict, who: str) -> int:
 
 OPEN = {"/", "/api/me", "/api/first", "/api/sign-in"}  # what works before signing in
 MANAGER = {"/setup/still.jpg", "/api/videos", "/api/setup", "/api/job", "/api/mute", "/api/open-folder", "/api/privacy", "/api/keep",
-           "/api/people", "/api/people/remove", "/api/notice", "/api/live/look", "/api/live/do", "/api/add-video"}
+           "/api/people", "/api/people/remove", "/api/notice", "/api/live/look", "/api/live/do", "/api/add-video",
+           "/api/camera/remove", "/api/example"}
+WITH_LOGIN = {"/api/first", "/api/sign-in", "/api/sign-out", "/api/password", "/api/people", "/api/people/remove"}
+YOU = {"name": "You", "manager": True}  # whoever has SceneLog open, when there is no login
 BY_ITSELF = {"/api/jobs", "/api/live"}  # what the page asks for without anyone touching it
 
 
-def latest_picture(store: Store, camera: dict) -> int | None:
-    """A diary line of the camera's newest day whose picture can stand for the camera."""
+def newest_day(store: Store, camera: dict) -> dict:
+    """The camera's newest day in short: what was watched, what was seen, and a line whose picture can stand for the camera."""
     if not camera["days"]:
-        return None
-    newest = max(d["date"] for d in camera["days"])
-    return next((e["id"] for e in day(store, camera["name"], newest)["entries"] if e["picture"] and not e["removed"]), None)
+        return {"picture": None, "newest": None}
+    d = day(store, camera["name"], max(d["date"] for d in camera["days"]))
+    entries = [e for e in d["entries"] if not e["removed"]]
+    return {"picture": next((e["id"] for e in entries if e["picture"]), None),
+            "newest": {"date": d["date"], "covered": d["covered"], "entries": [
+                {k: e[k] for k in ("kind", "what", "direction", "word", "place", "start_s", "end_s", "arrival_seen", "leaving_seen")}
+                | {"alert": bool(e["alerts"])} for e in entries]}}
 
 
 def notice_of(d: dict) -> dict:
@@ -407,7 +426,16 @@ def line_about(e: dict) -> str:
 
 
 def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Runner | None, door: Door, cleaner: Cleaner,
-                 watcher: Watcher | None = None):
+                 watcher: Watcher | None = None, key: str | None = None, example: Path | None = None):
+    """``key``: there is no login, and whoever brings this key is in. ``example``: a folder with a video to try."""
+    def note(*args, **more):  # a list of who opened what says nothing when nobody signs in
+        if key is None:
+            access.note(*args, **more)
+
+    def has_example(store: Store) -> bool:
+        return bool(example and (example / "example.json").exists()
+                    and not any(c["name"] == json.loads((example / "example.json").read_text())["camera"] for c in store.cameras()))
+
     class Handler(BaseHTTPRequestHandler):
         server_version, sys_version = "SceneLog", ""
 
@@ -437,6 +465,9 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             pairs = (c.strip().partition("=") for c in self.headers.get("Cookie", "").split(";"))
             return next((v for k, _, v in pairs if k == self._cookie()), None)
 
+        def _is_key(self, given: str | None) -> bool:
+            return key is not None and hmac.compare_digest((given or "").encode(), key.encode())
+
         def _signed_in(self, name: str, token: str):
             self._json({"name": name}, extra={"Set-Cookie": f"{self._cookie()}={token}; Path=/; HttpOnly; SameSite=Strict"})
 
@@ -451,9 +482,14 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 store = Store(store_path)
                 path = urlsplit(self.path).path
                 # the page asks for the progress of reading by itself, which must not keep it open for hours
-                self.person = door.who(store, self._token(), by_itself=path in BY_ITSELF)
+                if key is None:
+                    self.person = door.who(store, self._token(), by_itself=path in BY_ITSELF)
+                else:
+                    self.person = YOU if self._is_key(self._token()) else None
+                    if path in WITH_LOGIN:
+                        raise Problem(404, "There is no such page")
                 if path not in OPEN and self.person is None:
-                    raise Problem(401, "Sign in first")
+                    raise Problem(401, "Sign in first" if key is None else "Open SceneLog from its icon")
                 if path in MANAGER and not self.person["manager"]:
                     raise Problem(403, "Only a manager can do that")
                 work(store)
@@ -480,17 +516,20 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
         def _get(self, store: Store):
             url = urlsplit(self.path)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            if url.path == "/" and self._is_key(q.get("key")):  # kept in a cookie, and out of the address bar
+                return self._send(303, b"", "text/plain", {"Location": "/", "Set-Cookie": f"{self._cookie()}={key}; Path=/; HttpOnly; SameSite=Strict"})
             if url.path == "/":
                 return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             if url.path == "/api/me":
                 p = self.person
-                return self._json({"first": not access.anyone(store), "name": p and p["name"], "manager": bool(p and p["manager"])})
+                return self._json({"login": key is None, "first": key is None and not access.anyone(store), "name": p and p["name"],
+                                   "manager": bool(p and p["manager"]), "example": bool(p) and has_example(store)})
             if url.path == "/api/privacy":
                 keep = chosen(store)
                 return self._json({"people": access.people(store), "keep": keep, "trouble": cleaner.trouble, "notice": store.setting("notice"),
                                    "opened": access.opened(store, int(q["before"]) if "before" in q else None)})
             if url.path == "/api/cameras":
-                return self._json([{"name": c["name"], "days": c["days"], "picture": latest_picture(store, c), "places": [
+                return self._json([{"name": c["name"], "days": c["days"], **newest_day(store, c), "places": [
                     {"name": p["name"], "type": p["type"]} for p in c["scene"].get("places", [])],
                     "rules": [r["name"] for r in c["scene"].get("rules", [])],
                     "drawing": {k: c["scene"].get(k) for k in ("size", "places", "rules")}} for c in store.cameras()])
@@ -607,6 +646,14 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 job = setup.save(store, body)
                 note(store, me, "Added a video", f"{body['camera']}, {body['video']}", again=True)
                 return self._json({"ok": True, "job": job})
+            elif self.path == "/api/example":
+                if not has_example(store):
+                    raise Problem(404, "The example is not here, or it is already in SceneLog")
+                return self._json({"ok": True, "job": setup.example(store, example)})
+            elif self.path == "/api/camera/remove":
+                with pictures.lock:  # so no picture is being made of a video while it is deleted
+                    forget_camera(store, cleaner.folders, setup.views, body["camera"])
+                note(store, me, "Removed a camera", body["camera"], again=True)
             elif self.path == "/api/job":
                 return self._json(self._job(store, int(body["job"]), body["do"]))
             elif self.path == "/api/open-folder":
@@ -678,6 +725,7 @@ class AppServer(ThreadingHTTPServer):
     daemon_threads = True
     helpers: tuple = ()  # what works in the background while the app is open
     only = None  # held while this memory file is in use
+    page = ""
 
     def server_close(self):
         for h in self.helpers:
@@ -688,12 +736,14 @@ class AppServer(ThreadingHTTPServer):
 
 
 def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
-                script: Path | None = None, live_script: Path | None = None) -> AppServer:
+                script: Path | None = None, live_script: Path | None = None, login: bool = True,
+                example: Path | None = None) -> AppServer:
     """``script`` reads videos (``scripts/phone_run.py``) and ``live_script`` watches a live camera
-    (``scripts/live_camera.py``); without them the app only shows the diary."""
+    (``scripts/live_camera.py``); without them the app only shows the diary. The server's ``page`` is
+    the address to open; without a login it holds the key."""
     store_path = Path(store_path)
     store_path.parent.mkdir(parents=True, exist_ok=True)
-    only = open(store_path.with_suffix(".lock"), "w")  # noqa: SIM115 - held until the app closes
+    only = open(store_path.with_suffix(".lock"), "a+", opener=lambda p, how: os.open(p, how, 0o600))  # noqa: SIM115 - held until the app closes
     try:
         fcntl.flock(only, fcntl.LOCK_EX | fcntl.LOCK_NB)  # two apps must never read the same video
     except OSError:
@@ -709,8 +759,14 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
     for d in (folders.videos, folders.pictures, folders.work, store_path.with_suffix(".views")):
         if d.exists():
             d.chmod(0o700)  # no other account on the laptop can look in
-    server = AppServer(("127.0.0.1", port), make_handler(store_path, pictures, setup, runner, Door(), cleaner, watcher))
+    key = None if login else secrets.token_urlsafe(24)
+    server = AppServer(("127.0.0.1", port), make_handler(store_path, pictures, setup, runner, Door(), cleaner, watcher, key, example))
     server.only = only
+    server.page = f"http://localhost:{server.server_port}/" + (f"?key={key}" if key else "")
+    os.chmod(only.name, 0o600)
+    only.truncate(0)
+    only.write(server.page)  # so opening SceneLog twice shows the one that is open
+    only.flush()
     server.helpers = tuple(h for h in (cleaner, runner, watcher) if h)
     for h in server.helpers:  # only once the address is ours, so two apps never read the same video
         h.start()

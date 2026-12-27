@@ -32,8 +32,10 @@ source wherever the app is offered.
 |---|---|
 | No GPL program inside the app | **Done** (2026-12-27). SceneLog builds its own video program under the LGPL. It gave exactly the same pictures as the old one on 20 seconds from each of 16 videos of 9 kinds, and the saved test answers did not change |
 | Every part's licence text inside the app | **Done.** `Contents/Resources/Licences`, with a READ ME. Read with care, but not by a lawyer |
-| Works with nothing borrowed from the builder's Mac | **Done.** Login, video, drawing, reading, diary and clip, on an empty account folder |
+| Works with nothing borrowed from the builder's Mac | **Done.** Video, drawing, reading, diary and clip, on an empty account folder |
 | Opens after the macOS warning, as the guide says | **Done on one Mac** (2026-12-27). The owner downloaded it from the draft page with Chrome, went through **Open Anyway**, and it runs with the diary whole. Not tried: a second Mac, or someone new |
 | No folder names of the builder's Mac inside | **Done.** The build stops if it finds any |
 | Files on GitHub as a draft, seen only by the owner | **Done**, with the owner's yes (2026-12-27) |
 | Owner's yes to make the page public | **Done** (2026-12-27) |
+| **Next version:** no login, new screens, example video | Built and tried out of sight on practice copies (2026-12-27). **Waits for the owner's yes** to replace the public file |
+| Example video may go public | MEVA, CC BY 4.0, credited in the app and in its Licences folder. Heads are blurred in the file, checked by eye on 6 pictures only; people far away are tiny and some are not blurred |

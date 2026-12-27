@@ -9,7 +9,7 @@ nothing else to install, and no internet once you have it.
 ## Get the app
 
 1. On [the download page](https://github.com/hulagerushikesh/SceneLog/releases),
-   press **SceneLog.dmg** (about 160 MB). The other file there, `ffmpeg`, is
+   press **SceneLog.dmg** (about 180 MB). The other file there, `ffmpeg`, is
    source code for programmers; you do not need it.
 2. Open the downloaded file and drag **SceneLog** onto **Applications**.
 3. Open **SceneLog** from Applications. The first time, macOS refuses, because
@@ -18,7 +18,9 @@ nothing else to install, and no internet once you have it.
    to Bin**), open **System Settings, Privacy & Security**, scroll down, and
    press **Open Anyway** next to SceneLog. macOS asks once more, and for your
    Mac's password. This is needed once.
-4. **Make up a name and a password.** You use them each time you open SceneLog.
+
+SceneLog opens straight away; there is no login yet. **Try an example** on the
+first page reads a short video that comes with the app, in about a minute.
 
 ## Your first diary
 
@@ -26,7 +28,7 @@ nothing else to install, and no internet once you have it.
    **AirDrop**, and choose this Mac; it lands in Downloads. Android: use the
    cable, or Google Drive. **Not WhatsApp:** it makes the picture worse and
    loses the time the video was filmed.
-2. Press **Add your first video**, then **Choose a video**, or drop the video on
+2. Press **Add a video**, then **Choose a video**, or drop the video on
    the window. SceneLog makes its own copy.
 3. **Say what you want to know:** what goes in and out of a gate, or what stops
    in one spot, and for how long.
@@ -35,7 +37,8 @@ nothing else to install, and no internet once you have it.
 5. **Give the camera a name** and press **Start reading**. An hour of video takes
    about 16 minutes on an M2 MacBook Air. You can use the rest of SceneLog
    meanwhile, or close the window.
-6. Press **Open the diary**, then **Watch** next to anything to see it.
+6. Press **Open the diary**, then any picture to watch its clip. The strip at the
+   top is the whole day: click anywhere on it to see what happened then.
 
 **Drew it wrong?** On **Home**, press **Change the drawing**. The video is not
 read a second time, so the new diary is there in under a minute.
@@ -48,7 +51,7 @@ the menu at the top stops it. A video that was being read carries on next time.
 | What you see | What to do |
 |---|---|
 | "SceneLog is already open" | It is open in another window or browser page. Close that one first |
-| A forgotten password | In the menu at the top of the screen: **SceneLog, Forgot Password** |
+| A camera you no longer need | **Settings, Your cameras, Remove**. Its diary goes too |
 | "SceneLog stopped" | Open it again. It carries on where it was |
 
 **Where your things are:** the diary and the copies of your videos are in
@@ -62,4 +65,4 @@ For people who want the code. On
 then **Download ZIP**, open it, and double-click `SceneLog.command` in the
 folder. It needs Python 3.12 (it says where to get it), asks before it fetches
 about 120 MB, and opens in your browser. This way has its own diary, inside the
-folder, and `Forgot password` is a file there to double-click.
+folder.

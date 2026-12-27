@@ -3,7 +3,24 @@
 Part of [the two-week plan](../planning/TWO_WEEK_PLAN.md). What the app does
 to protect the people it films, and where that stops.
 
-## What it does
+## Who can open it today (27 December 2026)
+
+**There is no login for now.** The owner asked for the app to open straight away;
+the login comes back near the end. Until then:
+
+- **Whoever can use this Mac account can see the cameras in SceneLog.** Lock the
+  screen when you leave, and do not share the account.
+- **Other people on the network cannot open it,** nor can other accounts on the
+  same Mac or a web page in your browser. SceneLog answers only this Mac, and
+  only the page it opened itself, with a new secret key each time.
+- **There is no list of who opened what,** because nobody signs in. A login and
+  list made before stay in the diary file, unused.
+- Blurred heads, auto-delete and the wall notice work as before. **Settings, Your
+  cameras, Remove** deletes one camera with everything SceneLog kept of it.
+
+Started with `--login`, the app still works as the table below says.
+
+## What it does, with the login on
 
 | | How it works |
 |---|---|
@@ -19,13 +36,13 @@ anywhere else is never deleted; SceneLog forgets where it is and removes its
 own pictures of it. A video that has not been read yet, or that lies in the
 folder without being added, is not deleted.
 
-A forgotten password is set again from the app's own menu (SceneLog, Forgot
-Password), or by double-clicking `Forgot password` in the project folder. The list shows that this was done.
+A forgotten password is set again with `scripts/app.py --new-password`. The list
+shows that this was done.
 
 ## A live camera
 
-- **Only a manager** can add, start, stop or change one, and each of these is
-  in the list of who did what.
+- **With the login on, only a manager** can add, start, stop or change one, and
+  each of these is in the list of who did what.
 - **It records.** Watching keeps the camera's video on the laptop, roughly
   40 to 55 GB for 24 hours, until auto-delete removes it. Choose the number of
   days before leaving it on. With less than 10 GB free it goes on writing the
@@ -61,7 +78,7 @@ few pixels wide.
 
 ## Where it stops
 
-- **The login protects the app, not the laptop.** Whoever can use this
+- **Even with the login, only the app is protected, not the laptop.** Whoever can use this
   computer account can open the video files directly. Lock the screen, and turn
   on FileVault.
 - **Some heads are missed,** as the table shows. Do not publish a picture

@@ -135,3 +135,31 @@ def test_an_old_day_of_a_live_camera_goes_whole(place):
     keep.delete(s, f, NOW)
     assert not run.exists() and not (f.pictures / "a-0000_5_1-2-3-4.jpg").exists()
     assert {(o["what"], o["about"]) for o in access.opened(s)} >= {("Deleted old video and pictures", "Yard, 2026-12-26")}
+
+
+def test_removing_a_camera_leaves_others_and_your_own_files(place, tmp_path):
+    s, f, own, other = place
+    views = tmp_path / "views"
+    views.mkdir()
+    (views / "yard.npy").write_bytes(b"x")
+    s.camera("Yard", {"places": [], "home_view": str(views / "yard.npy")})
+    r = s.recording(s.camera("Gate", {"places": []}), "2026-12-24", 0.0, 60.0, [{"name": "a", "start_s": 0.0, "end_s": 60.0}])
+    s.save_entries(r, [{"place": "gate", "kind": "crossing", "start_s": 5.0, "end_s": 5.0}])
+    keep.forget_camera(s, f, views, "Yard")
+    assert not own.exists() and other.exists() and not (views / "yard.npy").exists() and not list(f.work.iterdir())
+    assert [p.name for p in f.pictures.iterdir()] == ["setup_IMG_1_123_60.jpg"]
+    assert [c["name"] for c in s.cameras()] == ["Gate"] and [e["camera"] for e in s.diary()] == ["Gate"]
+
+
+def test_a_camera_being_read_or_watched_is_not_removed(place, tmp_path):
+    s, f, own, _ = place
+    cam = s.camera("Yard", {"places": []})
+    job = s.add_job(cam, {}, str(own), "2026-12-24 00:00:00")
+    with pytest.raises(ValueError, match="still in line"):
+        keep.forget_camera(s, f, tmp_path, "Yard")
+    s.remove_job(job)
+    s.set_live(cam, "rtsp://pretend")
+    s.watch(cam, True)
+    with pytest.raises(ValueError, match="watching"):
+        keep.forget_camera(s, f, tmp_path, "Yard")
+    assert own.exists() and s.diary()

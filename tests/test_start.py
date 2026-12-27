@@ -100,7 +100,7 @@ def test_a_ready_copy_asks_nothing(tmp_path, monkeypatch, small_detector):
     start.get_ready(tmp_path / ".venv/bin/python")
 
 
-def test_the_double_click_files_can_run():
-    for name in ("SceneLog.command", "Forgot password.command"):
-        assert (ROOT / name).stat().st_mode & 0o111
-        assert subprocess.run(["/bin/sh", "-n", str(ROOT / name)]).returncode == 0
+def test_the_double_click_file_can_run():
+    name = "SceneLog.command"
+    assert (ROOT / name).stat().st_mode & 0o111
+    assert subprocess.run(["/bin/sh", "-n", str(ROOT / name)]).returncode == 0

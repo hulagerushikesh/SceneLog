@@ -59,17 +59,22 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         web.uiDelegate = self
         web.allowsMagnification = false
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1160, height: 800),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = practice ? "SceneLog, practice copy (not your diary)" : "SceneLog"
+        window.titlebarAppearsTransparent = true  // the page runs up to the top edge and leaves room for the buttons
+        window.titleVisibility = practice ? .visible : .hidden
+        window.backgroundColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(red: 0.086, green: 0.106, blue: 0.122, alpha: 1) : NSColor(red: 0.961, green: 0.969, blue: 0.973, alpha: 1) }
+        web.underPageBackgroundColor = window.backgroundColor
         window.contentView = web
-        window.contentMinSize = NSSize(width: 640, height: 480)
+        window.contentMinSize = NSSize(width: 800, height: 520)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
         window.center()
         window.setFrameAutosaveName("SceneLog")
         window.makeKeyAndOrderFront(nil)
         web.loadHTMLString("""
-            <meta charset=utf-8><body style="margin:0;height:100vh;display:grid;place-items:center;background:#f4f6f7;color:#4a565e;font:18px -apple-system">
+            <meta charset=utf-8><style>:root { color-scheme:light dark } body { margin:0; height:100vh; display:grid; place-items:center; background:light-dark(#f5f7f8, #161b1f); color:light-dark(#47555d, #b0bcc3); font:18px -apple-system }</style>
             <p>Opening SceneLog…</p>
             """, baseURL: nil)
     }
@@ -132,11 +137,13 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         }
     }
 
-    private var alreadyOpen = false
+    private var alreadyOpen = false, said = ""
 
     private func heard(_ text: String) {
         if text.contains("open already") { alreadyOpen = true; return }
-        guard page == nil, let at = text.range(of: #"http://localhost:\d+/"#, options: .regularExpression), let url = URL(string: String(text[at])) else { return }
+        if page != nil { return }
+        said += text  // the address, with the key that opens the page; it can arrive in two pieces
+        guard let at = said.range(of: #"http://localhost:\d+/\S*(?=\s)"#, options: .regularExpression), let url = URL(string: String(said[at])) else { return }
         page = url
         web.load(URLRequest(url: url))
     }
@@ -214,58 +221,6 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         printed = nil
     }
 
-    // MARK: a forgotten password
-
-    private func passwords(_ asked: [String: String]) -> [String: Any] {
-        let p = tool(["--new-password"]), input = Pipe(), out = Pipe()
-        p.standardInput = input
-        p.standardOutput = out
-        guard let body = try? JSONSerialization.data(withJSONObject: asked), (try? p.run()) != nil else { return [:] }
-        input.fileHandleForWriting.write(body)
-        try? input.fileHandleForWriting.close()
-        let said = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        return (try? JSONSerialization.jsonObject(with: said)) as? [String: Any] ?? [:]
-    }
-
-    @objc private func forgotPassword() {
-        let names = passwords([:])["names"] as? [String] ?? []
-        guard !names.isEmpty else {
-            let a = NSAlert()
-            a.messageText = "There is no login yet"
-            a.informativeText = "Make one in the SceneLog window."
-            a.runModal()
-            return
-        }
-        let who = NSPopUpButton(frame: .zero, pullsDown: false), new = NSSecureTextField(), again = NSSecureTextField()
-        who.addItems(withTitles: names)
-        new.placeholderString = "New password, at least 8 characters"
-        again.placeholderString = "The same again"
-        let form = NSStackView(views: [who, new, again])
-        form.orientation = .vertical
-        form.alignment = .leading
-        form.frame = NSRect(x: 0, y: 0, width: 280, height: 96)
-        for box in [new, again] { box.widthAnchor.constraint(equalToConstant: 280).isActive = true }
-        var trouble = "Choose the name and type a new password. The list of who did what will show this."
-        while true {
-            let a = NSAlert()
-            a.messageText = "Set a new password"
-            a.informativeText = trouble
-            a.accessoryView = form
-            a.addButton(withTitle: "Set Password")
-            a.addButton(withTitle: "Cancel")
-            a.window.initialFirstResponder = new
-            guard a.runModal() == .alertFirstButtonReturn else { return }
-            if new.stringValue != again.stringValue { trouble = "The two passwords were different. Try again."; continue }
-            let said = passwords(["name": who.titleOfSelectedItem ?? "", "password": new.stringValue])
-            if let problem = said["problem"] as? String { trouble = problem + "."; continue }
-            let done = NSAlert()
-            done.messageText = said["names"] == nil ? "The password could not be changed" : "The new password is set"
-            done.runModal()
-            return
-        }
-    }
-
     // MARK: menus
 
     private func makeMenu() {
@@ -285,7 +240,6 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         }
         menu("SceneLog", [
             item("About SceneLog", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
-            item("Forgot Password…", #selector(forgotPassword), to: self), .separator(),
             item("Hide SceneLog", #selector(NSApplication.hide(_:)), "h"), .separator(),
             item("Quit SceneLog", #selector(NSApplication.terminate(_:)), "q")])
         menu("Edit", [

@@ -84,8 +84,8 @@ def tidy_stills(folder: Path, older_s: float = 86400.0) -> None:
             p.unlink(missing_ok=True)
 
 
-def due(store: Store, keep: dict, folders: Folders, now: dt.datetime | None = None) -> dict:
-    """What would be deleted now under ``keep``, without deleting anything."""
+def due(store: Store, keep: dict, folders: Folders, now: dt.datetime | None = None, camera: str | None = None) -> dict:
+    """What would be deleted now under ``keep``, without deleting anything; with ``camera``, everything of that camera instead."""
     now = now or dt.datetime.now()
     busy = {j["video"] for j in store.jobs() if j["state"] in READING}
     old = lambda added, days: days is not None and dt.datetime.fromisoformat(added) <= now - dt.timedelta(days=days)  # noqa: E731
@@ -97,11 +97,11 @@ def due(store: Store, keep: dict, folders: Folders, now: dt.datetime | None = No
         with_video = [s for s in sources if isinstance(s, dict) and s.get("video")]
         if any(s["video"] in busy for s in with_video):
             continue
-        if with_video and old(r["added_at"], keep["video_days"]):
+        if with_video and (r["camera"] == camera if camera else old(r["added_at"], keep["video_days"])):
             video.append({"id": r["id"], "camera": r["camera"], "date": r["date"], "sources": sources})
         else:
             still_used |= {s["video"] for s in with_video}
-        if old(r["added_at"], keep["line_days"]):
+        if r["camera"] == camera if camera else old(r["added_at"], keep["line_days"]):
             lines.append({"id": r["id"], "camera": r["camera"], "date": r["date"], "lines": r["lines"]})
     files: dict[Path, None] = {}
     runs: dict[Path, None] = {}
@@ -153,6 +153,27 @@ def delete(store: Store, folders: Folders, now: dt.datetime | None = None) -> di
     for x in plan["lines"]:
         note(store, APP, "Deleted old diary lines", f"{x['camera']}, {x['date']}, {x['lines']} lines", again=True)
     return says(plan)
+
+
+def forget_camera(store: Store, folders: Folders, views: Path, name: str) -> None:
+    """Delete a camera with its diary, pictures and the copies of its videos in SceneLog's own folder."""
+    cam = store.db.execute("SELECT id, scene FROM cameras WHERE name = ?", (name,)).fetchone()
+    if cam is None:
+        raise ValueError("That camera is no longer in SceneLog")
+    if any(j["camera"] == name and j["state"] in READING for j in store.jobs()):
+        raise ValueError("A video of this camera is still in line. On Home, press Pause and then Do not read it, and try again")
+    if any(c["camera"] == name and c["watching"] for c in store.live()):
+        raise ValueError("SceneLog is watching this camera now. On Home, press Stop watching, and try again")
+    plan = due(store, chosen(store), folders, camera=name)
+    for f in plan["files"]:
+        f.unlink(missing_ok=True)
+    for d in plan["runs"]:
+        shutil.rmtree(d)
+    if view := _own_file(json.loads(cam["scene"]).get("home_view"), views):
+        view.unlink()
+    store.set_setting("muted", [m for m in store.muted() if m["camera"] != name])
+    with store.db:
+        store.db.execute("DELETE FROM cameras WHERE id = ?", (cam["id"],))  # its recordings, lines and clicks go with it
 
 
 class Cleaner:

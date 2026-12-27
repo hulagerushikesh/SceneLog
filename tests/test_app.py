@@ -148,8 +148,70 @@ def test_nothing_opens_without_signing_in(app):
     for url in ("/api/fix", "/api/click", "/api/setup", "/api/keep", "/api/people", "/api/sign-out"):
         assert app("POST", url, {}, **MINE, **out)[0].status == 401, url
     assert app("GET", "/", **out)[0].status == 200
-    assert app("GET", "/api/me", **out)[1] == {"first": False, "name": None, "manager": False}
+    assert app("GET", "/api/me", **out)[1] == {"login": True, "first": False, "name": None, "manager": False, "example": False}
     assert app("POST", "/api/first", {"name": "Eve", "password": OTHER}, **MINE, **out)[0].status == 400
+
+
+@pytest.fixture
+def open_app(tmp_path):
+    """The app as it starts today: no login, only the key in the address it prints."""
+    path = tmp_path / "scenelog.db"
+    s = Store(path)
+    for name in ("Yard", "Gate"):
+        s.save_entries(s.recording(s.camera(name, {"places": []}), "2026-12-24", 0.0, 3600.0, [{"name": "a", "start_s": 0.0, "end_s": 3600.0}]),
+                       [{"place": "bay", "kind": "visit", "start_s": 60.0, "end_s": 90.0, "arrival_seen": True, "leaving_seen": True}])
+    s.close()
+    server = make_server(path, 0, login=False)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def ask(method, url, body=None, **headers):
+        c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+        c.request(method, url, json.dumps(body) if body is not None else None, headers)
+        r = c.getresponse()
+        data = r.read()
+        return r, json.loads(data) if r.headers["Content-Type"] == "application/json" else data
+
+    ask.server, ask.path = server, path
+    yield ask
+    server.shutdown()
+    server.server_close()
+
+
+def test_without_a_login_the_address_scenelog_prints_opens_everything(open_app):
+    r, _ = open_app("GET", open_app.server.page.split(str(open_app.server.server_port))[1])
+    cookie = r.headers["Set-Cookie"]
+    assert (r.status, r.headers["Location"]) == (303, "/") and "HttpOnly" in cookie and "SameSite=Strict" in cookie
+    me = {"Cookie": cookie.split(";")[0]}
+    assert open_app("GET", "/api/me", **me)[1] == {"login": False, "first": False, "name": "You", "manager": True, "example": False}
+    cams = {c["name"]: c for c in open_app("GET", "/api/cameras", **me)[1]}
+    assert cams["Yard"]["newest"]["covered"] == [[0.0, 3600.0]] and [e["start_s"] for e in cams["Yard"]["newest"]["entries"]] == [60.0]
+    e = open_app("GET", DAY, **me)[1]["entries"][0]
+    open_app("POST", "/api/fix", {"entry": e["id"], "changes": {"end_s": 95.0}}, **MINE, **me)
+    assert open_app("GET", DAY, **me)[1]["entries"][0]["by"] == "You"
+    assert open_app("GET", "/api/privacy", **me)[1]["opened"] == []  # nobody signs in, so there is no list of who did what
+    for url in ("/api/people", "/api/first", "/api/sign-in", "/api/password"):
+        assert open_app("POST", url, {"name": "Eve", "password": OTHER}, **MINE, **me)[0].status == 404, url
+
+
+def test_without_a_login_nothing_opens_without_the_key(open_app):
+    name = open_app("GET", "/?key=" + open_app.server.page.split("key=")[1])[0].headers["Set-Cookie"].split("=")[0]
+    for cookie in ("", f"{name}=", f"{name}=guess", f"{name}=\u00e9"):
+        for url in (DAY, "/api/cameras", "/api/jobs", "/api/privacy", "/api/videos", "/media/1/start.jpg", "/setup/still.jpg?video=a.mov"):
+            assert open_app("GET", url, Cookie=cookie)[0].status == 401, url
+        for url in ("/api/fix", "/api/setup", "/api/keep", "/api/camera/remove", "/api/example", "/api/add-video"):
+            assert open_app("POST", url, {}, **MINE, Cookie=cookie)[0].status == 401, url
+    r, page = open_app("GET", "/?key=guess")
+    assert r.status == 200 and "Set-Cookie" not in r.headers
+    assert open_app("GET", "/api/me")[1]["name"] is None
+    lock = open_app.path.with_suffix(".lock")
+    assert lock.read_text() == open_app.server.page and lock.stat().st_mode & 0o077 == 0  # only this account can read the key
+
+
+def test_a_camera_can_be_removed(open_app):
+    me = {"Cookie": open_app("GET", "/?key=" + open_app.server.page.split("key=")[1])[0].headers["Set-Cookie"].split(";")[0]}
+    assert open_app("POST", "/api/camera/remove", {"camera": "Yard"}, **MINE, **me)[0].status == 200
+    assert [c["name"] for c in open_app("GET", "/api/cameras", **me)[1]] == ["Gate"]
+    assert open_app("POST", "/api/camera/remove", {"camera": "Yard"}, **MINE, **me)[0].status == 400
 
 
 def test_the_cookie_cannot_be_read_by_scripts_or_sent_by_other_sites(app):

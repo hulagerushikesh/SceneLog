@@ -40,3 +40,6 @@ planning/CAREER_DRAFTS.md
 
 # The built Mac app
 dist/
+
+# The example video that comes with the Mac app (scripts/make_example.py)
+example/
