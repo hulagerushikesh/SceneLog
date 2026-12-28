@@ -20,15 +20,20 @@ from .redact import boxes_from_tracks
 
 BEFORE_S, AFTER_S, CLIP_FPS, CLIP_W = 4.0, 6.0, 10, 960
 THUMB_W, MIN_W, ASPECT = 480, 560, 1.6
+NEAR_W, NEAR_MIN_W = 256, 96  # the close-up: only the vehicle or person itself
 # a Mac writes H.264 by itself, so the app needs no encoder of its own (the usual one is under the GPL)
 H264 = (["h264_videotoolbox", "-allow_sw", "1", "-q:v", "65"] if sys.platform == "darwin"
         else ["libx264", "-preset", "veryfast", "-crf", "26"])
 
 
-def context_box(box, fw, fh):
-    """The part of the picture around ``box``, wide enough to see where it is."""
+def context_box(box, fw, fh, near=False):
+    """The part of the picture around ``box``, wide enough to see where it is, or ``near``: little more than the box."""
     x1, y1, x2, y2 = box
-    w = min(max(MIN_W, (x2 - x1) * 2.2), fw, fh * ASPECT)
+    if near:  # the part of the box inside the picture, so one that is half out of view still fills the close-up
+        x1, x2, y1, y2 = max(0, x1), min(fw, x2), max(0, y1), min(fh, y2)
+        w = min(max(NEAR_MIN_W, (x2 - x1) * 1.2, (y2 - y1) * 1.2 * ASPECT), fw, fh * ASPECT)
+    else:
+        w = min(max(MIN_W, (x2 - x1) * 2.2), fw, fh * ASPECT)
     h = w / ASPECT
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
     left = min(max(0, cx - w / 2), fw - w)
@@ -80,16 +85,22 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: 
         raise SystemExit(f"ffmpeg failed for {path}")
 
 
+def near_path(path: Path) -> Path:
+    return path.with_name(path.stem + ".near.jpg")
+
+
 def write_thumb(cap, t: float, box, tracks, path: Path) -> bool:
-    """A picture of the moment ``t``, cut around ``box``; False when the frame cannot be read."""
+    """A picture of the moment ``t``, cut around ``box``, and a close-up beside it; False when the frame cannot be read."""
     cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000.0)
     ok, frame = cap.read()
     if not ok:
         return False
     frame = blurred(frame, _people(tracks, frame, t))
-    x1, y1, x2, y2 = context_box(box, frame.shape[1], frame.shape[0])
-    small = cv2.resize(frame[y1:y2, x1:x2], (THUMB_W, int(THUMB_W / ASPECT)), interpolation=cv2.INTER_AREA)
-    tmp = path.with_name(path.stem + ".part.jpg")
-    cv2.imwrite(str(tmp), small, [cv2.IMWRITE_JPEG_QUALITY, 82])
-    os.replace(tmp, path)
+    for out, width, near in ((near_path(path), NEAR_W, True), (path, THUMB_W, False)):
+        x1, y1, x2, y2 = context_box(box, frame.shape[1], frame.shape[0], near)
+        cut = frame[y1:y2, x1:x2]
+        small = cv2.resize(cut, (width, int(width / ASPECT)), interpolation=cv2.INTER_AREA if cut.shape[1] > width else cv2.INTER_CUBIC)
+        tmp = path.with_name(path.stem + ".part.jpg")
+        cv2.imwrite(str(tmp), small, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        os.replace(tmp, out)
     return True

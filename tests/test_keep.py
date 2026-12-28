@@ -17,7 +17,7 @@ def place(tmp_path):
         d.mkdir(parents=True)
     own, other = f.videos / "IMG_1.mov", tmp_path / "elsewhere/IMG_1_2.mov"
     dets = f.work / "video-1/dets.npz"
-    for p in (own, other, dets, f.pictures / "IMG_1_100_1-2-3-4.jpg", f.pictures / "IMG_1_100_1-2-3-4.mp4",
+    for p in (own, other, dets, f.pictures / "IMG_1_100_1-2-3-4.jpg", f.pictures / "IMG_1_100_1-2-3-4.near.jpg", f.pictures / "IMG_1_100_1-2-3-4.mp4",
               f.pictures / "IMG_1_2_100_1-2-3-4.jpg", f.pictures / "setup_IMG_1_123_60.jpg"):
         p.write_bytes(b"x" * 10)
     cam = s.camera("Yard", {"places": []})

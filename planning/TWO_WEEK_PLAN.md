@@ -79,17 +79,8 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 
 ### The days that are left
 
-Proposed on 28 December; the owner has not said yes yet.
-
-| When | Claude | Owner |
-|---|---|---|
-| Mon 28 to Wed 30 Dec | Go through every screen on localhost as a new person would, mistakes included, and fix what trips them | Share the download with two or three friends, and note where they stop |
-| Thu 31 Dec | Have the fixes ready on localhost | Try it there alone, 20 minutes |
-| Fri 1 Jan | Gate 3: write down who the first customer is | Three 15-minute talks done: warehouse, society, shop |
-| Sat 2 to Tue 5 Jan | Fix what friends and the owner found. R5 and R6, if the video has come | An hour of video of their own car coming and going, when it suits them |
-| Wed 6 Jan | Build the new Mac download, only after the owner's yes: SceneLog 0.1, or a list of what is missing | Second try, 20 minutes |
-| 7 to 10 Jan | Spare days, then the demo and a draft post | |
-| 11 to 15 Jan | | LinkedIn |
+A bigger plan, up to 23 January, is drafted in [the four-week
+plan](FOUR_WEEK_PLAN.md) and waits for the owner's yes.
 
 ## 1. The plan in one minute
 

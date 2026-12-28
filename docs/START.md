@@ -37,8 +37,10 @@ first page reads a short video that comes with the app, in about a minute.
 5. **Give the camera a name** and press **Start reading**. An hour of video takes
    about 16 minutes on an M2 MacBook Air. You can use the rest of SceneLog
    meanwhile, or close the window.
-6. Press **Open the diary**, then any picture to watch its clip. The strip at the
-   top is the whole day: click anywhere on it to see what happened then.
+6. Press **Open the diary**. It starts with the answer in one sentence, then what
+   is worth a look, then a close-up of everything that came and went. Press any
+   picture to watch its clip. The strip is the whole day: click anywhere on it to
+   see what happened then.
 
 **Drew it wrong?** On **Home**, press **Change the drawing**. The video is not
 read a second time, so the new diary is there in under a minute.

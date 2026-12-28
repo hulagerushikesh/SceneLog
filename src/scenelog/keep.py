@@ -73,7 +73,7 @@ def _own_run(dets: str | None, work: Path) -> Path | None:
 
 
 def _pictures_of(video: str, folder: Path) -> list[Path]:
-    name = re.compile(rf"{re.escape(Path(video).stem)}_\d+_[\d-]+\.(jpg|mp4)")
+    name = re.compile(rf"{re.escape(Path(video).stem)}_\d+_[\d-]+\.(near\.jpg|jpg|mp4)")
     return [p for p in folder.iterdir() if name.fullmatch(p.name)] if folder.is_dir() else []
 
 

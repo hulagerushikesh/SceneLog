@@ -47,7 +47,7 @@ from .watcher import Watcher
 
 PAGE = Path(__file__).with_name("app_page.html")
 HOSTS = {"localhost", "127.0.0.1", "[::1]"}
-MEDIA = re.compile(r"^/media/(\d+)/(start|end)\.(jpg|mp4)$")
+MEDIA = re.compile(r"^/media/(\d+)/(start|end)\.(jpg|near\.jpg|mp4)$")
 MAX_BODY = 64 * 1024
 ROOM_LEFT = 2_000_000_000  # bytes of disk a new video must leave free
 CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
@@ -115,18 +115,19 @@ class Pictures:
     def _make(self, m: dict, kind: str) -> Path:
         import cv2
 
-        from .media import AFTER_S, BEFORE_S, write_clip, write_thumb
+        from .media import AFTER_S, BEFORE_S, near_path, write_clip, write_thumb
 
         # named by what is shown, not by the line's number, which can change on a re-run
         box = "-".join(str(int(v)) for v in m["box"])
-        path = self.folder / f"{Path(m['video']).stem}_{int(m['t'] * 100)}_{box}.{kind}"
-        if not path.exists():
+        path = self.folder / f"{Path(m['video']).stem}_{int(m['t'] * 100)}_{box}.{'mp4' if kind == 'mp4' else 'jpg'}"
+        want = near_path(path) if kind == "near.jpg" else path
+        if not want.exists():
             if not Path(m["video"]).exists():
                 raise Problem(404, "The video file is no longer where it was")
             people = self._people(m["dets"])
             cap = cv2.VideoCapture(m["video"])
             try:
-                if kind == "jpg":
+                if kind != "mp4":
                     if not write_thumb(cap, m["t"], m["box"], people, path):
                         raise Problem(404, "This moment cannot be read from the video")
                 else:
@@ -136,7 +137,7 @@ class Pictures:
                     part.replace(path)
             finally:
                 cap.release()
-        return path
+        return want
 
 
 def day(store: Store, camera: str, date: str) -> dict:
@@ -407,7 +408,7 @@ def newest_day(store: Store, camera: dict) -> dict:
     return {"picture": next((e["id"] for e in entries if e["picture"]), None),
             "newest": {"date": d["date"], "covered": d["covered"], "entries": [
                 {k: e[k] for k in ("kind", "what", "direction", "word", "place", "start_s", "end_s", "arrival_seen", "leaving_seen")}
-                | {"alert": bool(e["alerts"])} for e in entries]}}
+                | {"alert": len(e["alerts"])} for e in entries]}}
 
 
 def notice_of(d: dict) -> dict:
@@ -559,7 +560,7 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 data, moment = pictures.get(lambda: store.moment(int(m[1]), end=m[2] == "end"), m[3])
                 if m[3] == "mp4":
                     note(store, self.person["name"], "Played a clip", moment["about"])
-                return self._bytes(data, {"jpg": "image/jpeg", "mp4": "video/mp4"}[m[3]])
+                return self._bytes(data, "video/mp4" if m[3] == "mp4" else "image/jpeg")
             raise Problem(404, "There is no such page")
 
         def _bytes(self, data: bytes, kind: str):
