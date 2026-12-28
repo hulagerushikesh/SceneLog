@@ -1,0 +1,66 @@
+{
+ "_about": "Eight more clips for the second colour test, chosen 2026-12-28 by the same rule (planning/COLOUR_TEST.md) because the first ten held 50 vehicles and 60 are needed. No picture or answer had been opened. Not downloaded yet.",
+ "tune": {
+  "clips": []
+ },
+ "test": {
+  "clips": [
+   {
+    "clip": "2018-03-09.10-10-00.10-15-00.school.G300",
+    "camera": "G300",
+    "vehicle_labels": 6,
+    "video_key": "drops-123-r13/2018-03-09/10/2018-03-09.10-10-00.10-15-00.school.G300.r13.avi",
+    "video_bytes": 133709310
+   },
+   {
+    "clip": "2018-03-07.16-55-06.17-00-06.school.G300",
+    "camera": "G300",
+    "vehicle_labels": 2,
+    "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.16-55-06.17-00-06.school.G300.r13.avi",
+    "video_bytes": 170138134
+   },
+   {
+    "clip": "2018-03-12.11-00-00.11-05-00.hospital.G341",
+    "camera": "G341",
+    "vehicle_labels": 14,
+    "video_key": "drops-123-r13/2018-03-12/11/2018-03-12.11-00-00.11-05-00.hospital.G341.r13.avi",
+    "video_bytes": 121532040
+   },
+   {
+    "clip": "2018-03-05.13-15-00.13-20-00.hospital.G341",
+    "camera": "G341",
+    "vehicle_labels": 6,
+    "video_key": "drops-123-r13/2018-03-05/13/2018-03-05.13-15-00.13-20-00.hospital.G341.r13.avi",
+    "video_bytes": 146450266
+   },
+   {
+    "clip": "2018-03-13.15-50-00.15-55-00.bus.G505",
+    "camera": "G505",
+    "vehicle_labels": 12,
+    "video_key": "drops-123-r13/2018-03-13/15/2018-03-13.15-50-00.15-55-00.bus.G505.r13.avi",
+    "video_bytes": 137487546
+   },
+   {
+    "clip": "2018-03-12.10-30-00.10-35-00.bus.G505",
+    "camera": "G505",
+    "vehicle_labels": 11,
+    "video_key": "drops-123-r13/2018-03-12/10/2018-03-12.10-30-00.10-35-00.bus.G505.r13.avi",
+    "video_bytes": 181103570
+   },
+   {
+    "clip": "2018-03-11.16-10-01.16-15-01.bus.G506",
+    "camera": "G506",
+    "vehicle_labels": 13,
+    "video_key": "drops-123-r13/2018-03-11/16/2018-03-11.16-10-01.16-15-01.bus.G506.r13.avi",
+    "video_bytes": 136706260
+   },
+   {
+    "clip": "2018-03-09.10-40-00.10-45-00.bus.G506",
+    "camera": "G506",
+    "vehicle_labels": 10,
+    "video_key": "drops-123-r13/2018-03-09/10/2018-03-09.10-40-00.10-45-00.bus.G506.r13.avi",
+    "video_bytes": 107229472
+   }
+  ]
+ }
+}

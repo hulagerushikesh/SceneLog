@@ -54,6 +54,19 @@ Fewer than 60 vehicles in all is not enough evidence, and no pass.
 The kind of vehicle is scored again on the same vehicles. It has already passed;
 this second number is reported next to the first, whatever it is.
 
+## Eight more clips, 28 December 2026
+
+The ten clips held 50 vehicles that fit the rule above, and 60 are needed: G300
+17, G341 12, G505 10, G506 9, G638 2. SceneLog has named none of them, and no
+picture of them has been opened.
+
+The bar and the 60 stay. Eight clips are added by the same rule instead: the
+busiest clip of the next two days for each camera but G638, where hardly any
+vehicle is large enough. 1.13 GB, listed in `selection/colour_test_more.json`.
+Then the vehicles are drawn again from all 18 clips, with the same seed and up to
+25 from each camera. If there are still fewer than 60, there is no result, and
+colour stays out.
+
 ## What happens then
 
 - **80% or more:** the diary says the colour too ("Red car went in") and can be

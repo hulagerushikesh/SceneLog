@@ -7,7 +7,7 @@ Usage (isolated, it reads downloaded video)::
 
 The second test, of the colour rule, on five other cameras (planning/COLOUR_TEST.md)::
 
-    python -I scripts/vehicle_names.py --second detect   # today's detector on its ten clips; run again after a rest
+    python -I scripts/vehicle_names.py --second detect   # today's detector on its clips; run again after a rest
     python -I scripts/vehicle_names.py --second draw
     python -I scripts/vehicle_names.py --second run
 """
@@ -33,7 +33,8 @@ DATA, OUT = ROOT.parent / "scenelog-data", ROOT / "runs/vehicle_names"
 MODEL = DATA / "models/detector/rfdetr_small.onnx"
 SIZE = (1920, 1080)
 ANSWERS = ROOT / "selection/vehicle_names.json"
-SECOND = json.loads((ROOT / "selection/colour_test.json").read_text())["test"]["clips"]
+SECOND = [c | {"folder": folder} for name, folder in (("colour_test", "meva-video-colour"), ("colour_test_more", "meva-video-colour-more"))
+          for c in json.loads((ROOT / f"selection/{name}.json").read_text())["test"]["clips"]]
 LEAST = 60  # fewer vehicles than this in the second test: not enough evidence
 
 
@@ -55,7 +56,7 @@ def detect(_) -> int:
         if time.time() - began > 35 * 60:
             print("rest now, then run again")
             return 0
-        video = DATA / "meva-video-colour" / Path(c["video_key"]).name
+        video = DATA / c["folder"] / Path(c["video_key"]).name
         dets, info, secs = detect_clip(str(video), str(DATA / "models/detector/yolox_s.onnx"), 5.0)
         dets.save(out)
         print(c["clip"], f"{info.width}x{info.height}", f"{secs / 60:.1f} min", flush=True)
@@ -145,13 +146,13 @@ def run(_) -> int:
     truth = json.loads(ANSWERS.read_text())
     if len(truth) != len(drawn):
         raise SystemExit("write down every answer first")
+    if OUT.name == "colour_test" and sum(bool(a["kind"]) for a in truth) < LEAST:
+        raise SystemExit("not enough vehicles: not run, no result")
     with ProcessPoolExecutor(2) as pool:
         named = list(pool.map(name, drawn, chunksize=5))
     out.write_text(json.dumps(named, indent=1))
     rows = [(i, p["camera"], a, n) for i, (p, a, n) in enumerate(zip(drawn, truth, named, strict=True)) if a["kind"]]
     print(f"{len(rows)} vehicles, {len(drawn) - len(rows)} could not be made out")
-    if len(rows) < LEAST:
-        print("not enough evidence")
     for what, needed in (("kind", 0.9), ("colour", 0.8)):
         right = [n.get(what) in a[what] for _, _, a, n in rows]
         print(f"{what}: {sum(right)} of {len(rows)} right, {sum(right) / len(rows):.0%} (needed {needed:.0%})")
