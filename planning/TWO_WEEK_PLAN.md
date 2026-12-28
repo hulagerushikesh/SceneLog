@@ -5,7 +5,7 @@ small warehouses as the first customer.** 12 working days
 of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 11–15 January. Cost: ₹0.
 
-## Where we are (updated 2026-12-27)
+## Where we are (updated 2026-12-28)
 
 - **First words from the owner on the app (27 December):** hard to use, did not
   feel like an application, and hard to install. All three were rebuilt the same
@@ -70,6 +70,26 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
   drawn area is now put right in seconds
   ([what was found, and the owner's 20 minutes](../docs/PRACTICE_RUN.md)).
 - **Left:** R5 and R6, both waiting for the owner's own video. The freed days go to testing, not to more features.
+- **The new version is public and opens on the owner's Mac (28 December).** The
+  first try only bounced: macOS's security check for unknown apps had got stuck
+  before SceneLog started. A restart cleared it.
+- **From now on, localhost first** (the owner's wish, 28 December). Every change
+  is tried in the browser on this Mac, with a diary of its own, before a new
+  Mac download is built.
+
+### The days that are left
+
+Proposed on 28 December; the owner has not said yes yet.
+
+| When | Claude | Owner |
+|---|---|---|
+| Mon 28 to Wed 30 Dec | Go through every screen on localhost as a new person would, mistakes included, and fix what trips them | Share the download with two or three friends, and note where they stop |
+| Thu 31 Dec | Have the fixes ready on localhost | Try it there alone, 20 minutes |
+| Fri 1 Jan | Gate 3: write down who the first customer is | Three 15-minute talks done: warehouse, society, shop |
+| Sat 2 to Tue 5 Jan | Fix what friends and the owner found. R5 and R6, if the video has come | An hour of video of their own car coming and going, when it suits them |
+| Wed 6 Jan | Build the new Mac download, only after the owner's yes: SceneLog 0.1, or a list of what is missing | Second try, 20 minutes |
+| 7 to 10 Jan | Spare days, then the demo and a draft post | |
+| 11 to 15 Jan | | LinkedIn |
 
 ## 1. The plan in one minute
 

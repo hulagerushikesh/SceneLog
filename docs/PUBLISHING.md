@@ -24,6 +24,10 @@ GitHub repository and posts; Claude only pushes after the owner's yes.
 
 ## Before the Mac download goes on GitHub Releases
 
+**Localhost first.** Every change is tried in the browser on this Mac, by Claude
+and then by the owner, before a new `SceneLog.dmg` is built. Double-clicking
+`SceneLog.command` opens it; its diary is separate from the installed app's.
+
 Two files go up together, always: `SceneLog.dmg` and the source of its video
 program, `ffmpeg-9.0.2.tar.xz`. The licence of that program (LGPL) asks for the
 source wherever the app is offered.
