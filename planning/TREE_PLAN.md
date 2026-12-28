@@ -1,107 +1,128 @@
 # SceneLog: the tree plan (28 December to 6 February)
 
-**Drafted on 2026-12-28, widened the same day after the owner said that use
-cases are "branches of a tree" and the tree "should have a strong base". Not
-approved yet.** Six weeks, 35 working days of 4 to 5 hours, Sundays and 26
-January off, about 155 hours, ₹0. It replaces the days that were left in [the
-two-week plan](TWO_WEEK_PLAN.md).
+**Drafted on 2026-12-28, changed twice the same day.** First the owner said
+that use cases are "branches of a tree" and the tree "should have a strong
+base". Then: "mostly focused on the vehicles... focus on alerts from any
+camera... warehouses, inventory". **Not approved yet.** Six weeks, 35 working
+days of 4 to 5 hours, Sundays and 26 January off, about 155 hours, ₹0. It
+replaces the days that were left in [the two-week plan](TWO_WEEK_PLAN.md).
 
 ## The purpose, in one line
 
-**Any camera that stays still becomes a short diary: what came, what went, how
-long it stayed, and what deserves a look.** On your own computer, for anyone.
+**Any camera that stays still tells you when something happens that you care
+about, and keeps a short diary of the rest.** On your own computer, for anyone.
 
-## The trunk: what every use case shares
+## What the check found (28 December)
+
+1. **The owner was right.** Ten of the seventeen branches in the last draft were
+   about vehicles.
+2. **Why it happened.** The detector knows 80 everyday things. People, cars,
+   bags and bottles are among them. Boxes, pallets, forklifts, shelves, doors
+   and fire are not. So the plan followed what it could already name.
+3. **There is a way round it.** A camera that stays still can notice that
+   something **was left** or **was taken away** without knowing what it is. A
+   first trial was made today on a car park, without telling it what a car is:
+
+   | | Practice day (13 March 2018) | Second day (11 March), settings unchanged |
+   |---|---|---|
+   | Minutes watched | 40 | 40 |
+   | Known arrivals and departures found | not counted | **9 of 9**, each within 30 seconds |
+   | Alerts that were a real thing left or taken | 6 of 12 (5 were people standing still) | **11 of 11** |
+
+   This is a first look, not a test: one camera, daylight, things as big as
+   cars, and Claude did the counting. A small box on a shelf is harder.
+4. **Free practice video of warehouses exists:** NVIDIA's
+   [Physical AI Smart Spaces](https://huggingface.co/datasets/nvidia/PhysicalAI-SmartSpaces),
+   free to use with credit (CC BY 4.0), with people, forklifts and pallet trucks
+   already marked. It is made by computer, so it can teach and check, but it
+   cannot prove that SceneLog works in a real warehouse.
+5. **No free, ready-made box counter was found.** Companies sell this, and none
+   of the pages read gave an independent accuracy figure.
+
+## The trunk: what every branch shares
 
 | Part of the trunk | What it does | Today | Needed |
 |---|---|---|---|
-| **1. See** | Finds vehicles and people in the picture | Vehicles of a fair size: 96% found. Small people: 1 in 7 | People: 80%, when the camera is close enough |
-| **2. Say what it is** | Car, van, bus, motorbike, and its colour | The diary only says "vehicle" | Kind 90% right, colour 80% |
-| **3. Know the place** | You draw a line or an area; it notes who crosses, stops and leaves | Crossing a gate: 13 of 13. Stops and departures: 57% found, 66% right | 80% found, 90% right |
-| **4. Tell the story** | Diary, search, daily report | New screens on localhost | The answer in ten seconds, for a non-technical person |
-| **5. Warn rarely** | Alerts only on what matters | 53% of false alerts hidden, 94% of real ones kept | Keep it there on a new camera |
-| **6. Keep it private** | Nothing leaves the computer, heads blurred, old video deleted | Built | A login again, near the end |
-| **7. Work anywhere** | Recorded files, live cameras, evening, rain | 2 hours on a pretend camera; daylight only | One real camera, one whole day and evening |
+| **1. See people and vehicles** | Finds and follows them | Vehicles of a fair size: 96% found. People: 82% up close, 1 in 7 far away | People 80%, camera close enough |
+| **2. Notice change** *(new)* | Something was left here, or taken away. Any object | Trial today: 9 of 9 | 80% found, 90% right, indoors, box-sized |
+| **3. Know the place** | You draw a line or an area: who crosses, stops, stays | Gate 13 of 13. Stops and departures 57% found, 66% right | 80% found, 90% right |
+| **4. Say what it is** | "White van", "person", later "box", "forklift" | Only "vehicle" or "person" | Kind 90%, colour 80% |
+| **5. Warn rarely** | One alert for one thing, few false ones | 53% of false alerts hidden, 94% of real ones kept | At most 3 false alerts a day for each camera |
+| **6. Tell the story** | Diary, search, end-of-day summary | New screens on localhost | The answer in ten seconds |
+| **7. Keep it private** | Stays on the computer, heads blurred, old video deleted | Built | Login again near the end |
 
 "The best" has to be measured, not promised. Two or three free detectors are run
-on the same video, and the one with the best score that still runs on a small
-laptop is kept.
+on the same video, and the best one that still runs on a small laptop is kept.
+
+## The alerts: the heart of the plan
+
+You choose which ones a camera may send. All others stay silent in the diary.
+
+| Alert | Where it helps | Trunk part | How ready |
+|---|---|---|---|
+| **1. Something was taken from here** | Stock room, shelf, parcel at the door | Notice change | Trial worked on large things |
+| **2. Something was left here** | Bag, parcel, goods on the floor | Notice change | Trial worked on large things |
+| **3. Exit or aisle is blocked** | Warehouse, society stairs, fire exit | Notice change + time | One step from 2 |
+| **4. Someone is here after hours** | Shop, godown, office, school | People | Alert is built; tested on vehicles, not on people |
+| **5. Someone is in a closed area** | Cash room, machine, roof, pool | People + place | Built; not tested for this |
+| **6. Shutter or gate left open** | Shop, godown | Notice change | To be tried |
+| **7. Nobody at the counter** | Shop, reception, guard's cabin | People, the other way round | To be built, simple |
+| **8. Too many people waiting** | Counter, clinic, ticket window | People, counted | Weak today: 8 of 15 people counted |
+| **9. Person close to a forklift** | Warehouse | Must learn forklifts | Free practice video found |
+| **10. It did not come** | Tanker, milk van, bus, cleaner | Place + expected time | To be built, simple |
+| **11. Smoke, fire, a fall, an accident** | Everywhere | Must be learned | Last. Only beside a real alarm, never instead of one |
 
 ## The branches
 
-A branch is a ready-made set-up on the same trunk: its own question, words,
-place to draw, alerts and end-of-day summary.
+A branch is a ready-made set-up on the same trunk: its own words, place to draw,
+alerts and end-of-day summary.
 
-### Ripe: the trunk can already carry these
-
-| Branch | The question it answers | End of the day it says | How sure are we |
+| Branch | What the owner of the place gets | Alerts | End of the day it says |
 |---|---|---|---|
-| **1. Gate**: society, factory, office, college | Who came in and went out, and when? | "42 in, 40 out, busiest at 9 am" | Best tested: 13 of 13, steady camera, daylight |
-| **2. Loading bay**: warehouse, shop back door | When did the truck come, and how long did it stay? | "6 trucks, longest 1 h 20 min" | Works, but misses too many: 57% |
-| **3. Blocked place**: in front of a gate, fire lane, ambulance way | Is something standing where it must not? | "Blocked 3 times, 25 minutes in all" | 1 of 1, far too little evidence |
-| **4. Did it happen?**: insurance, disputes, society arguments | Was that car really here at 10:02? | A clip and a picture as proof | As good as the diary under it |
-| **5. Fewer alerts**: shop or petrol pump at night | Did anything real happen after closing? | "2 things worth a look, not 60" | Met its bars on a small test |
+| **A. Stock room and inventory** | Who went in, what was left, what was taken, with pictures | 1, 2, 4, 5 | "Door used 34 times. 12 things came in, 9 went out." |
+| **B. Warehouse** | Loading bay times, clear aisles, safe floor | 2, 3, 4, 9 | "6 trucks, longest 1 h 20 min. Aisle blocked 18 min." |
+| **C. Shop** | Quiet nights, an attended counter, shelves that are not empty | 1, 4, 6, 7, 8 | "Counter empty twice. Busiest at 6 pm." |
+| **D. Society, office, home** | Gate log, parcels, stairs kept clear | 1, 2, 3, 4, 10 | "42 vehicles in, 40 out. 1 parcel waiting." |
+| **E. Did it happen?** | A clip and a time that settle an argument | none, search only | the proof itself |
+| **F. Vehicles** | Parking, fuel pump queue, building site trips, bus times | 3, 8, 10 | "17 truck trips. Longest wait 12 min." |
+| **G. School pickup, farm** | Later: the school test missed twice, the farm is untried | | |
 
-### Next: vehicles again, plus counting and the kind of vehicle
+**About inventory, honestly.** It grows in three steps:
 
-| Branch | The question it answers | What must be added |
-|---|---|---|
-| **6. Parking**: mall, hospital, society visitors | How full is it, and when? | Counting how many are there now |
-| **7. Service queue**: petrol pump, car wash, garage, drive-through | How long do customers wait? | Waiting time per place, and the average |
-| **8. Building site** | How many truck trips came today? | Telling trucks from cars |
-| **9. Bus and van times**: school, office, depot | Did the bus come, and was it on time? | Expected times to compare with |
-| **10. Did they come today?**: garbage truck, water tanker, milk van | Did the tanker come this week? | An alert when something does **not** happen |
-
-### Later: people, which SceneLog does not see well yet
-
-| Branch | The question it answers | Why not now |
-|---|---|---|
-| **11. Shop door** | How many people came, and when? | Only 8 of 15 people counted in our test |
-| **12. Queue at a counter** | When does the line get too long? | Same weakness |
-| **13. School pickup** | Who got into which car, and when? | Tested twice; the last found 20%, and 47% was right |
-| **14. Closed area** | Did anyone enter after hours? | Fine up close, poor far away |
-
-### New eyes: each needs something SceneLog has never learned
-
-| Branch | The question it answers | The honest difficulty |
-|---|---|---|
-| **15. Stock room**: the owner's example | Which boxes came in and went out today? | Boxes must be learned. A camera can count boxes at a door. "Sold most" needs the billing record as well: a camera cannot see a sale |
-| **16. Farm** | Did cattle leave, did animals enter? | Never tested |
-| **17. Smoke, fire, accident** | Is something bad happening? | Must never be missed, so it can only help beside a real alarm, never replace one |
+1. **Something came in or went out,** with time and picture. Weeks 1 to 4.
+2. **How many boxes.** Needs a detector taught to see boxes. Tried in week 4.
+3. **Which product, what sold most.** A camera cannot see a sale. This needs the
+   billing or stock list too. After these six weeks.
 
 Never on the tree: recognising faces, and following a person from camera to
-camera.
+camera. Alerts are about places and things, not about watching staff.
 
 ## One app or many?
 
-**One app.** When you add a camera, it asks "What does this camera watch?" and
-you pick a branch. The words, alerts and summary then fit that place.
+**One app.** When you add a camera it asks "What does this camera watch?" and
+you pick a branch. A branch gets **its own app** only when it passed its test, at
+least three places use it every week, and it needs screens that would confuse
+everyone else. The stock room is the most likely one. The trunk stays the same
+underneath, so one improvement helps all.
 
-A branch gets **its own app** only when all three are true: it passed its test,
-at least three places use it every week, and it needs screens that would only
-confuse everyone else. The stock room is the most likely one. The trunk stays
-the same underneath, so one improvement helps every branch.
-
-## How a branch is allowed to grow
+## How a branch or alert is allowed in
 
 1. One real person says they need it.
-2. Question, area, alerts and summary are written on one page.
-3. It is set up without changing the trunk. If the trunk must change, all
-   earlier tests are run again.
-4. It is tested once on video not used to build it: **80% found, 90% right**,
-   at least 10 real events.
-5. Passed: it goes in the app. Missed: it is marked "early", or stays out.
+2. It is tested once on video not used to build it: **80% found, 90% right**, at
+   least 10 real events.
+3. Passed: it goes in the app. Missed: it is marked "early", or stays out.
+4. If the trunk was changed for it, all earlier tests are run again.
 
 ## Week by week
 
 | Week | Goal | Done means |
 |---|---|---|
-| **1. 28 Dec to 2 Jan** | Trunk: a diary worth reading | "White van went in". Kind 90%, colour 80% right on unused video |
-| **2. 4 to 9 Jan** | Trunk: a diary you can trust | A new test of stops and departures: 80% found, 90% right. **SceneLog 0.1** online |
-| **3. 11 to 16 Jan** | Show it, and the first five branches | LinkedIn post. "What does this camera watch?" with branches 1 to 5 |
-| **4. 18 to 23 Jan** | Trunk: a real place | One real camera, a whole day and an evening |
-| **5. 25 to 30 Jan** | Two or three new branches from 6 to 10 | Each has passed its own test |
-| **6. 1 to 6 Feb** | People, and one try at boxes | People counted at a door, tested. A clear yes or no on the stock room. **SceneLog 0.2** |
+| **1. 28 Dec to 2 Jan** | Trunk: notice what was left or taken | On localhost, on any camera. People standing still no longer count |
+| **2. 4 to 9 Jan** | Trunk: a diary you can trust | Two tests: left or taken, and stops and departures. 80% found, 90% right. **SceneLog 0.1** |
+| **3. 11 to 16 Jan** | Show it, with alerts 1 to 5 | LinkedIn post. "What does this camera watch?" |
+| **4. 18 to 23 Jan** | Stock room and warehouse | Forklifts and boxes tried; a clear yes or no for each |
+| **5. 25 to 30 Jan** | A real place, best a stock room or shop | One real camera, a whole day and an evening |
+| **6. 1 to 6 Feb** | Shop alerts, people counted at a door | Alerts 6, 7, 8 and 10 tested. **SceneLog 0.2** |
 
 ## Day by day
 
@@ -111,69 +132,68 @@ built only after the owner's yes.
 
 | Day | Claude | Owner |
 |---|---|---|
-| **Mon 28 Dec** | New screens (done, on localhost). This plan | Read it, say yes or change it |
-| **Tue 29** | Say what each vehicle is | |
-| **Wed 30** | Add the colour; choose the clearest picture | Share the app with 2 or 3 friends |
-| **Thu 31** | Test kind and colour once. Search: "white van after 3" | Try it on localhost, 20 minutes |
-| **Fri 1 Jan** | Choose the first customer from the talks | Three 15-minute talks: warehouse, society, shop. Read them the branch list |
-| **Sat 2** | Fix what the owner and friends found | Yes or no to a new download |
+| **Mon 28 Dec** | New screens (done, on localhost). First trial of left or taken. This plan | Read it, say yes or change it |
+| **Tue 29** | Left or taken, built properly; people and reflections ignored | |
+| **Wed 30** | It joins the diary, with before and after pictures | Share the app with 2 or 3 friends |
+| **Thu 31** | Try it on box-sized things | If easy: 15 minutes of video of your own room, putting boxes down and taking them away. No strangers in it |
+| **Fri 1 Jan** | Choose the first customer from the talks | Three 15-minute talks: warehouse or godown, shop, society. Show them the alert list and ask which three they would pay attention to |
+| **Sat 2** | Say what each vehicle is, and its colour | Try it on localhost, 20 minutes |
 | **Mon 4** | Sort every miss of the last test by cause | Yes or no to new free test clips |
-| **Tue 5** | Fix the biggest cause | |
-| **Wed 6** | Fix the second; compare detectors | Second try, 20 minutes |
-| **Thu 7** | The owner's own video: count by hand, then run once | A video of their own car, if ready |
-| **Fri 8** | The test, once, with everything frozen | |
+| **Tue 5** | Use "left or taken" to find missed stops and departures | |
+| **Wed 6** | Compare detectors for small and far people | Second try, 20 minutes |
+| **Thu 7** | The owner's own video: count by hand, then run once | |
+| **Fri 8** | The two tests, once, with everything frozen | |
 | **Sat 9** | **SceneLog 0.1** | Yes to publishing |
 | **Mon 11** | One-minute demo, heads blurred | |
-| **Tue 12** | Draft the post: the tree is the story | Change the words |
-| **Wed 13** | "What does this camera watch?": gate and loading bay | **Post on LinkedIn** (any day this week) |
-| **Thu 14** | Blocked place, did it happen, fewer alerts | |
+| **Tue 12** | Draft the post: the tree and the alerts are the story | Change the words |
+| **Wed 13** | "What does this camera watch?" | **Post on LinkedIn** (any day this week) |
+| **Thu 14** | Blocked exit; someone after hours; closed area | |
 | **Fri 15** | End-of-day summary for each branch | Try it, 20 minutes |
-| **Sat 16** | Sort what people wrote, fix the most common | Pass on what they wrote |
-| **Mon 18** | Read files the way shop recorders save them | Ask one place to lend a camera for a day |
-| **Tue 19** | Real camera: connect, a night without crashing | |
-| **Wed 20** | Evening, rain and headlights: measure | |
-| **Thu 21** | Fix the worst of it | |
-| **Fri 22** | One whole real day, read and checked | See the diary of that day |
-| **Sat 23** | What works there and what does not | Pick two or three branches from 6 to 10 |
-| **Mon 25** | "How many are there now", for parking and queues | |
+| **Sat 16** | Sort what people wrote, fix the most common | Ask one stock room, shop or warehouse to lend a camera for a day |
+| **Mon 18** | Warehouse practice video: people | Yes or no to the download |
+| **Tue 19** | Forklifts: teach and check | |
+| **Wed 20** | Person close to a forklift | |
+| **Thu 21** | Boxes: can they be counted at a door? | |
+| **Fri 22** | Test both, once | |
+| **Sat 23** | Yes or no for forklifts, yes or no for boxes | Try it, 20 minutes |
+| **Mon 25** | Read files the way shop recorders save them | |
 | **Tue 26** | Republic Day, off | |
-| **Wed 27** | Waiting times and expected times | |
-| **Thu 28** | Set up the chosen branches | Yes or no to test clips |
-| **Fri 29** | Test them, once each | |
-| **Sat 30** | Put in what passed, write down what missed | Try them, 20 minutes |
-| **Mon 1 Feb** | People: compare detectors on small and far people | |
-| **Tue 2** | Counting people at a door | |
-| **Wed 3** | Test it once | |
-| **Thu 4** | One day only: boxes in and out of a door | |
+| **Wed 27** | Real camera: connect, a night without crashing | |
+| **Thu 28** | Evening and lamp light: measure, fix the worst | |
+| **Fri 29** | One whole real day, read and checked | See the diary of that day |
+| **Sat 30** | What works there and what does not | |
+| **Mon 1 Feb** | Nobody at the counter; shutter left open | |
+| **Tue 2** | People counted at a door, and waiting | |
+| **Wed 3** | It did not come | |
+| **Thu 4** | Test these four, once | |
 | **Fri 5** | Bring the login back, simpler | Try it, 20 minutes |
-| **Sat 6** | **SceneLog 0.2**, and the plan for the next branches | Yes to publishing, choose what grows next |
+| **Sat 6** | **SceneLog 0.2**, and what grows next | Yes to publishing, choose |
 
 ## Four points where the plan may turn
 
-1. **1 January, the talks.** If people care about another branch more, it moves
-   up.
-2. **8 January, the test.** A miss is written down as a miss. No bar moves after
-   the test is opened. If the trunk misses its bar, week 5 goes to the trunk,
-   not to new branches.
-3. **23 January, the real place.** If nobody there opens the diary a second
-   time, the next step is asking why, not adding branches.
-4. **4 February, boxes.** One day, then yes or no. A yes gets a plan of its own.
+1. **1 January, the talks.** The three alerts that people choose move to the
+   front.
+2. **8 January, the tests.** A miss is written down as a miss. No bar moves after
+   a test is opened. If the trunk misses, week 6 goes to the trunk.
+3. **22 January, forklifts and boxes.** Each gets a yes or a no.
+4. **30 January, the real place.** If nobody there opens the diary a second time,
+   the next step is asking why, not adding branches.
 
 ## Not in these six weeks
 
-Number plates (one day only, if the owner's video shows a readable one), phone
-app, Windows, internet accounts, branches 12, 13, 16 and 17.
+Smoke, fire and accidents, product names, billing, number plates, phone app,
+Windows, internet accounts, school pickup, farm.
 
 ## Risks
 
-- **From 57% to 80% is a big step.** It may miss. Then 0.1 goes out as an early
-  version, as today.
-- **New test video may not exist,** above all for branches 6 to 10. Without it a
-  branch is marked "early". Every download is asked for first.
-- **Seventeen branches is a map, not a promise.** By 6 February, seven to nine
-  in the app would be a good result.
-- **Week 4 needs a real camera** and the consent of whoever runs it. If there is
-  none, public evening video stands in, and we say so.
+- **Box-sized things may be too small or too hidden.** People stand in front of
+  shelves, and boxes look alike. Today's trial used cars.
+- **Indoor test video is rare.** The warehouse video is made by computer. Real
+  proof needs a real place. Every download is asked for first.
+- **From 57% to 80% is a big step** for stops and departures, and may miss. Then
+  0.1 goes out as an early version, as today.
+- **Eleven alerts is a map, not a promise.** Six to eight working by 6 February
+  would be a good result.
 - **Claude does the counting for many tests,** so those are not independent.
 - **The first opening on a new Mac is still hard.** Apple's paid programme
   (about 99 US dollars a year) is the only real cure. To be decided after
