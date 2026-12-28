@@ -1,0 +1,70 @@
+# The second colour test
+
+**Written on 2026-12-28, before any of its video was downloaded.** The first
+colour rule missed: 61 of 88 right, 69%, and 80% was needed
+([vehicle names](VEHICLE_NAMES.md)). This page fixes how the new rule is tested.
+
+## The new rule
+
+The old rule compared the paint with the road beside it. On a dark road a dark
+car then looks bright. The new one looks at how bright and how red or blue the
+paint itself is, and was learned from 183 practice vehicles on six cameras,
+named by eye by Claude. It knows six colours: white or silver, dark, grey, red,
+blue and beige. No practice vehicle was yellow or bright green, so it cannot say
+those. None was plainly grey either, so it will nearly always call a grey one
+dark or white.
+
+With each practice camera judged by a rule that never saw that camera:
+
+| Camera | Right |
+|---|---|
+| G328 | 20 of 23 |
+| G336 | 58 of 69 |
+| G339 | 21 of 23 |
+| G340 | 15 of 19 |
+| G424 | 24 of 26 |
+| G436 | 19 of 23 |
+| **All** | **157 of 183, 86%** |
+
+This number flatters the rule a little: several versions were tried on the same
+pictures and the best simple one was kept. Only the test below counts.
+
+## The test
+
+- **Cameras nobody has looked at:** G300, G341, G505, G506 and G638. They are the
+  unused outdoor colour cameras with at least 100 vehicle labels.
+- **Clips:** for each camera, the clip with the most vehicle labels, then the one
+  with the most from another day, never two clips that start in the same minute.
+  Ten clips of 5 minutes, 1.59 GB, listed in `selection/colour_test.json`.
+- **Which vehicles:** as in the first test. Followed for at least 2 seconds, at
+  least 60 dots high; one that stands still is taken once for each camera and
+  day. Up to 25 from each camera, drawn by chance (seed 20261229).
+- **The right answers** are written down from the pictures by Claude before
+  SceneLog names anything. More than one colour may be accepted when a person
+  could say either. A vehicle that cannot be made out is left out and counted.
+  Dark green counts as dark. A yellow or a green vehicle stays in and counts as wrong.
+- **Run once.** The rule stays as it is in the commit that adds this page.
+
+| Measure | Needed |
+|---|---|
+| Colour right, all vehicles counted | 80% |
+
+Fewer than 60 vehicles in all is not enough evidence, and no pass.
+
+The kind of vehicle is scored again on the same vehicles. It has already passed;
+this second number is reported next to the first, whatever it is.
+
+## What happens then
+
+- **80% or more:** the diary says the colour too ("Red car went in") and can be
+  narrowed by it. When the rule is less than half sure it leaves the colour
+  out. The test still counts those, so leaving them out cannot lift the score.
+- **Less than 80%:** colour stays out of the diary, and work moves on to stops
+  and departures. No third try before SceneLog 0.1.
+
+## Limits known now
+
+- Claude names the vehicles, so this is not an independent count.
+- All cameras are from one public set, filmed on a few days in March. G505 and
+  G506 stand at the same place and may show the same vehicle.
+- Night, rain and yellow street light are not tested.

@@ -13,12 +13,12 @@ from pathlib import Path
 
 import numpy as np
 
+from . import paint_rule
 from .tracking import COCO_VEHICLE, Detections, _iou
 
 LOOK_S = 6.0  # follow this long before and after the moment
 LOST_S = 1.0  # not found for this long: gone, or another one
 KINDS = {2: "car", 3: "motorbike", 5: "bus", 7: "truck"}
-COLOURS = ("white or silver", "dark", "grey", "red", "blue", "beige", "yellow", "green")
 CROP, MARGIN = 640, 1.35  # an enlarged look is a square of this many dots, this much wider than the vehicle
 KIND_LOOKS, COLOUR_LOOKS = 2, 5
 
@@ -130,31 +130,38 @@ def _body(c: Crop) -> np.ndarray:
     return c.picture[ya:yb, xa:xb][c.real[ya:yb, xa:xb]].astype(float)
 
 
+def paint_numbers(crops: list[Crop]) -> np.ndarray | None:
+    """16 numbers about the paint: how bright it is, the darkest and the brightest part of the vehicle, the
+    ground, and how far the paint leans to red against green and against blue."""
+    out = []
+    for c in crops:
+        body = _body(c)
+        if len(body) < 50:
+            continue
+        ground = _ground(c)
+        g = np.full(3, 125.0) if ground is None else np.maximum(ground, 20.0)
+        x1, y1, x2, y2 = c.box
+        w, h = x2 - x1, y2 - y1
+        ya, yb, xa, xb = (int(np.clip(v, 0, CROP)) for v in (y1 + 0.05 * h, y1 + 0.95 * h, x1 + 0.1 * w, x1 + 0.9 * w))
+        whole = c.picture[ya:yb, xa:xb][c.real[ya:yb, xa:xb]].astype(float).mean(1)
+        px = body / (g / g.mean())  # the light evened out
+        total = px.sum(1) + 15
+        out.append(np.r_[np.percentile(px.mean(1), [15, 30, 50, 70, 85]) / 255, np.percentile(whole, [3, 97]) / 255,
+                         g.mean() / 255, np.percentile((px[:, 2] - px[:, 1]) / total, [25, 50, 75, 90]),
+                         np.percentile((px[:, 2] - px[:, 0]) / total, [10, 25, 50, 75])])
+    return np.median(out, axis=0) if out else None
+
+
 def paint(crops: list[Crop]) -> tuple[str | None, dict]:
-    """The colour of the vehicle, measured against the ground around it, and the numbers it rests on."""
-    ground = [g for c in crops if (g := _ground(c)) is not None]
-    body = [b for c in crops if len(b := _body(c))]
-    if not body:
+    """The colour of the vehicle, by a small rule learned from practice vehicles (scripts/learn_colours.py)."""
+    x = paint_numbers(crops)
+    if x is None:
         return None, {}
-    g = np.median(ground, axis=0) if ground else np.array([125.0] * 3)
-    g = np.maximum(g, 20.0)
-    px = np.concatenate(body) / (g / g.mean())  # the light evened out
-    total = px.sum(1) + 15
-    bright = px.mean(1) / g.mean()
-    rg, rb = float(np.median((px[:, 2] - px[:, 1]) / total)), float(np.median((px[:, 2] - px[:, 0]) / total))
-    mid, high = float(np.median(bright)), float(np.percentile(bright, 75))
-    info = {"red_green": round(rg, 3), "red_blue": round(rb, 3), "bright": round(mid, 2), "bright_high": round(high, 2)}
-    if rb >= 0.12 and rb > 1.8 * rg:
-        return "yellow", info
-    if rg >= 0.03:
-        return "red", info
-    if rg <= -0.06 and rb - rg >= 0.04 and mid < 1.5:
-        return "green", info
-    if mid >= 0.35 and rb <= -0.16:
-        return "blue", info
-    if mid >= 0.38 and high >= 0.6:
-        return ("beige" if rb >= -0.012 else "white or silver"), info
-    return ("grey" if mid >= 0.35 else "dark"), info
+    far = paint_rule.FAR  # one strange number must not decide alone
+    z = np.r_[np.clip((x - paint_rule.MIDDLE) / paint_rule.SPREAD, -far, far), 1.0] @ paint_rule.WEIGHTS
+    p = np.exp(z - z.max())
+    p /= p.sum()
+    return paint_rule.NAMES[int(p.argmax())], {"sure": round(float(p.max()), 2)}
 
 
 # -- kind -----------------------------------------------------------------------------
@@ -201,7 +208,7 @@ def kind_of(votes: list[dict]) -> tuple[str | None, float]:
 def look(cap, dets: Detections, t: float, box, closer: CloserLook | None = None, colour: bool = True) -> dict:
     """{kind, sure, colour, numbers, near: {clip_s, box}} of the vehicle at ``box`` at ``t`` in an open video.
 
-    ``colour`` is asked for by tests only: it missed its bar, so the diary does not say it."""
+    ``colour`` is asked for by tests only, until it passes one: the diary does not say it."""
     import cv2
 
     size = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))

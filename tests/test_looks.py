@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scenelog.looks import best_moments, clearness, enlarge, follow, kind_of
+from scenelog.looks import Crop, best_moments, clearness, enlarge, follow, kind_of, paint
 from scenelog.names import Namer
 from scenelog.store import Store
 from scenelog.tracking import Detections
@@ -87,3 +87,22 @@ def test_a_name_stays_when_a_live_day_is_written_again(store):
 def test_without_its_video_a_vehicle_stays_a_vehicle(store, tmp_path):
     assert Namer(tmp_path / "scenelog.db", tmp_path / "none.onnx").name_all(store) == 0
     assert len(store.unnamed()) == 1
+
+
+def painted(bgr, road=110):
+    """A vehicle of one colour on a grey road, with a dark window and dark wheels."""
+    p = np.full((640, 640, 3), road, np.uint8)
+    p[180:460, 90:550] = bgr
+    p[195:270, 150:490] = p[410:460, 130:220] = p[410:460, 420:510] = 25
+    return [Crop(p, np.ones((640, 640), bool), (90, 180, 550, 460))]
+
+
+@pytest.mark.parametrize("bgr, name", [((225, 225, 225), "white or silver"), ((38, 36, 36), "dark"), ((40, 35, 170), "red")])
+def test_plain_colours_are_named(bgr, name):
+    said, numbers = paint(painted(bgr))
+    assert said == name and 0.5 < numbers["sure"] <= 1
+
+
+def test_nothing_of_the_paint_in_the_picture_gives_no_colour():
+    c = painted((225, 225, 225))[0]
+    assert paint([Crop(c.picture, np.zeros((640, 640), bool), c.box)]) == (None, {})

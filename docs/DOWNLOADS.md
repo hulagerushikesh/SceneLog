@@ -182,3 +182,13 @@ LGPL 2.1 or later when built without its GPL parts, which is how
 `scripts/make_video_tool.py` builds it. SHA-256
 `8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e`; the
 signature is good and is from the key printed on ffmpeg.org's download page.
+
+## Batch 10: clips for the second colour test (waiting for the owner's yes, 1.59 GB)
+
+10 video files of 5 minutes from the public S3 bucket `mevadata-public-01`
+(`drops-123-r13/...`), licence CC BY 4.0, listed with sizes in
+`selection/colour_test.json`: two each from cameras G300, G341, G505, G506 and
+G638, 121–188 MB a file, 1,587,538,414 bytes in all. Folder:
+`scenelog-data/meva-video-colour/`. Sizes were read from the listing on
+2026-12-28 without downloading. To fetch, after the yes:
+`scripts/fetch_stay.py ../scenelog-data/meva-video-colour selection/colour_test.json`.

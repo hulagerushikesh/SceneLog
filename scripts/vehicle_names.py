@@ -4,12 +4,19 @@ Usage (isolated, it reads downloaded video)::
 
     python -I scripts/vehicle_names.py draw     # which vehicles, and pictures to name them by eye
     python -I scripts/vehicle_names.py run      # once, after the answers are written down
+
+The second test, of the colour rule, on five other cameras (planning/COLOUR_TEST.md)::
+
+    python -I scripts/vehicle_names.py --second detect   # today's detector on its ten clips; run again after a rest
+    python -I scripts/vehicle_names.py --second draw
+    python -I scripts/vehicle_names.py --second run
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -25,6 +32,34 @@ CAMERAS, SEED, EACH, HIGH, LONG_S = ("G328", "G339", "G340", "G436"), 20261228, 
 DATA, OUT = ROOT.parent / "scenelog-data", ROOT / "runs/vehicle_names"
 MODEL = DATA / "models/detector/rfdetr_small.onnx"
 SIZE = (1920, 1080)
+ANSWERS = ROOT / "selection/vehicle_names.json"
+SECOND = json.loads((ROOT / "selection/colour_test.json").read_text())["test"]["clips"]
+LEAST = 60  # fewer vehicles than this in the second test: not enough evidence
+
+
+def use_second() -> None:
+    global CAMERAS, SEED, OUT, ANSWERS
+    CAMERAS, SEED = tuple(sorted({c["camera"] for c in SECOND})), 20261229
+    OUT, ANSWERS = ROOT / "runs/colour_test", ROOT / "selection/colour_test_names.json"
+
+
+def detect(_) -> int:
+    from scenelog.tracking import detect_clip
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    began = time.time()
+    for c in SECOND:
+        out = OUT / f"{c['clip']}.npz"
+        if out.exists():
+            continue
+        if time.time() - began > 35 * 60:
+            print("rest now, then run again")
+            return 0
+        video = DATA / "meva-video-colour" / Path(c["video_key"]).name
+        dets, info, secs = detect_clip(str(video), str(DATA / "models/detector/yolox_s.onnx"), 5.0)
+        dets.save(out)
+        print(c["clip"], f"{info.width}x{info.height}", f"{secs / 60:.1f} min", flush=True)
+    return 0
 
 
 def clips() -> list[tuple[str, str, str, str]]:
@@ -32,7 +67,7 @@ def clips() -> list[tuple[str, str, str, str]]:
     out = []
     for v in sorted(DATA.glob("meva-video-*/*.avi")):
         name = v.name.split(".r13")[0]
-        saved = [p for d in ("chip_dets", "arrival_test", "alert_learning") if (p := ROOT / "runs" / d / f"{name}.npz").exists()]
+        saved = [p for d in ("chip_dets", "arrival_test", "alert_learning", "colour_test") if (p := ROOT / "runs" / d / f"{name}.npz").exists()]
         if name.split(".")[-1] in CAMERAS and saved:
             out.append((name.split(".")[-1], name[:10], str(v), str(saved[0])))
     return out
@@ -107,7 +142,7 @@ def run(_) -> int:
         print("already run once; the answer stands")
         return 1
     drawn = json.loads((OUT / "drawn.json").read_text())
-    truth = json.loads((ROOT / "selection/vehicle_names.json").read_text())
+    truth = json.loads(ANSWERS.read_text())
     if len(truth) != len(drawn):
         raise SystemExit("write down every answer first")
     with ProcessPoolExecutor(2) as pool:
@@ -115,6 +150,8 @@ def run(_) -> int:
     out.write_text(json.dumps(named, indent=1))
     rows = [(i, p["camera"], a, n) for i, (p, a, n) in enumerate(zip(drawn, truth, named, strict=True)) if a["kind"]]
     print(f"{len(rows)} vehicles, {len(drawn) - len(rows)} could not be made out")
+    if len(rows) < LEAST:
+        print("not enough evidence")
     for what, needed in (("kind", 0.9), ("colour", 0.8)):
         right = [n.get(what) in a[what] for _, _, a, n in rows]
         print(f"{what}: {sum(right)} of {len(rows)} right, {sum(right) / len(rows):.0%} (needed {needed:.0%})")
@@ -124,6 +161,8 @@ def run(_) -> int:
         for ok, (i, cam, a, n) in zip(right, rows, strict=True):
             if not ok:
                 print(f"  wrong: {i} {cam} is {' or '.join(a[what])}, said {n.get(what)}")
+    sure = [n.get("colour") in a["colour"] for _, _, a, n in rows if n.get("numbers", {}).get("sure", 0) >= 0.5]
+    print(f"colour, only when at least half sure: {sum(sure)} of {len(sure)}")
     other = [n.get("kind") in a["kind"] for _, _, a, n in rows if "car" not in a["kind"]]
     print(f"not cars: {sum(other)} of {len(other)} kinds right")
     return 0
@@ -131,6 +170,11 @@ def run(_) -> int:
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    a.add_argument("step", choices=("draw", "run"))
+    a.add_argument("step", choices=("detect", "draw", "run"))
+    a.add_argument("--second", action="store_true", help="the second test, planning/COLOUR_TEST.md")
     args = a.parse_args()
-    raise SystemExit({"draw": draw, "run": run}[args.step](args))
+    if args.second:
+        use_second()
+    elif args.step == "detect":
+        a.error("the first test used detections already saved")
+    raise SystemExit({"detect": detect, "draw": draw, "run": run}[args.step](args))

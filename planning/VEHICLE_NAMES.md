@@ -102,3 +102,7 @@ This works on localhost. The Mac download does not have the newer detector file
 cameras as practice and each camera judged by a rule that never saw it, 147 of 183
 were right (80%), but only 48 of 69 on the gate camera in the shade. That is not
 good enough to spend a new test on.
+
+**Second try, 28 December 2026:** a rule learned from the brightness and tint of the
+paint itself gets 157 of 183 right (86%) on the same practice pictures, 58 of 69 on
+the gate camera. It is tested once on five new cameras: [the rules](COLOUR_TEST.md).
