@@ -1,4 +1,4 @@
-"""Says which kind each vehicle in the diary is, while nothing else is being read.
+"""Says which kind and colour each vehicle in the diary is, while nothing else is being read.
 
 Every line about a vehicle gets one closer look (``scenelog.looks``), lines written
 before this existed too, as long as their video is kept.
@@ -63,7 +63,7 @@ class Namer:
                 saved = (m["dets"], Detections.load(m["dets"]))
             cap = cv2.VideoCapture(m["video"])
             try:
-                store.save_look(i, m["box"], look(cap, saved[1], m["t"], m["box"], closer, colour=False))
+                store.save_look(i, m["box"], look(cap, saved[1], m["t"], m["box"], closer))
             finally:
                 cap.release()
             done += 1

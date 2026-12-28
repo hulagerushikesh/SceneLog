@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from scenelog.looks import Crop, best_moments, clearness, enlarge, follow, kind_of, paint
+from scenelog.app import day, spreadsheet
+from scenelog.looks import Crop, best_moments, clearness, colour_of, enlarge, follow, kind_of, paint
 from scenelog.names import Namer
 from scenelog.store import Store
 from scenelog.tracking import Detections
@@ -70,6 +71,8 @@ def test_only_vehicles_wait_for_a_name_and_only_once(store):
     store.save_look(i, [9, 9, 9, 9], {"kind": "bus"})  # the line is about another moment by now
     assert store.unnamed() == [i]
     store.save_look(i, [1, 2, 3, 4], {"kind": "bus", "near": {"clip_s": 12.5, "box": [5, 6, 7, 8]}})
+    assert store.unnamed() == [i]  # named before colours were: looked at once more
+    store.save_look(i, [1, 2, 3, 4], {"kind": "bus", "near": {"clip_s": 12.5, "box": [5, 6, 7, 8]}, "colour": None, "numbers": {}})
     assert store.unnamed() == []
     assert (store.moment(i)["t"], store.moment(i)["box"]) == (10.0, [1, 2, 3, 4])
     assert (store.moment(i, near=True)["t"], store.moment(i, near=True)["box"]) == (12.5, [5, 6, 7, 8])
@@ -82,6 +85,20 @@ def test_a_name_stays_when_a_live_day_is_written_again(store):
     assert store.unnamed() == [] and store.diary()[0]["detail"]["look"]["kind"] == "truck"
     store.save_entries(store.rec, [store.line | {"detail": {"box": [50, 2, 60, 4]}}])
     assert store.unnamed() == [i]
+
+
+def test_a_colour_is_said_only_when_sure_enough():
+    assert colour_of({"colour": "red", "numbers": {"sure": 0.5}}) == "red"
+    assert colour_of({"colour": "red", "numbers": {"sure": 0.49}}) is None
+    assert colour_of({"kind": "car"}) is None and colour_of({}) is None and colour_of(None) is None
+
+
+def test_the_diary_and_the_spreadsheet_say_the_colour(store):
+    [i] = store.unnamed()
+    store.save_look(i, [1, 2, 3, 4], {"kind": "truck", "near": {}, "colour": "red", "numbers": {"sure": 0.8}})
+    said = {e["what"]: (e["sort"], e["colour"]) for e in day(store, "Gate", "2026-12-28")["entries"]}
+    assert said == {"vehicle": ("truck", "red"), "person": (None, None)}
+    assert "gate,truck,red,crossing" in spreadsheet(store, "Gate", "2026-12-28").decode()
 
 
 def test_without_its_video_a_vehicle_stays_a_vehicle(store, tmp_path):

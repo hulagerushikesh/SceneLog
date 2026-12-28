@@ -1,4 +1,4 @@
-# The second colour test
+# The second colour test: passed, 58 of 66 (88%)
 
 **Written on 2026-12-28, before any of its video was downloaded.** The first
 colour rule missed: 61 of 88 right, 69%, and 80% was needed
@@ -66,6 +66,37 @@ vehicle is large enough. 1.13 GB, listed in `selection/colour_test_more.json`.
 Then the vehicles are drawn again from all 18 clips, with the same seed and up to
 25 from each camera. If there are still fewer than 60, there is no result, and
 colour stays out.
+
+## Result, 28 December 2026: colour passed
+
+68 vehicles were drawn and named by eye. Two were left out: an open farm buggy,
+which is none of the four kinds, and a box around people on a bench. The test was
+run once.
+
+| Measure | Right | Needed | |
+|---|---|---|---|
+| Colour | 58 of 66, 88% | 80% | passed |
+| Colour, only when at least half sure | 54 of 57, 95% | no bar | |
+| Kind, scored again | 64 of 66, 97% | already passed | |
+
+| Camera | Colour right |
+|---|---|
+| G300 | 20 of 22 |
+| G341 | 18 of 19 |
+| G505 | 9 of 13 |
+| G506 | 9 of 10 |
+| G638 | 2 of 2 |
+
+- **The mistakes:** four dark or dark blue vehicles were called white or silver, three light
+  ones in shade were called dark, and one grey one was called white or silver.
+- **The weakest camera** is G505, which looks out from under a dark roof. Two of its
+  mistakes are the same blue bus.
+- **Not as wide a proof as 66 sounds:** the same vehicle often comes back in another
+  clip or camera, for example a few red cars, one white bus and one blue bus.
+- 17 of the 18 trucks and buses got the right kind.
+- Claude named the vehicles, so this is not an independent count.
+
+These five cameras are now practice video for colour too.
 
 ## What happens then
 

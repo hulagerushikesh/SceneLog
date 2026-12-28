@@ -138,7 +138,7 @@ def test_the_spreadsheet_has_the_corrected_day(app):
     r, data = app("GET", "/api/day.csv?camera=Yard&date=2026-12-24")
     head, row = data.decode("utf-8-sig").splitlines()
     assert "scenelog-Yard-2026-12-24.csv" in r.headers["Content-Disposition"] and head.startswith("date,camera")
-    assert row == "2026-12-24,Yard,bay,vehicle,visit,,10:01:40,10:17:40,16.0,yes,yes,Stayed long,corrected,,10:16:40"
+    assert row == "2026-12-24,Yard,bay,vehicle,,visit,,10:01:40,10:17:40,16.0,yes,yes,Stayed long,corrected,,10:16:40"
 
 
 def test_nothing_opens_without_signing_in(app):

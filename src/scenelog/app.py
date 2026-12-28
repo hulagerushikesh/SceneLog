@@ -39,6 +39,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from . import access
 from .access import Door
 from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
+from .looks import colour_of
 from .names import Namer
 from .runner import Runner, already_read
 from .setup import VIDEO, SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
@@ -155,7 +156,8 @@ def day(store: Store, camera: str, date: str) -> dict:
         entries.append({k: e[k] for k in ("id", "place", "kind", "what", "direction", "start_s", "end_s", "arrival_seen",
                                           "leaving_seen", "by_person", "corrected_by", "original", "removed")}
                        | {"by": e["corrected_by"] or e["detail"].get("added_by"), "word": e["detail"].get("dir_word"),
-                          "sort": (e["detail"].get("look") or {}).get("kind") if e["what"] != "person" else None, "alerts": by_entry.get(e["id"], []),
+                          "sort": (e["detail"].get("look") or {}).get("kind") if e["what"] != "person" else None,
+                          "colour": colour_of(e["detail"].get("look")) if e["what"] != "person" else None, "alerts": by_entry.get(e["id"], []),
                           "from_start": e["start_s"] <= first + 15,
                           "picture": bool(source and source.get("video") and source.get("dets") and e["detail"].get("box"))})
     gone = {e["id"] for e in entries if e["removed"]}
@@ -331,13 +333,13 @@ def spreadsheet(store: Store, camera: str, date: str) -> bytes:
     seen = {1: "yes", 0: "no", None: ""}
     f = io.StringIO()
     w = csv.writer(f)
-    w.writerow(["date", "camera", "place", "what", "event", "direction", "from", "until", "minutes", "arrival seen",
+    w.writerow(["date", "camera", "place", "what", "colour", "event", "direction", "from", "until", "minutes", "arrival seen",
                 "leaving seen", "alerts", "changed by a person", "SceneLog wrote from", "SceneLog wrote until"])
     for e in (e for e in day(store, camera, date)["entries"] if not e["removed"]):
         cross = e["kind"] == "crossing"
         minutes = "" if cross or e["end_s"] is None else round((e["end_s"] - e["start_s"]) / 60, 1)
         w.writerow([safe(v) for v in (
-            date, camera, e["place"], e["sort"] or e["what"] or "vehicle", e["kind"], e["direction"] or "", clock(e["start_s"]),
+            date, camera, e["place"], e["sort"] or e["what"] or "vehicle", e["colour"] or "", e["kind"], e["direction"] or "", clock(e["start_s"]),
             "" if cross else clock(e["end_s"]), minutes, seen[e["arrival_seen"]], seen[e["leaving_seen"]],
             "; ".join(e["alerts"]), "added" if e["by_person"] else "corrected" if e["corrected_by"] else "",
             clock(e["original"].get("start_s")), clock(e["original"].get("end_s")))])
@@ -409,7 +411,7 @@ def newest_day(store: Store, camera: dict) -> dict:
     entries = [e for e in d["entries"] if not e["removed"]]
     return {"picture": next((e["id"] for e in entries if e["picture"]), None),
             "newest": {"date": d["date"], "covered": d["covered"], "entries": [
-                {k: e[k] for k in ("kind", "what", "sort", "direction", "word", "place", "start_s", "end_s", "arrival_seen", "leaving_seen")}
+                {k: e[k] for k in ("kind", "what", "sort", "colour", "direction", "word", "place", "start_s", "end_s", "arrival_seen", "leaving_seen")}
                 | {"alert": len(e["alerts"])} for e in entries]}}
 
 

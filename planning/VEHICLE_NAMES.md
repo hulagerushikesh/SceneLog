@@ -105,4 +105,6 @@ good enough to spend a new test on.
 
 **Second try, 28 December 2026:** a rule learned from the brightness and tint of the
 paint itself gets 157 of 183 right (86%) on the same practice pictures, 58 of 69 on
-the gate camera. It is tested once on five new cameras: [the rules](COLOUR_TEST.md).
+the gate camera. On five new cameras it then
+got 58 of 66 right (88%), and 80% was needed: [the test](COLOUR_TEST.md). The diary
+now says the colour when the rule is at least half sure of it.

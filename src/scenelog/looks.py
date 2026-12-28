@@ -21,6 +21,7 @@ LOST_S = 1.0  # not found for this long: gone, or another one
 KINDS = {2: "car", 3: "motorbike", 5: "bus", 7: "truck"}
 CROP, MARGIN = 640, 1.35  # an enlarged look is a square of this many dots, this much wider than the vehicle
 KIND_LOOKS, COLOUR_LOOKS = 2, 5
+SURE = 0.5  # the diary leaves out a colour less sure than this (planning/COLOUR_TEST.md)
 
 
 @dataclass
@@ -164,6 +165,12 @@ def paint(crops: list[Crop]) -> tuple[str | None, dict]:
     return paint_rule.NAMES[int(p.argmax())], {"sure": round(float(p.max()), 2)}
 
 
+def colour_of(look: dict | None) -> str | None:
+    """The colour the diary may say: the one found, when it is sure enough."""
+    look = look or {}
+    return look.get("colour") if (look.get("numbers") or {}).get("sure", 0) >= SURE else None
+
+
 # -- kind -----------------------------------------------------------------------------
 class CloserLook:
     """RF-DETR small, asked only about one enlarged vehicle at a time."""
@@ -205,10 +212,8 @@ def kind_of(votes: list[dict]) -> tuple[str | None, float]:
 
 
 # -- all of it ------------------------------------------------------------------------
-def look(cap, dets: Detections, t: float, box, closer: CloserLook | None = None, colour: bool = True) -> dict:
-    """{kind, sure, colour, numbers, near: {clip_s, box}} of the vehicle at ``box`` at ``t`` in an open video.
-
-    ``colour`` is asked for by tests only, until it passes one: the diary does not say it."""
+def look(cap, dets: Detections, t: float, box, closer: CloserLook | None = None) -> dict:
+    """{kind, sure, colour, numbers, near: {clip_s, box}} of the vehicle at ``box`` at ``t`` in an open video."""
     import cv2
 
     size = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -216,7 +221,7 @@ def look(cap, dets: Detections, t: float, box, closer: CloserLook | None = None,
     if not path:
         return {}
     crops, near = [], None
-    for s in best_moments(path, clearness(path, dets, size), COLOUR_LOOKS if colour else KIND_LOOKS):
+    for s in best_moments(path, clearness(path, dets, size), COLOUR_LOOKS):
         cap.set(cv2.CAP_PROP_POS_MSEC, s.t * 1000.0)
         ok, frame = cap.read()
         if ok:
@@ -227,7 +232,5 @@ def look(cap, dets: Detections, t: float, box, closer: CloserLook | None = None,
     kind, sure = kind_of([closer.votes(c) for c in crops[:KIND_LOOKS]] if closer else [])
     if kind is None:  # without the closer look, what was found while reading has to do
         kind, sure = kind_of([s.votes for s in path])
-    out = {"kind": kind, "sure": round(sure, 2), "near": near}
-    if colour:
-        out["colour"], out["numbers"] = paint(crops)
-    return out
+    said, numbers = paint(crops)
+    return {"kind": kind, "sure": round(sure, 2), "near": near, "colour": said, "numbers": numbers}

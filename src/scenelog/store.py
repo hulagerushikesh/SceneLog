@@ -293,11 +293,13 @@ class Store:
         return [dict(r) | {"sources": json.loads(r["sources"])} for r in rows]
 
     def unnamed(self) -> list[int]:
-        """The vehicles SceneLog has not yet looked at more closely (``scenelog.names``), newest first."""
+        """The vehicles SceneLog has not yet looked at more closely (``scenelog.names``), newest first;
+        also those named before colours were."""
         return [r[0] for r in self.db.execute(
             "SELECT e.id FROM entries e JOIN recordings r ON r.id = e.recording_id WHERE e.by_person = 0 "
             "AND COALESCE(e.what, 'vehicle') = 'vehicle' AND json_extract(e.detail, '$.box') IS NOT NULL "
-            "AND json_extract(e.detail, '$.look') IS NULL ORDER BY r.date DESC, e.start_s DESC")]
+            "AND (json_extract(e.detail, '$.look') IS NULL OR (json_type(e.detail, '$.look.near') IS NOT NULL "
+            "AND json_type(e.detail, '$.look.colour') IS NULL)) ORDER BY r.date DESC, e.start_s DESC")]
 
     def save_look(self, entry_id: int, box: list, look: dict) -> None:
         """Keep what the closer look found, unless the line has meanwhile become about another moment."""
