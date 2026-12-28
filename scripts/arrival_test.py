@@ -186,14 +186,19 @@ def score() -> None:
 WHOLE = [Area("whole picture", ((-1e4, -1e4), (1e5, -1e4), (1e5, 1e5), (-1e4, 1e5)), ("vehicle",))]
 
 
-def practice() -> None:
-    """All of these clips were looked at while the rule was made, so this is no test. The other
-    cameras have no drawn area, so their whole picture counts; G339 of 11 March turns all the time
-    and is left out, as the app does."""
+def practice_clips() -> tuple[list[Path], list[Path]]:
+    """Today's saved detections of every labelled clip already used: the two cameras with a drawn
+    area, and the others, whose whole picture counts. G339 of 11 March turns all the time and is
+    left out, as the app does."""
     boxed = {p.name[:-9] for d in ("meva-geom-dev", "meva-geom-test") for p in (DATA / d).rglob("*.geom.yml")}
     used = [p for p in sorted(OLD_DETS.glob("*.npz")) if p.stem in boxed and not (p.stem[-4:] == "G339" and "03-11" in p.stem)]
     two = [OUT / f"{c}.npz" for c in test_clips()] + [p for p in used if p.stem[-4:] in ("G424", "G436")]
-    other = [p for p in used if p not in two]
+    return two, [p for p in used if p not in two]
+
+
+def practice() -> None:
+    """All of these clips were looked at while the rule was made, so this is no test."""
+    two, other = practice_clips()
     with ProcessPoolExecutor(3) as pool:
         for name, way in (("the rule", by_the_rule), ("the diary", by_the_diary)):
             here = [pool.submit(judge, p.stem, p, way) for p in two]
