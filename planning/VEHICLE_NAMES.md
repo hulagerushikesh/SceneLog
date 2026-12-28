@@ -78,7 +78,7 @@ was a lifting machine, which is none of the four kinds. The test was run once.
   are on G328, which looks down at the fronts: 5 cars called trucks (big SUVs) and
   2 pickups called cars. Of the 11 trucks and buses, 9 were right. That is few,
   so the score mostly says that cars are called cars.
-- **Colour:** most of the mistakes are dark or dark red vehicles called white or
+- **Colour:** most of the mistakes are dark, grey or dark red vehicles called white or
   silver (15 of 27), because sunlight on the bonnet and a dark road make them
   look bright. Five white vehicles behind a tree or cut by the picture's edge
   also went wrong.
@@ -87,3 +87,18 @@ was a lifting machine, which is none of the four kinds. The test was run once.
 
 These four cameras are now practice video for colour. A better colour rule
 needs cameras that nobody has looked at yet.
+
+## What the diary says now
+
+The kind only: "Bus went out", "Truck arrived". The diary can be narrowed to one
+kind and to a time ("trucks after 3 pm"). Colour stays out until it passes a
+new test. Lines already in the diary are named too, about 2 seconds each, while no
+video is being read. The close-up shows the clearest moment.
+
+This works on localhost. The Mac download does not have the newer detector file
+(115 MB) yet; without it the diary keeps saying "vehicle".
+
+**First try at a better colour rule, on practice pictures only:** with all six
+cameras as practice and each camera judged by a rule that never saw it, 147 of 183
+were right (80%), but only 48 of 69 on the gate camera in the shade. That is not
+good enough to spend a new test on.

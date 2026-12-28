@@ -39,6 +39,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from . import access
 from .access import Door
 from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
+from .names import Namer
 from .runner import Runner, already_read
 from .setup import VIDEO, SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
@@ -153,7 +154,8 @@ def day(store: Store, camera: str, date: str) -> dict:
         first = min((r["start_s"] for r in recs if r["id"] == e["recording_id"]), default=0)
         entries.append({k: e[k] for k in ("id", "place", "kind", "what", "direction", "start_s", "end_s", "arrival_seen",
                                           "leaving_seen", "by_person", "corrected_by", "original", "removed")}
-                       | {"by": e["corrected_by"] or e["detail"].get("added_by"), "word": e["detail"].get("dir_word"), "alerts": by_entry.get(e["id"], []),
+                       | {"by": e["corrected_by"] or e["detail"].get("added_by"), "word": e["detail"].get("dir_word"),
+                          "sort": (e["detail"].get("look") or {}).get("kind") if e["what"] != "person" else None, "alerts": by_entry.get(e["id"], []),
                           "from_start": e["start_s"] <= first + 15,
                           "picture": bool(source and source.get("video") and source.get("dets") and e["detail"].get("box"))})
     gone = {e["id"] for e in entries if e["removed"]}
@@ -335,7 +337,7 @@ def spreadsheet(store: Store, camera: str, date: str) -> bytes:
         cross = e["kind"] == "crossing"
         minutes = "" if cross or e["end_s"] is None else round((e["end_s"] - e["start_s"]) / 60, 1)
         w.writerow([safe(v) for v in (
-            date, camera, e["place"], e["what"] or "vehicle", e["kind"], e["direction"] or "", clock(e["start_s"]),
+            date, camera, e["place"], e["sort"] or e["what"] or "vehicle", e["kind"], e["direction"] or "", clock(e["start_s"]),
             "" if cross else clock(e["end_s"]), minutes, seen[e["arrival_seen"]], seen[e["leaving_seen"]],
             "; ".join(e["alerts"]), "added" if e["by_person"] else "corrected" if e["corrected_by"] else "",
             clock(e["original"].get("start_s")), clock(e["original"].get("end_s")))])
@@ -407,7 +409,7 @@ def newest_day(store: Store, camera: dict) -> dict:
     entries = [e for e in d["entries"] if not e["removed"]]
     return {"picture": next((e["id"] for e in entries if e["picture"]), None),
             "newest": {"date": d["date"], "covered": d["covered"], "entries": [
-                {k: e[k] for k in ("kind", "what", "direction", "word", "place", "start_s", "end_s", "arrival_seen", "leaving_seen")}
+                {k: e[k] for k in ("kind", "what", "sort", "direction", "word", "place", "start_s", "end_s", "arrival_seen", "leaving_seen")}
                 | {"alert": len(e["alerts"])} for e in entries]}}
 
 
@@ -557,7 +559,7 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                                   {"Content-Disposition": f'attachment; filename="scenelog-{name}.csv"'})
             m = MEDIA.match(url.path)
             if m:
-                data, moment = pictures.get(lambda: store.moment(int(m[1]), end=m[2] == "end"), m[3])
+                data, moment = pictures.get(lambda: store.moment(int(m[1]), end=m[2] == "end", near=m[3] == "near.jpg"), m[3])
                 if m[3] == "mp4":
                     note(store, self.person["name"], "Played a clip", moment["about"])
                 return self._bytes(data, "video/mp4" if m[3] == "mp4" else "image/jpeg")
@@ -738,9 +740,10 @@ class AppServer(ThreadingHTTPServer):
 
 def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
                 script: Path | None = None, live_script: Path | None = None, login: bool = True,
-                example: Path | None = None) -> AppServer:
+                example: Path | None = None, closer: Path | None = None) -> AppServer:
     """``script`` reads videos (``scripts/phone_run.py``) and ``live_script`` watches a live camera
-    (``scripts/live_camera.py``); without them the app only shows the diary. The server's ``page`` is
+    (``scripts/live_camera.py``); without them the app only shows the diary. ``closer``
+    is the detector that tells cars, trucks, buses and motorbikes apart. The server's ``page`` is
     the address to open; without a login it holds the key."""
     store_path = Path(store_path)
     store_path.parent.mkdir(parents=True, exist_ok=True)
@@ -757,6 +760,7 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
     runner = Runner(store_path, folders.work, script) if script else None
     watcher = Watcher(store_path, folders.work, live_script, detector) if live_script and detector else None
     cleaner = Cleaner(store_path, folders, pictures.lock)
+    namer = Namer(store_path, closer) if closer and Path(closer).exists() else None
     for d in (folders.videos, folders.pictures, folders.work, store_path.with_suffix(".views")):
         if d.exists():
             d.chmod(0o700)  # no other account on the laptop can look in
@@ -768,7 +772,7 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
     only.truncate(0)
     only.write(server.page)  # so opening SceneLog twice shows the one that is open
     only.flush()
-    server.helpers = tuple(h for h in (cleaner, runner, watcher) if h)
+    server.helpers = tuple(h for h in (cleaner, runner, watcher, namer) if h)
     for h in server.helpers:  # only once the address is ours, so two apps never read the same video
         h.start()
     return server

@@ -6,11 +6,12 @@ from pathlib import Path
 
 DETECTOR = "models/detector/yolox_s.onnx"
 DETECTOR_SHA256 = "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+CLOSER = "models/detector/rfdetr_small.onnx"  # names a vehicle's kind; SceneLog works without it and then only says "vehicle"
 
 
-def detector_file(root: Path) -> Path:
+def detector_file(root: Path, name: str = DETECTOR) -> Path:
     """Inside the SceneLog folder, or in the data folder beside it, where our own tests keep it."""
-    inside, beside = Path(root) / DETECTOR, Path(root).parent / "scenelog-data" / DETECTOR
+    inside, beside = Path(root) / name, Path(root).parent / "scenelog-data" / name
     return beside if beside.exists() and not inside.exists() else inside
 
 

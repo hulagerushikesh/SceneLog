@@ -206,9 +206,13 @@ class Store:
 
     def _again(self, entry_id: int, e: dict) -> None:
         """Bring a line up to date in place, so what a page shows and people's clicks stay valid."""
+        detail = e.get("detail", {})
+        was = json.loads(self.db.execute("SELECT detail FROM entries WHERE id = ?", (entry_id,)).fetchone()[0])
+        if "look" in was and was.get("box") == detail.get("box"):  # the same vehicle: no need to look again
+            detail = detail | {"look": was["look"]}
         self.db.execute("UPDATE entries SET direction = ?, end_s = ?, arrival_seen = ?, leaving_seen = ?, detail = ? WHERE id = ?",
                         (e.get("direction"), e.get("end_s"), e.get("arrival_seen"), e.get("leaving_seen"),
-                         json.dumps(e.get("detail", {})), entry_id))
+                         json.dumps(detail), entry_id))
         rules = [a["rule"] for a in e.get("alerts", [])]
         for a in self.db.execute("SELECT id, rule FROM alerts WHERE entry_id = ?", (entry_id,)).fetchall():
             if a["rule"] not in rules:
@@ -288,9 +292,24 @@ class Store:
                                "WHERE c.name = ? AND r.date = ? ORDER BY r.start_s", (camera, date)).fetchall()
         return [dict(r) | {"sources": json.loads(r["sources"])} for r in rows]
 
-    def moment(self, entry_id: int, end: bool = False) -> dict | None:
+    def unnamed(self) -> list[int]:
+        """The vehicles SceneLog has not yet looked at more closely (``scenelog.names``), newest first."""
+        return [r[0] for r in self.db.execute(
+            "SELECT e.id FROM entries e JOIN recordings r ON r.id = e.recording_id WHERE e.by_person = 0 "
+            "AND COALESCE(e.what, 'vehicle') = 'vehicle' AND json_extract(e.detail, '$.box') IS NOT NULL "
+            "AND json_extract(e.detail, '$.look') IS NULL ORDER BY r.date DESC, e.start_s DESC")]
+
+    def save_look(self, entry_id: int, box: list, look: dict) -> None:
+        """Keep what the closer look found, unless the line has meanwhile become about another moment."""
+        with self.db:
+            r = self.db.execute("SELECT detail FROM entries WHERE id = ?", (entry_id,)).fetchone()
+            if r and (detail := json.loads(r["detail"])).get("box") == box:
+                self.db.execute("UPDATE entries SET detail = ? WHERE id = ?", (json.dumps(detail | {"look": look}), entry_id))
+
+    def moment(self, entry_id: int, end: bool = False, near: bool = False) -> dict | None:
         """Where to look for a line's first (or last) moment: {video, dets, t, box, shapes, about},
-        ``t`` in seconds into that video; None when its video is not known or no longer kept."""
+        ``t`` in seconds into that video; None when its video is not known or no longer kept.
+        ``near`` asks for the moment nearby at which the vehicle is seen best, where that is known."""
         r = self.db.execute("SELECT e.start_s, e.end_s, e.detail, e.place, r.date, r.sources, c.scene, c.name FROM entries e "
                             "JOIN recordings r ON r.id = e.recording_id JOIN cameras c ON c.id = r.camera_id "
                             "WHERE e.id = ?", (entry_id,)).fetchone()
@@ -303,8 +322,10 @@ class Store:
             return None
         src = next((x for x in src if not end and x["name"] == detail.get("clip")), src[0])
         shapes = [p.get("line") or p.get("polygon") for p in json.loads(r["scene"]).get("places", [])]
-        at = dt.timedelta(seconds=int(s))
-        return {"video": src["video"], "dets": src.get("dets"), "t": s - src["start_s"], "box": box,
+        at, t = dt.timedelta(seconds=int(s)), s - src["start_s"]
+        if near and not end and (best := (detail.get("look") or {}).get("near")):
+            t, box = best["clip_s"], best["box"]
+        return {"video": src["video"], "dets": src.get("dets"), "t": t, "box": box,
                 "shapes": [x for x in shapes if x], "about": f"{r['name']}, {r['date']}, {r['place']} at {at}"}
 
     def diary(self, camera: str | None = None, date: str | None = None, from_s: float | None = None,

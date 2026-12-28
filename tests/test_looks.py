@@ -1,0 +1,89 @@
+import numpy as np
+import pytest
+
+from scenelog.looks import best_moments, clearness, enlarge, follow, kind_of
+from scenelog.names import Namer
+from scenelog.store import Store
+from scenelog.tracking import Detections
+
+
+def dets(rows):
+    r = np.array(rows, float)
+    return Detections(r, np.unique(r[:, 0]))
+
+
+def passing(cls=2, y=100, **at):
+    """A vehicle moving 60 dots a fifth of a second, five times a second."""
+    return [[k / 5, cls, 0.8, 100 + 60 * k, y, 260 + 60 * k, y + 100] for k in range(at.get("n", 20))]
+
+
+def test_a_moving_vehicle_is_followed_both_ways():
+    path = follow(dets(passing()), 2.0, [700, 100, 860, 200])
+    assert [round(s.t, 1) for s in path] == [round(k / 5, 1) for k in range(20)]
+
+
+def test_another_vehicle_further_away_is_not_followed():
+    path = follow(dets(passing() + [[k / 5, 7, 0.9, 1500, 600, 1800, 800] for k in range(20)]), 2.0, [700, 100, 860, 200])
+    assert all("truck" not in s.votes for s in path)
+
+
+def test_the_clearest_moment_is_whole_and_not_hidden():
+    rows = [[0.0, 2, 0.9, 0, 100, 200, 200], [0.2, 2, 0.9, 20, 100, 220, 200], [0.4, 2, 0.9, 40, 100, 240, 200],
+            [0.2, 7, 0.9, 60, 120, 260, 300]]  # at 0.0 cut by the edge, at 0.2 behind a truck
+    d = dets(rows)
+    path = [s for s in follow(d, 0.2, [20, 100, 220, 200])]
+    assert best_moments(path, clearness(path, d, (1920, 1080)), 1)[0].t == pytest.approx(0.4)
+
+
+def test_no_vehicle_there_gives_nothing():
+    assert follow(dets(passing()), 2.0, [1500, 900, 1600, 1000]) == []
+
+
+def test_the_surest_look_names_the_kind():
+    assert kind_of([{"car": 0.6, "truck": 0.3}, {"car": 0.2, "truck": 0.9}]) == ("truck", 0.9)
+    assert kind_of([{}, {}]) == (None, 0.0)
+
+
+def test_enlarging_keeps_the_vehicle_in_the_middle():
+    f = np.zeros((1080, 1920, 3), np.uint8)
+    f[100:200, 0:200] = 255
+    c = enlarge(f, [0, 100, 200, 200])
+    x1, y1, x2, y2 = c.box
+    assert (x1 + x2) / 2 == pytest.approx(320) and (y1 + y2) / 2 == pytest.approx(320)
+    assert not c.real[320, 5] and c.real[320, 320] and c.picture[320, 320].min() == 255
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(tmp_path / "scenelog.db")
+    rec = s.recording(s.camera("Gate", {"places": []}), "2026-12-28", 100.0, 200.0,
+                      [{"name": "a", "start_s": 100.0, "end_s": 200.0, "video": str(tmp_path / "a.mp4"), "dets": str(tmp_path / "a.npz")}])
+    line = {"place": "gate", "kind": "crossing", "direction": "in", "what": "vehicle", "start_s": 110.0, "detail": {"box": [1, 2, 3, 4]}}
+    s.save_entries(rec, [line, line | {"what": "person", "start_s": 120.0}])
+    s.rec, s.line = rec, line
+    yield s
+    s.close()
+
+
+def test_only_vehicles_wait_for_a_name_and_only_once(store):
+    [i] = store.unnamed()
+    store.save_look(i, [9, 9, 9, 9], {"kind": "bus"})  # the line is about another moment by now
+    assert store.unnamed() == [i]
+    store.save_look(i, [1, 2, 3, 4], {"kind": "bus", "near": {"clip_s": 12.5, "box": [5, 6, 7, 8]}})
+    assert store.unnamed() == []
+    assert (store.moment(i)["t"], store.moment(i)["box"]) == (10.0, [1, 2, 3, 4])
+    assert (store.moment(i, near=True)["t"], store.moment(i, near=True)["box"]) == (12.5, [5, 6, 7, 8])
+
+
+def test_a_name_stays_when_a_live_day_is_written_again(store):
+    [i] = store.unnamed()
+    store.save_look(i, [1, 2, 3, 4], {"kind": "truck"})
+    store.save_entries(store.rec, [store.line])
+    assert store.unnamed() == [] and store.diary()[0]["detail"]["look"]["kind"] == "truck"
+    store.save_entries(store.rec, [store.line | {"detail": {"box": [50, 2, 60, 4]}}])
+    assert store.unnamed() == [i]
+
+
+def test_without_its_video_a_vehicle_stays_a_vehicle(store, tmp_path):
+    assert Namer(tmp_path / "scenelog.db", tmp_path / "none.onnx").name_all(store) == 0
+    assert len(store.unnamed()) == 1

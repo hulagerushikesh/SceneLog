@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from scenelog import access  # noqa: E402
 from scenelog.app import make_server  # noqa: E402
-from scenelog.files import detector_file  # noqa: E402
+from scenelog.files import CLOSER, detector_file  # noqa: E402
 from scenelog.store import Store  # noqa: E402
 
 DETECTOR = detector_file(ROOT)
@@ -79,7 +79,7 @@ def main() -> int:
         return new_password(Path(args.store))
     try:
         server = make_server(Path(args.store), args.port, str(DETECTOR), ROOT / "scripts/phone_run.py",
-                             ROOT / "scripts/live_camera.py", login=args.login, example=ROOT / "example")
+                             ROOT / "scripts/live_camera.py", login=args.login, example=ROOT / "example", closer=detector_file(ROOT, CLOSER))
     except OSError:
         lock = Path(args.store).with_suffix(".lock")
         page = (lock.read_text() if lock.exists() else "") or f"http://localhost:{args.port}/"

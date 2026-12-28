@@ -258,10 +258,11 @@
     <div class="controls row" id="controls">
       <label><span class="sr">Camera</span><select id="camera"></select></label>
       <label><span class="sr">Day</span><span class="days"><button class="round" type="button" id="day-back" aria-label="The day before"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button><select id="date"></select><button class="round" type="button" id="day-on" aria-label="The day after"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button></span></label>
-      <label class="d"><span class="sr">Show</span><select id="span"><option value="">The whole day</option><option value="around">Around a time</option><option value="between">Between two times</option></select></label>
+      <label class="d"><span class="sr">Show</span><select id="span"><option value="">The whole day</option><option value="around">Around a time</option><option value="after">After a time</option><option value="between">Between two times</option></select></label>
       <label class="d" id="l-around" hidden>Time<input type="time" id="around"></label>
       <label class="d" id="l-from" hidden>From<input type="time" id="from"></label>
       <label class="d" id="l-to" hidden>To<input type="time" id="to"></label>
+      <label class="d" id="l-sort" hidden><span class="sr">Which vehicles</span><select id="sort"></select></label>
     </div><div class="acts" id="top"></div></div>
     <p id="answer" aria-live="polite"></p><p class="more" id="range"></p>
     <div id="strip"></div>
@@ -364,6 +365,7 @@ const clock = x => { const t = Math.floor(x); return [t / 3600, t / 60 % 60, t %
 const at = (x, exact) => { const [h, m, s] = clock(x).split(":"), n = +h % 24; return `${n % 12 || 12}:${m}${exact ? ":" + s : ""} ${n < 12 ? "am" : "pm"}`; };  // for people
 const hourOf = h => `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`;
 const long = s => s < 90 ? `${Math.round(s)} seconds` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s / 60) % 60} min`;
+const and = l => l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`;
 const many = (n, one, more) => `${n} ${n === 1 ? one : more || one + "s"}`;
 const icon = d => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); s.setAttribute("class", "i"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.append(p); return s; };
 const shell = window.webkit?.messageHandlers?.scenelog;  // there when the page is in SceneLog's own Mac window
@@ -383,8 +385,10 @@ async function ask(url, body) {
 }
 const say = (text, warn, under) => { $("answer").textContent = text; $("answer").className = warn ? "warn" : under !== undefined ? "lead" : ""; $("range").textContent = under || ""; };
 
+const sortOf = e => e.what === "person" ? "person" : e.sort || "vehicle";  // what it is, as far as SceneLog can tell
+const plural = w => ({ person:"people", bus:"buses" })[w] || `${w}s`;
 function title(e) {
-  const thing = e.what === "person" ? "Person" : e.what ? e.what[0].toUpperCase() + e.what.slice(1) : "Vehicle";
+  const w = sortOf(e), thing = w[0].toUpperCase() + w.slice(1);
   if (e.kind === "crossing") return `${thing} went ${e.word || e.direction}`;
   if (e.arrival_seen === 0 && e.leaving_seen === 0) return `${thing} was here`;
   if (e.kind === "visit" && e.arrival_seen && e.leaving_seen) return `${thing} stayed ${long(e.end_s - e.start_s)}`;
@@ -441,23 +445,31 @@ const watchIt = (e, among) => { if (among) order = among.filter(x => x.picture);
 function chip(e, among, mixed) {  // one close-up, with its time
   const li = el("li"), b = el("button", e.removed ? "chip gone" : "chip"), near = photo(e, onlyLeft(e), true), hand = byHand(e); b.type = "button";
   if (e.alerts.length) near.classList.add("a");
-  b.append(near, el("b", "", at(shownAt(e)))); if (mixed) b.append(` ${e.what === "person" ? "person" : "vehicle"}`); if (hand) b.append(el("span", "sr", hand), " ✎");
+  b.append(near, el("b", "", at(shownAt(e)))); if (mixed) b.append(` ${sortOf(e)}`); if (hand) b.append(el("span", "sr", hand), " ✎");
   b.title = [title(e), at(shownAt(e), true), ...e.alerts.map(a => `Alert: ${a}`), hand].filter(Boolean).join(" · "); b.setAttribute("aria-label", `Play: ${b.title}`);
   b.onclick = () => watchIt(e, among); li.append(b); return li;
 }
 const chips = (list, among, mixed) => { const ol = el("ol", "chips"); ol.append(...list.map(e => chip(e, among || list, mixed))); return ol; };
 // ---- the day in a sentence ----
-const things = (list, n = list.length) => { const p = list.filter(e => e.what === "person").length; return p === 0 ? many(n, "vehicle") : p === list.length ? many(n, "person", "people") : `${n} vehicles and people`; };
+const one = (list, n) => { const w = new Set(list.map(sortOf)), s = w.size === 1 ? [...w][0] : "vehicle"; return many(n, s, plural(s)); };  // all buses: "2 buses"
+const things = (list, n = list.length) => { const p = list.filter(e => e.what === "person").length; return p === 0 ? one(list, n) : p === list.length ? many(n, "person", "people") : many(n, "vehicle or person", "vehicles and people"); };
 const whole = e => e.kind === "stay" || !!(e.arrival_seen && e.leaving_seen);  // both ends were seen, so its length is known
 const never = e => e.kind === "visit" && !e.arrival_seen && !e.leaving_seen;  // there all along
 const length = e => (e.end_s ?? e.start_s) - e.start_s;
-function sums(all) {
+function sorts() {  // the choice of which vehicles to show, offered once there is more than one kind
+  const n = new Map(); for (const e of data.entries) if (!e.removed) n.set(sortOf(e), (n.get(sortOf(e)) || 0) + 1);
+  const s = $("sort"), was = n.has(s.value) ? s.value : "";
+  s.replaceChildren(...[["", "Everything"], ...[...n].sort((a, b) => b[1] - a[1]).map(([w, k]) => [w, `${w === "vehicle" ? "Other vehicles" : plural(w)[0].toUpperCase() + plural(w).slice(1)} (${k})`])].map(([v, t]) => { const o = el("option", "", t); o.value = v; return o; }));
+  s.value = was; $("l-sort").hidden = n.size < 2; return was;
+}
+function sums(all, apart) {
   const cross = all.filter(e => e.kind === "crossing"), stops = all.filter(e => e.kind === "stay"), visits = all.filter(e => e.kind === "visit" && !never(e)), out = [];
   if (cross.length) { const a = cross.filter(e => e.direction === "in"), b = cross.filter(e => e.direction !== "in"), way = (l, d) => l[0]?.word || d;
-    out.push(!b.length ? `${things(a)} went ${way(a, "in")}.` : !a.length ? `${things(b)} went ${way(b, "out")}.` : `${things(a)} went ${way(a, "in")} and ${b.length} went ${way(b, "out")}.`); }
+    out.push(!b.length ? `${things(a)} went ${way(a, "in")}.` : !a.length ? `${things(b)} went ${way(b, "out")}.` : `${things(cross, a.length)} went ${way(a, "in")} and ${b.length} went ${way(b, "out")}.`); }
   if (stops.length) out.push(`${things(stops)} stopped.`);
-  if (visits.length) { const a = visits.filter(e => e.arrival_seen), b = visits.filter(e => e.leaving_seen); out.push(!b.length ? `${things(a)} arrived.` : !a.length ? `${things(b)} left.` : `${things(a)} arrived and ${b.length} left.`); }
+  if (visits.length) { const a = visits.filter(e => e.arrival_seen), b = visits.filter(e => e.leaving_seen); out.push(!b.length ? `${things(a)} arrived.` : !a.length ? `${things(b)} left.` : `${things(visits, a.length)} arrived and ${b.length} left.`); }
   const top = all.filter(e => e.kind !== "crossing" && whole(e)).sort((a, b) => length(b) - length(a))[0]; if (top && stops.length + visits.length > 1) out.push(`The longest stay was ${long(length(top))}.`);
+  if (apart) { const n = new Map(); for (const e of all) if (e.sort && !never(e)) n.set(e.sort, (n.get(e.sort) || 0) + 1); if (n.size > 1) out.push(`${and([...n].sort((a, b) => b[1] - a[1]).map(([w, k]) => many(k, w, plural(w))))}.`); }
   return out.join(" ") || (all.length ? "Nothing came or went." : "Nothing was seen.");
 }
 function gate(rows, mixed) {  // a gate: in on the left, out on the right, time going down
@@ -547,10 +559,10 @@ const shownAt = e => onlyLeft(e) ? e.end_s : e.start_s;
 
 function diary() {
   if (!data) return;
-  const span = $("span").value, v = id => secs($(id).value), ar = span === "around" ? v("around") : null, f = span === "between" ? v("from") : null, t = span === "between" ? v("to") : null;
+  const span = $("span").value, v = id => secs($(id).value), ar = span === "around" ? v("around") : null, f = span === "between" || span === "after" ? v("from") : null, t = span === "between" ? v("to") : null;
   let lo = null, hi = null;
   if (ar !== null) { lo = Math.max(0, ar - 120); hi = ar + 120; } else if (f !== null || t !== null) { lo = f ?? 0; hi = t ?? 86399; }
-  const gone = data.entries.filter(e => e.removed).length; let rows = data.entries.filter(e => showGone || !e.removed);
+  const gone = data.entries.filter(e => e.removed).length, only = sorts(), all = data.entries.filter(e => !only || sortOf(e) === only); let rows = all.filter(e => showGone || !e.removed);
   if (lo !== null) rows = rows.filter(e => (e.kind === "crossing" ? e.start_s : e.end_s ?? Infinity) >= lo && e.start_s <= hi);
   rows.sort((a, b) => shownAt(a) - shownAt(b)); 
   const still = rows.filter(e => e.kind === "visit" && e.arrival_seen === 0 && e.leaving_seen === 0 && !e.removed && !e.by_person && !e.corrected_by);
@@ -560,23 +572,23 @@ function diary() {
   if (quick && !showShort) rows = rows.filter(e => !brief.includes(e));
   if (lo !== null && hi < lo) say("The second time is before the first one.", true);
   else if (lo === null) {
-    if (span) say(span === "around" ? "Choose a time to see what happened within 2 minutes of it." : "Choose the two times.");
-    else say(sums(data.entries.filter(e => !e.removed)), false, `${data.live ? "Being watched now. So far the" : "The"} video runs from ${spans().join(" and ")}.`);
+    if (span) say(span === "around" ? "Choose a time to see what happened within 2 minutes of it." : span === "after" ? "Choose the time to start from." : "Choose the two times.");
+    else say(sums(all.filter(e => !e.removed), !only), false, `${data.live ? "Being watched now. So far the" : "The"} video runs from ${spans().join(" and ")}.`);
   } else {
-    const when = ar !== null ? `around ${at(ar)}` : `between ${at(lo)} and ${at(hi)}`;
+    const when = ar !== null ? `around ${at(ar)}` : span === "after" ? `after ${at(lo)}` : `between ${at(lo)} and ${at(hi)}`;
     const visits = rows.filter(e => e.kind === "visit"), count = (list, word) => list.length ? `${list.length} ${word}` : "";
     const came = visits.filter(e => e.arrival_seen && e.start_s >= lo), went = visits.filter(e => e.leaving_seen && e.end_s <= hi);
     const parts = [count(rows.filter(e => e.kind === "crossing" && e.direction === "in"), "went in"),
       count(rows.filter(e => e.kind === "crossing" && e.direction !== "in"), "went out"),
       count(rows.filter(e => e.kind === "stay"), "stopped"), count(came, "arrived"), count(went, "left"),
       count(visits.filter(e => !came.includes(e) && !went.includes(e)), "parked there, not seen arriving or leaving then")];
-    let text = rows.length ? `Yes, ${when}: ${parts.filter(Boolean).join(", ")}.` : `Nothing was seen ${when}.`;
+    let text = rows.length ? `${only ? `${things(rows)} ` : "Yes, "}${when}: ${parts.filter(Boolean).join(", ")}.` : `No${only ? ` ${only}` : "thing"} was seen ${when}.`;
     const g = ar !== null || (f !== null && t !== null) ? unwatched(lo, hi) : [];
     if (g.length) text += ` Not watched: ${g.join(", ")}.`;
     say(text, g.length > 0);
   }
   daily(lo, hi, ar); $("top").replaceChildren(...(lo === null ? [] : [button("Show the whole day", () => { $("span").value = ""; spanned(); })]));
-  order = rows.filter(e => e.picture); const box = $("list"), out = lo === null && rows.length > 3 ? picks(data.entries.filter(e => !e.removed).sort((a, b) => shownAt(a) - shownAt(b))) : null, mixed = new Set(rows.map(e => e.what || "vehicle")).size > 1; box.replaceChildren();
+  order = rows.filter(e => e.picture); const box = $("list"), out = lo === null && !only && rows.length > 3 ? picks(data.entries.filter(e => !e.removed).sort((a, b) => shownAt(a) - shownAt(b))) : null, mixed = new Set(rows.map(sortOf)).size > 1; box.replaceChildren();
   if (out) box.append(el("h2", "part-name", "Worth a look"), out);
   const names = [...new Set([...data.places.map(p => p.name), ...rows.map(e => e.place)])].filter(n => rows.some(e => e.place === n));
   for (const n of names) { const mine = rows.filter(e => e.place === n), cross = mine.filter(e => e.kind === "crossing"), rest = mine.filter(e => e.kind !== "crossing"); if (names.length > 1 || out) box.append(el("h2", "part-name", names.length > 1 ? n[0].toUpperCase() + n.slice(1) : "The whole diary")); if (cross.length) box.append(gate(cross, mixed)); if (rest.length) box.append(stays(rest)); }
@@ -1208,8 +1220,8 @@ $("dlg").addEventListener("click", ev => { if (ev.target === $("dlg") && $("fix"
 $("dlg").addEventListener("close", () => { const v = $("vid"); v.pause(); v.removeAttribute("src"); v.load(); });
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => go(b.dataset.tab);
 $("camera").onchange = () => { fillDays(); load(); }; $("date").onchange = load;
-function spanned() { const s = $("span").value; $("l-around").hidden = s !== "around"; $("l-from").hidden = $("l-to").hidden = s !== "between"; diary(); }
-$("span").onchange = spanned;
+function spanned() { const s = $("span").value; $("l-around").hidden = s !== "around"; $("l-from").hidden = s !== "after" && s !== "between"; $("l-to").hidden = s !== "between"; diary(); }
+$("span").onchange = spanned; $("sort").onchange = diary;
 for (const i of ["around", "from", "to"]) $(i).oninput = diary;
 async function enter() {
   let who; try { who = await ask("/api/me"); } catch (e) { $("inside").hidden = false; return say(e.message, true); }
