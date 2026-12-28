@@ -194,10 +194,11 @@ G638, 121–188 MB a file, 1,587,538,414 bytes in all. Folder:
 `scripts/fetch_stay.py ../scenelog-data/meva-video-colour selection/colour_test.json`. All 10 files
 arrived that day with the expected sizes; checksums are in the folder's `manifest.tsv`.
 
-## Batch 11: eight more clips for the same test (waiting for the owner's yes, 1.13 GB)
+## Batch 11: eight more clips for the same test (approved 2026-12-28, 1.13 GB)
 
 Same source, licence and rule, listed with sizes in
 `selection/colour_test_more.json`: two each from cameras G300, G341, G505 and
 G506, 107–181 MB a file, 1,134,356,598 bytes in all. Folder:
 `scenelog-data/meva-video-colour-more/`. The first ten clips held too few
-vehicles that are large enough (50, and 60 are needed).
+vehicles that are large enough (50, and 60 are needed). All 8 arrived that
+day with the expected sizes.
