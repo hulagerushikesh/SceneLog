@@ -62,3 +62,28 @@ there proves nothing.
 
 If fewer than 10 vehicles other than cars turn up, the kind score mostly says
 that cars are called cars, and the result will say so.
+
+## Result, 28 December 2026: kind passed, colour missed
+
+94 vehicles were drawn and named by eye. Six were left out: three boxes held
+several vehicles, one held an open door and a person, one mostly road, and one
+was a lifting machine, which is none of the four kinds. The test was run once.
+
+| Measure | Right | Needed | |
+|---|---|---|---|
+| Kind | 81 of 88, 92% | 90% | passed |
+| Colour | 61 of 88, 69% | 80% | **missed** |
+
+- **Kind:** every vehicle was right on three of the four cameras. All 7 mistakes
+  are on G328, which looks down at the fronts: 5 cars called trucks (big SUVs) and
+  2 pickups called cars. Of the 11 trucks and buses, 9 were right. That is few,
+  so the score mostly says that cars are called cars.
+- **Colour:** most of the mistakes are dark or dark red vehicles called white or
+  silver (15 of 27), because sunlight on the bonnet and a dark road make them
+  look bright. Five white vehicles behind a tree or cut by the picture's edge
+  also went wrong.
+- Claude named the vehicles, so this is not an independent count. The same
+  vehicle can be drawn more than once, on another day or camera.
+
+These four cameras are now practice video for colour. A better colour rule
+needs cameras that nobody has looked at yet.
