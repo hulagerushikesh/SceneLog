@@ -68,7 +68,7 @@ class Pictures:
     and for everyone a fresh, enlarged search of the picture itself finds."""
 
     BLUR = "3"  # raised when blurring gets better, so pictures made before are made again
-    LOOK_S = 0.5  # in a clip, a fresh search this often
+    LOOK_S = 0.2  # in a clip, a fresh search this often: as often as a video is read
 
     def __init__(self, folder: Path, detector_path: str | None = None):
         self.folder, self.detector_path = Path(folder), detector_path

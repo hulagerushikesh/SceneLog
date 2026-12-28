@@ -67,7 +67,8 @@ It costs about 2 seconds more for each 5 minutes of video.
 ## What is still missed
 
 - **Small or faint vehicles.** This is now the largest group. The detector itself
-  hardly sees them. Comparing detectors is planned for 6 January.
+  hardly sees them. [The comparison](DETECTOR_FOR_STOPS.md) was done the same day:
+  a newer detector finds 47 of the 68.
 - **Vehicles that move less than half their length.** For a diary these hardly
   matter: the vehicle is still there.
 - **Both bars are still not reached, even on practice video.** On new video the

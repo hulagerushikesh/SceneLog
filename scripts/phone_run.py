@@ -31,20 +31,32 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
 from scene_run import write_log  # noqa: E402
-from scenelog.files import detector_file  # noqa: E402
+from scenelog.files import CLOSER, detector_file  # noqa: E402
+from scenelog.newer import Newer, only_vehicles  # noqa: E402
 from scenelog.phone import parts, video_facts  # noqa: E402
 from scenelog.scene import load_scene, scene_events, stand_events  # noqa: E402
 from scenelog.tracking import Detections, VideoInfo, closer_squares, detect_views, make_detector, track_detections  # noqa: E402
 from scenelog.view import edges, match, off_view_spans  # noqa: E402
 
-DETECTOR = detector_file(ROOT)
+DETECTOR, NEWER = detector_file(ROOT), detector_file(ROOT, CLOSER)
+
+
+def same_eyes(dets: Path, name: str) -> None:
+    """One video is read by one detector: parts that another one read are read again."""
+    mark = dets / "detector.txt"
+    if (mark.read_text() if mark.exists() else DETECTOR.name) != name:
+        for f in dets.glob("part-*.npz"):
+            f.unlink()
+    mark.write_text(name)
 
 
 def detect_part(video: str, detector, info: VideoInfo, squares: list, start: float, length: float,
                 fps: float, ref: np.ndarray | None) -> dict:
     """Detections (times from the start of the video) and, with a home view, how well each frame matches it."""
     rows, times, views = [], [], []
-    for n, (frame, found) in enumerate(detect_views(detector, video, info, fps, squares, start, length)):
+    looks = detector.views(video, info, fps, start, length) if isinstance(detector, Newer) else \
+        detect_views(detector, video, info, fps, squares, start, length)
+    for n, (frame, found) in enumerate(looks):
         t = start + n / fps
         times.append(t)
         rows += [[t, *r] for r in found]
@@ -61,6 +73,7 @@ def main() -> int:
     ap.add_argument("--video", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--detector", default=str(DETECTOR))
+    ap.add_argument("--newer", default=str(NEWER), help="used instead where only vehicles are looked for, if the file is there")
     ap.add_argument("--start", help="when recording started, 'YYYY-MM-DD HH:MM:SS' (default: from the file)")
     ap.add_argument("--fps", type=float, default=5.0)
     ap.add_argument("--part-min", type=float, default=5.0)
@@ -76,6 +89,8 @@ def main() -> int:
         return 2
     out = Path(args.out)
     (out / "dets").mkdir(parents=True, exist_ok=True)
+    use_newer = only_vehicles(scene) and Path(args.newer).is_file()
+    same_eyes(out / "dets", Path(args.newer if use_newer else args.detector).name)
     plan = parts(facts.duration_s, args.part_min * 60)
     about = {"video": Path(args.video).name, "size": [facts.width, facts.height], "codec": facts.codec,
              "fps": round(facts.fps, 2), "variable_fps": facts.variable_fps, "rotation": facts.rotation,
@@ -90,7 +105,7 @@ def main() -> int:
     if scene.get("home_view"):
         hv = Path(scene["home_view"])
         ref = np.load(hv if hv.is_absolute() else ROOT / hv).astype(np.float32)
-    detector = make_detector(args.detector)
+    detector = Newer(args.newer) if use_newer else make_detector(args.detector)
     info = VideoInfo(facts.width, facts.height, facts.fps, facts.duration_s)
     squares = closer_squares(scene, (facts.width, facts.height))
 

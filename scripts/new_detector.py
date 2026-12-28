@@ -69,7 +69,9 @@ class NewDetector:
         x = picture.astype(np.float32) / 255
         if self.evened:
             x = (x - MEAN) / STD
-        boxes, logits = self.session.run(["pred_boxes", "logits"], {"pixel_values": x.transpose(2, 0, 1)[None]})
+        return self.boxes(*self.session.run(["pred_boxes", "logits"], {"pixel_values": x.transpose(2, 0, 1)[None]}))
+
+    def boxes(self, boxes: np.ndarray, logits: np.ndarray) -> list[list[float]]:
         p = 1 / (1 + np.exp(-logits[0].astype(float)))
         cls, score = p.argmax(1), p.max(1)
         out: list[list[float]] = []

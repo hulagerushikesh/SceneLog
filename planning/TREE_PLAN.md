@@ -152,7 +152,7 @@ built only after the owner's yes.
 | **Sat 2** | Fix what the owner and friends found | Yes or no to new free test clips |
 | **Mon 4** | Fix the biggest cause of misses (done 28 December) | |
 | **Tue 5** | Use "left or taken" to catch missed stops and departures (done 28 December: the empty spot is looked at) | |
-| **Wed 6** | Compare two or three detectors, keep the best | Second try, 20 minutes |
+| **Wed 6** | Compare two or three detectors, keep the best ([done 28 December](../docs/DETECTOR_FOR_STOPS.md)) | Second try, 20 minutes |
 | **Thu 7** | The owner's own car video: count by hand, then run once | The video, if ready |
 | **Fri 8** | The vehicle test, once, with everything frozen | |
 | **Sat 9** | **SceneLog 0.1** | Yes to publishing |

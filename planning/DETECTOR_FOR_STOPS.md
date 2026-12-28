@@ -1,5 +1,8 @@
 # Which detector is best for stops and departures? (rule fixed 28 December 2026, before the run)
 
+*Done: [the result](../docs/DETECTOR_FOR_STOPS.md) is that the newer one, A, is now used
+where only vehicles are looked for.*
+
 Small and faint vehicles are now the largest group of
 [missed stops and departures](../docs/STOPS_MISSES.md). Today's detector hardly
 sees them. This compares it with the newer one that is already on the Mac. It is

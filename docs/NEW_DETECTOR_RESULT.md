@@ -1,5 +1,8 @@
 # The newer detector: the result (R2, 2026-12-25)
 
+*Since 28 December it is used [for vehicles only](DETECTOR_FOR_STOPS.md), by a new rule.
+For people the verdict below still holds.*
+
 The rule was fixed [before the download](../planning/NEW_DETECTOR.md), and the
 detector was run once on the 11 old tuning clips, whole.
 
