@@ -77,7 +77,7 @@ def main() -> int:
                 np.savez_compressed(view_file, times=vt, scores=vs)
             paused = off_view_spans(vt, vs, VIEW_THRESHOLD)
         tracks = track_detections(dets, gate_tracker_config())
-        events = scene_events(scene, tracks, paused) + stand_events(scene, tracks, paused)
+        events = scene_events(scene, tracks, paused) + stand_events(scene, dets, paused)
         for e in events:
             e["clip"], e["clock"] = clip, clock(clip, e["time_s"])
             if "end" in e:

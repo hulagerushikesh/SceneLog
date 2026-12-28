@@ -202,6 +202,15 @@ def gate_tracker_config():
     return TrackerConfig(use_mahalanobis_gating=False)
 
 
+def stand_tracker_config():
+    """Settings for vehicles that stop: as for the gate log, but vehicles the detector is less sure of
+    are followed too. Small or half hidden ones often stay below the usual mark while they stand
+    (docs/STOPS_MISSES.md)."""
+    from visiontrack import TrackerConfig
+
+    return TrackerConfig(use_mahalanobis_gating=False, new_track_thresh=0.4, high_score_thresh=0.4)
+
+
 def track_detections(dets: Detections, config=None) -> list[Track]:
     """Run VisionTrack's ByteTracker over saved detections."""
     from visiontrack import ByteTracker, Detection, TrackerConfig

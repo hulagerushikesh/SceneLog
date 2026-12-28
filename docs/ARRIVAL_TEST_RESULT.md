@@ -127,5 +127,8 @@ All other recorded answers (gate log, alerts, footpath, school pickup) are
 exactly the same as before. A live camera gives the same bay visits as a
 recorded video.
 
+**28 December:** every miss sorted by its cause, and a second fix:
+[STOPS_MISSES.md](STOPS_MISSES.md).
+
 Still wrong most often: vehicles that are small, or standing behind others.
 The owner's own video is the first fair test of all this.

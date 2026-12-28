@@ -148,10 +148,10 @@ built only after the owner's yes.
 | **Tue 29** | Say what each vehicle is: car, van or truck, bus, motorbike | |
 | **Wed 30** | Add the colour; choose the clearest picture (done 28 December) | Share the app with 2 or 3 friends |
 | **Thu 31** | Test kind and colour once (done 28 December: kind 92%, colour 88%). Search: "white van after 3" | Try it on localhost, 20 minutes |
-| **Fri 1 Jan** | Sort every miss of the last test by cause | Three 15-minute talks: society, shop, warehouse |
+| **Fri 1 Jan** | Sort every miss of the last test by cause ([done 28 December](../docs/STOPS_MISSES.md)) | Three 15-minute talks: society, shop, warehouse |
 | **Sat 2** | Fix what the owner and friends found | Yes or no to new free test clips |
-| **Mon 4** | Fix the biggest cause of misses | |
-| **Tue 5** | Use "left or taken" to catch missed stops and departures | |
+| **Mon 4** | Fix the biggest cause of misses (done 28 December) | |
+| **Tue 5** | Use "left or taken" to catch missed stops and departures (done 28 December: the empty spot is looked at) | |
 | **Wed 6** | Compare two or three detectors, keep the best | Second try, 20 minutes |
 | **Thu 7** | The owner's own car video: count by hand, then run once | The video, if ready |
 | **Fri 8** | The vehicle test, once, with everything frozen | |

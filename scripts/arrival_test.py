@@ -4,6 +4,7 @@
   arrival_test.py count    how many labelled moments the new clips hold; opens no video
   arrival_test.py detect   today's detector on the new test clips, one after another
   arrival_test.py score    the one scoring run
+  arrival_test.py practice today's rule and the app's diary on every labelled clip already used (docs/STOPS_MISSES.md)
 
 The three clips marked "closed" in selection/fresh_clips.json are never touched here.
 """
@@ -13,6 +14,7 @@ import json
 import resource
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,9 +23,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from scenelog.areas import Area  # noqa: E402
 from scenelog.matching import _box_near, from_meva, iou  # noqa: E402
-from scenelog.scene import load_scene  # noqa: E402
-from scenelog.stands import inside, stops_and_leaves  # noqa: E402
-from scenelog.tracking import Detections, detect_clip, gate_tracker_config, track_detections  # noqa: E402
+from scenelog.scene import join_clips, load_scene, stand_events, stand_visits  # noqa: E402
+from scenelog.stands import Spots, inside, stops_and_leaves  # noqa: E402
+from scenelog.tracking import Detections, detect_clip, stand_tracker_config, track_detections  # noqa: E402
 
 DATA = ROOT.parent / "scenelog-data"
 DETECTOR = DATA / "models/detector/yolox_s.onnx"
@@ -89,9 +91,23 @@ def labels_of(clip: str) -> list[Moment]:
     return moments(from_meva(acts, acts.with_name(f"{clip}.types.yml"), geom, 30.0, set(KINDS)))
 
 
-def judge(clip: str, dets: Path) -> dict:
-    areas, labels = areas_of(clip[-4:]), labels_of(clip)
-    log = stops_and_leaves(track_detections(Detections.load(dets), gate_tracker_config()), areas, LENGTH_S)
+def by_the_rule(found: Detections, areas: list[Area]) -> list[dict]:
+    return stops_and_leaves(track_detections(found, stand_tracker_config()), areas, LENGTH_S, spots=Spots(found))
+
+
+def by_the_diary(found: Detections, areas: list[Area]) -> list[dict]:
+    """The comings and goings in the visits the app writes down."""
+    scene = {"places": [{"name": a.name, "type": "area", "polygon": a.polygon, "look_for": ["vehicle"]} for a in areas]}
+    out = []
+    for v in stand_visits(scene, join_clips([(0.0, LENGTH_S, stand_events(scene, found))])):
+        out += [{"event": "stopped", "time_s": v["start_s"], "place": v["place"], "box": v["box"]}] * v["arrived"]
+        out += [{"event": "left", "time_s": v["end_s"], "place": v["place"], "box": v["end_box"]}] * v["departed"]
+    return out
+
+
+def judge(clip: str, dets: Path, logged=by_the_rule, areas: list[Area] | None = None) -> dict:
+    areas, labels = areas or areas_of(clip[-4:]), labels_of(clip)
+    log = logged(Detections.load(dets), areas)
     got = match(log, labels)
     due = [j for j, m in enumerate(labels) if m.box is not None and not m.pause and inside(m.box, areas)]
     row = lambda m: {"event": m.event, "at": round(m.at, 1), "place": inside(m.box, areas), "box": [round(v) for v in m.box]}  # noqa: E731
@@ -167,7 +183,26 @@ def score() -> None:
     print(verdict)
 
 
+WHOLE = [Area("whole picture", ((-1e4, -1e4), (1e5, -1e4), (1e5, 1e5), (-1e4, 1e5)), ("vehicle",))]
+
+
+def practice() -> None:
+    """All of these clips were looked at while the rule was made, so this is no test. The other
+    cameras have no drawn area, so their whole picture counts; G339 of 11 March turns all the time
+    and is left out, as the app does."""
+    boxed = {p.name[:-9] for d in ("meva-geom-dev", "meva-geom-test") for p in (DATA / d).rglob("*.geom.yml")}
+    used = [p for p in sorted(OLD_DETS.glob("*.npz")) if p.stem in boxed and not (p.stem[-4:] == "G339" and "03-11" in p.stem)]
+    two = [OUT / f"{c}.npz" for c in test_clips()] + [p for p in used if p.stem[-4:] in ("G424", "G436")]
+    other = [p for p in used if p not in two]
+    with ProcessPoolExecutor(3) as pool:
+        for name, way in (("the rule", by_the_rule), ("the diary", by_the_diary)):
+            here = [pool.submit(judge, p.stem, p, way) for p in two]
+            there = [pool.submit(judge, p.stem, p, way, WHOLE) for p in other]
+            print(name, "G424 and G436:", total([r.result() for r in here]))
+            print(name, "other cameras:", total([r.result() for r in there]), flush=True)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in ("old", "count", "detect", "score"):
+    if len(sys.argv) != 2 or sys.argv[1] not in ("old", "count", "detect", "score", "practice"):
         sys.exit(__doc__)
-    {"old": old, "count": count, "detect": detect, "score": score}[sys.argv[1]]()
+    {"old": old, "count": count, "detect": detect, "score": score, "practice": practice}[sys.argv[1]]()

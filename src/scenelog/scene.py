@@ -23,7 +23,8 @@ import numpy as np
 from .areas import Area, AreaConfig, area_stays, foot
 from .events import Track
 from .gate import Gate, GateConfig, gate_log
-from .stands import Stand, StandConfig, join, pieces
+from .stands import Spots, Stand, StandConfig, join, pieces
+from .tracking import Detections, stand_tracker_config, track_detections
 
 
 # Line settings that differ by what is being looked for (tuned on G336 15:15-15:20,
@@ -94,13 +95,21 @@ def _vehicle_areas(scene: dict) -> list[Area]:
             if p["type"] == "area" and "vehicle" in p.get("look_for", ["vehicle"])]
 
 
-def stand_events(scene: dict, tracks: list[Track], paused: list[tuple[float, float]] | None = None) -> list[dict]:
+def stand_events(scene: dict, seen: Detections | list[Track], paused: list[tuple[float, float]] | None = None) -> list[dict]:
     """Where vehicles stood still in one clip, in pieces, for ``stand_visits``; none without an area for vehicles.
 
-    What was seen while the camera was turned away (``paused``) is left out, and
+    ``seen``: everything the detector found, or vehicles already followed; those cannot be checked
+    against their empty spot. What was seen while the camera was turned away (``paused``) is left out, and
     nothing is said to come or go right beside such a time: then the whole picture moves."""
     if not _vehicle_areas(scene):
         return []
+    spots = None
+    if isinstance(seen, Detections):
+        tracks = track_detections(seen, stand_tracker_config())
+        still = lambda t: ~np.any([(t >= a) & (t <= b) for a, b in paused or [(1.0, 0.0)]], axis=0)  # noqa: E731
+        spots = Spots(Detections(seen.rows[still(seen.rows[:, 0])], seen.frame_times[still(seen.frame_times)]))
+    else:
+        tracks = seen
     if paused:
         cut = []
         for t in tracks:
@@ -109,7 +118,7 @@ def stand_events(scene: dict, tracks: list[Track], paused: list[tuple[float, flo
                 cut.append(replace(t, times=t.times[keep], boxes=t.boxes[keep]))
         tracks = cut
     out = []
-    for s in pieces(tracks, DIARY, tuple(scene.get("size", (1920, 1080)))):
+    for s in pieces(tracks, DIARY, tuple(scene.get("size", (1920, 1080))), spots):
         came = s.came and not any(a <= s.start and b >= s.start - DIARY.look_s for a, b in paused or [])
         went = s.went and not any(a <= s.end + DIARY.look_s and b >= s.end for a, b in paused or [])
         out.append({"type": "area", "event": "stand", "kind": "vehicle", "time_s": round(s.start, 2),

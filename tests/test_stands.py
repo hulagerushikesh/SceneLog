@@ -9,7 +9,8 @@ from scenelog.areas import Area
 from scenelog.events import Track
 from scenelog.matching import LabelledEvent
 from scenelog.scene import join_clips, stand_events, stand_visits
-from scenelog.stands import join, pieces, stands, stops_and_leaves
+from scenelog.stands import Spots, join, pieces, stands, stops_and_leaves
+from scenelog.tracking import Detections
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import arrival_test  # noqa: E402
@@ -111,6 +112,49 @@ def test_a_car_cut_by_the_edge_of_the_picture_needs_a_smaller_move():
     assert [(s.came, s.went) for s in join(pieces([car], frame=(1920, 1080)))] == [(True, False)]
 
 
+def found(*tracks, length=300.0, score=0.9):
+    """What the detector found, when these boxes are all there was to see."""
+    rows = [np.column_stack([np.round(t.times, 6), np.full((len(t.times), 1), 2.0), np.full((len(t.times), 1), score), t.boxes]) for t in tracks]
+    return Detections(np.concatenate(rows), np.round(np.arange(0, length + 1e-6, 0.2), 6))
+
+
+def looked(followed, *there):
+    """The log when the spots are looked at too; ``there``: what the detector found."""
+    return [(e["event"], round(e["time_s"])) for e in stops_and_leaves(followed, EVERYWHERE, 300.0, spots=Spots(found(*there)))]
+
+
+def test_lost_soon_after_it_began_to_move_did_leave_if_its_spot_is_empty():
+    car = drive([(10, 100), (20, 1100), (60, 1100), (61, 1140)])  # nobody follows it any further
+    assert said([car]) == [("stopped", 20)]
+    assert looked([car], car) == [("stopped", 20), ("left", 60)]
+    still_there = drive([(61, 1100), (120, 1100)])
+    assert looked([car], car, still_there) == [("stopped", 20)]
+
+
+def test_lost_without_moving_says_nothing():
+    car = drive([(10, 100), (20, 1100), (60, 1100)])  # hidden behind something, perhaps
+    assert looked([car], car) == [("stopped", 20)]
+
+
+def test_seen_only_for_the_last_bit_of_driving_up_did_arrive_if_the_spot_was_empty():
+    car = drive([(19, 1060), (20, 1100), (60, 1100)])
+    assert said([car]) == []
+    assert looked([car], car) == [("stopped", 20)]
+    assert looked([car], car, drive([(0, 1100), (19, 1100)])) == []
+
+
+def test_nothing_leaves_a_spot_that_still_holds_a_vehicle():
+    taken = drive([(0, 1100), (60, 1100), (66, 1900)])  # its number runs off with a car passing in front
+    parked = drive([(0, 1100), (299, 1100)])
+    assert said([taken]) == [("left", 60)]
+    assert looked([taken], taken, parked) == []
+
+
+def test_the_spot_is_not_judged_past_the_end_of_the_video():
+    car = drive([(10, 100), (20, 1100), (298, 1100), (299, 1140)])
+    assert looked([car], car) == [("stopped", 20)]
+
+
 YARD = {"size": [2000, 1100], "places": [{"name": "yard", "type": "area", "look_for": ["vehicle"],
                                           "polygon": [[0, 0], [2000, 0], [2000, 1100], [0, 1100]]}]}
 
@@ -144,3 +188,17 @@ def test_nothing_comes_or_goes_while_the_camera_turns():
 def test_no_visits_of_vehicles_without_an_area_for_them():
     people = {"places": [YARD["places"][0] | {"look_for": ["person"]}]}
     assert stand_events(people, [drive([(10, 100), (20, 1100), (60, 1100)])]) == []
+
+
+def test_the_diary_follows_a_vehicle_the_detector_is_unsure_of():
+    car = drive([(10, 100), (20, 1100), (60, 1100), (70, 100)])
+    faint = json.loads(json.dumps(stand_events(YARD, found(car, score=0.45))))
+    got = stand_visits(YARD, join_clips([(0, 300.0, faint)]))
+    assert [(v["arrived"], v["departed"]) for v in got] == [(True, True)]
+    assert abs(got[0]["start_s"] - 20) <= 1 and abs(got[0]["end_s"] - 60) <= 1
+
+
+def test_the_diary_does_not_look_at_spots_while_the_camera_is_turned():
+    car = drive([(10, 100), (20, 1100), (100, 1100)])
+    events = stand_events(YARD, found(car), [(101.0, 200.0)])
+    assert [(e["came"], e["went"]) for e in events] == [(True, False)]

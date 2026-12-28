@@ -19,8 +19,14 @@ vehicle comes to a stand, and leaving is the moment it drives off:
    at once. One spot does not change vehicles within ``mix_up_s``, so that is
    one stand. The same vehicle followed twice at once is one stand too.
 
-Rules 1 to 4 were frozen in planning/ARRIVAL_TEST.md and tested once. Rule 5 was
-added after that test, on videos already used, so no test has judged it yet.
+6. A look at the spot itself, a few seconds before and after, when everything
+   the detector found is given (``Spots``). A vehicle that was lost soon after it
+   began to move did leave if its spot is empty afterwards. One whose spot still
+   holds a vehicle did not leave; another only passed in front. The same for coming.
+
+Rules 1 to 4 were frozen in planning/ARRIVAL_TEST.md and tested once. Rules 5 and
+6 were added after that test, on videos already used, so no test has judged them
+yet (docs/STOPS_MISSES.md).
 """
 from __future__ import annotations
 
@@ -31,6 +37,7 @@ import numpy as np
 from .areas import Area, foot
 from .events import Track, _centers, _running_median, _sizes
 from .matching import iou
+from .tracking import COCO_VEHICLE, Detections, _iou
 
 
 @dataclass(frozen=True)
@@ -48,6 +55,10 @@ class StandConfig:
     mix_up_s: float = 3.0  # one vehicle cannot leave a spot and another take it this fast
     mix_up_iou: float = 0.6
     edge_move: float = 0.2  # box heights; enough at the edge of the picture, when its size is given
+    spot_s: tuple[float, float] = (2.0, 8.0)  # when to look at the spot, seconds before coming or after leaving
+    crept: float = 0.25  # box sizes; enough when the spot is empty then
+    spot_empty: float = 0.2  # share of pictures with a vehicle on the spot; at most this is empty
+    spot_taken: float = 0.6  # at least this: a vehicle still stands there
 
 
 @dataclass
@@ -131,6 +142,41 @@ def _at_edge(p: _Path, a: int, b: int, frame: tuple[int, int] | None, cfg: Stand
             bool(t[-1] - t[b] <= cfg.look_s and moved(t >= t[b] - cfg.look_s, -1)))
 
 
+class Spots:
+    """Whether a vehicle stood on a spot, from everything the detector found, also what was too unsure to follow."""
+
+    def __init__(self, dets: Detections):
+        rows = dets.rows[np.isin(dets.rows[:, 1], list(COCO_VEHICLE))]
+        self.rows, self.frames = rows[np.argsort(rows[:, 0], kind="stable")], np.sort(dets.frame_times)
+
+    def share(self, box, a: float, b: float) -> float | None:
+        """The share of the pictures from ``a`` to ``b`` with a vehicle on ``box``; None with too few pictures."""
+        pictures = int(np.sum((self.frames >= a) & (self.frames <= b)))
+        if pictures < 5:
+            return None
+        t = self.rows[:, 0]
+        r = self.rows[np.searchsorted(t, a):np.searchsorted(t, b, side="right")]
+        return len(np.unique(r[_iou(np.asarray(box, float), r[:, 3:7]) >= 0.5, 0])) / pictures
+
+
+def _by_the_spot(p: _Path, a: int, b: int, spots: Spots, came: bool, went: bool, cfg: StandConfig) -> tuple[bool, bool]:
+    """(came, went) after a look at the spot before the vehicle came and after it went."""
+    t, boxes, (near, far) = p.track.times, p.track.boxes, cfg.spot_s
+    sides = ((came, a, spots.share(boxes[a], t[a] - far, t[a] - near), (t[a], min(t[b], t[a] + far)),
+              (t >= t[a] - cfg.look_s) & (t < t[a]), t[a] - t[0]),
+             (went, b, spots.share(boxes[b], t[b] + near, t[b] + far), (max(t[a], t[b] - far), t[b]),
+              (t > t[b]) & (t <= t[b] + cfg.look_s), t[-1] - t[b]))
+    out = []
+    for seen, i, then, standing, moving, followed_s in sides:
+        if then is not None and seen:
+            seen = then < cfg.spot_taken
+        elif then is not None and then <= cfg.spot_empty and followed_s <= cfg.look_s and moving.any():
+            seen = bool(np.hypot(*(p.c[moving] - p.c[i]).T).max() >= cfg.crept * p.size[i]
+                        and (spots.share(boxes[i], *standing) or 0.0) >= cfg.spot_taken)
+        out.append(seen)
+    return out[0], out[1]
+
+
 def _same_stand(q: Stand, s: Stand, cfg: StandConfig) -> bool:
     """Whether ``s`` is the vehicle of ``q`` standing on, after the following broke or was mixed up."""
     gap = s.start - q.end
@@ -140,7 +186,8 @@ def _same_stand(q: Stand, s: Stand, cfg: StandConfig) -> bool:
     return gap <= cfg.mix_up_s and max(iou(q.box, s.box), iou(q.end_box, s.box)) >= cfg.mix_up_iou
 
 
-def pieces(tracks: list[Track], cfg: StandConfig | None = None, frame: tuple[int, int] | None = None) -> list[Stand]:
+def pieces(tracks: list[Track], cfg: StandConfig | None = None, frame: tuple[int, int] | None = None,
+           spots: Spots | None = None) -> list[Stand]:
     """Every stand of every followed vehicle, however short, before any joining. ``frame``: width, height."""
     cfg = cfg or StandConfig()
     paths = [_path(t) for t in tracks if t.kind == "vehicle" and len(t.times) > 1]
@@ -154,6 +201,8 @@ def pieces(tracks: list[Track], cfg: StandConfig | None = None, frame: tuple[int
             went = _far(p, after, b, cfg) or (t[-1] - t[b] <= 1.5 and _handed_over(p, b, paths, cfg, False))
             cut = _at_edge(p, a, b, frame, cfg)
             came, went = came or cut[0], went or cut[1]
+            if spots is not None:
+                came, went = _by_the_spot(p, a, b, spots, came, went, cfg)
             found.append(Stand(float(t[a]), float(t[b]), bool(came), bool(went), tuple(map(float, p.track.boxes[a])),
                                tuple(map(float, p.track.boxes[b])), (p.track.track_id,)))
     return found
@@ -175,10 +224,10 @@ def join(found: list[Stand], cfg: StandConfig | None = None) -> list[Stand]:
     return joined
 
 
-def stands(tracks: list[Track], length_s: float, cfg: StandConfig | None = None) -> list[Stand]:
+def stands(tracks: list[Track], length_s: float, cfg: StandConfig | None = None, spots: Spots | None = None) -> list[Stand]:
     """Every stand of every vehicle, pauses left out, in time order."""
     cfg = cfg or StandConfig()
-    return [s for s in join(pieces(tracks, cfg), cfg) if s.end - s.start >= (
+    return [s for s in join(pieces(tracks, cfg, None, spots), cfg) if s.end - s.start >= (
         cfg.edge_stand_s if s.start <= 1.0 or s.end >= length_s - 1.0 else cfg.min_stand_s)]
 
 
@@ -188,10 +237,10 @@ def inside(box, areas: list[Area]) -> str | None:
 
 
 def stops_and_leaves(tracks: list[Track], areas: list[Area], length_s: float,
-                     cfg: StandConfig | None = None) -> list[dict]:
+                     cfg: StandConfig | None = None, spots: Spots | None = None) -> list[dict]:
     """The log: ``{event: "stopped" | "left", time_s, place, box}`` in time order, each moment once."""
     log: list[dict] = []
-    for s in stands(tracks, length_s, cfg):
+    for s in stands(tracks, length_s, cfg, spots):
         for event, seen, at, box in (("stopped", s.came, s.start, s.box), ("left", s.went, s.end, s.end_box)):
             place = inside(box, areas) if seen else None
             if place:

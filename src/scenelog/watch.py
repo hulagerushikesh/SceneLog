@@ -154,7 +154,8 @@ class Day:
         """The events of the stretch going on now, with times counted from its start."""
         c0, back = self._c0, LEAD_S if self._lead else 0.0
         lines, areas = ([p for p in self.scene["places"] if p["type"] == kind] for kind in ("line", "area"))
-        tracks = track_detections(self._found(c0, c0 - back, self._last), gate_tracker_config())
+        found = self._found(c0, c0 - back, self._last)
+        tracks = track_detections(found, gate_tracker_config())
         paused = [(p - back, q - back) for p, q in self._paused(c0 - back, self._last)]
         out = [e for e in scene_events(self.scene | {"places": lines}, tracks, paused)
                if e["time_s"] >= (-LATE_S if self._lead else 0.0) and not self._told(e)]
@@ -162,7 +163,7 @@ class Day:
             here = [replace(t, times=t.times[k], boxes=t.boxes[k]) for t in tracks if (k := t.times >= 0).any()]
             out += scene_events(self.scene | {"places": areas}, here, paused)
             # looking back joins a vehicle that comes or goes right at a seam to where it stood before
-            out += stand_events(self.scene, tracks, paused)
+            out += stand_events(self.scene, found, paused)
         return sorted(out, key=lambda e: e["time_s"])
 
     def _told(self, e: dict) -> bool:

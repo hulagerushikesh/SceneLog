@@ -123,7 +123,7 @@ def main() -> int:
                                 np.concatenate([z["view_scores"] for z in zs]), VIEW_THRESHOLD)
     dets.save(out / "dets.npz")  # kept so the app can blur heads in pictures and clips
     tracks = track_detections(dets, gate_tracker_config())
-    events = scene_events(scene, tracks, paused) + stand_events(scene, tracks, paused)
+    events = scene_events(scene, tracks, paused) + stand_events(scene, dets, paused)
     date = started.date().isoformat()
     label = f"{date}.phone.{Path(args.video).stem}"
     c0 = started.hour * 3600 + started.minute * 60 + started.second + started.microsecond / 1e6
