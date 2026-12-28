@@ -35,7 +35,30 @@ small ones this was about. One moment was lost.
     whole car park, 11:52:17, and allows 20 seconds.
   - One white car, half out of the picture, is split in two when a person stands in
     front of it. The diary then says it came and left within 7 seconds. **That is a
-    real mistake, and it is new.**
+    real mistake, and it is new.** *Fixed the same day, see below.*
+
+## The parked car that was split in two: fixed, 28 December
+
+A car cut by the edge of the picture counts as coming or going after a small move,
+because it cannot be seen moving further. A person standing in front of it hides its
+lower part, and that looked like such a move. Now such a car
+
+- did not go, if a vehicle that nobody saw come stands on the same spot within a minute;
+- did not come, if it was already there when the video began.
+
+The car is one line now: there from the start, left at 11:15:43, as the pictures show.
+The loading-bay score is 14 of 16 real lines (was 14 of 17). One of the two others is
+this same car: it is real, but the old reference has no leaving time for it. The numbers
+in the table stayed the same for today's detector and the newer one, and so did all past
+answers. Both together would now have 85% right lines on the main cameras (was 83%), but
+still miss conditions 1 and 3.
+
+The rule can be wrong when a car at the edge leaves and shows another one parked
+behind it, on nearly the same spot. Then the leaving is missed. No stop or departure was
+lost this way on the practice videos.
+
+Seen in the same trial and not fixed: a silver car half hidden behind a red pickup is
+called red. The colour is read from its box, and the pickup fills much of that box.
 
 ## Where it is used
 

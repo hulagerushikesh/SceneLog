@@ -24,9 +24,14 @@ vehicle comes to a stand, and leaving is the moment it drives off:
    began to move did leave if its spot is empty afterwards. One whose spot still
    holds a vehicle did not leave; another only passed in front. The same for coming.
 
-Rules 1 to 4 were frozen in planning/ARRIVAL_TEST.md and tested once. Rules 5 and
-6 were added after that test, on videos already used, so no test has judged them
-yet (docs/STOPS_MISSES.md).
+7. A vehicle cut by the edge of the picture counts as coming or going after a small
+   move. A person in front of it can look like that. So it did not go if a vehicle
+   nobody saw come stands on the same spot soon after, and it did not come if it was
+   there when the video began.
+
+Rules 1 to 4 were frozen in planning/ARRIVAL_TEST.md and tested once. Rules 5 to
+7 were added after that test, on videos already used, so no test has judged them
+yet (docs/STOPS_MISSES.md, docs/DETECTOR_FOR_STOPS.md).
 """
 from __future__ import annotations
 
@@ -192,6 +197,7 @@ def pieces(tracks: list[Track], cfg: StandConfig | None = None, frame: tuple[int
     cfg = cfg or StandConfig()
     paths = [_path(t) for t in tracks if t.kind == "vehicle" and len(t.times) > 1]
     found: list[Stand] = []
+    small: list[Stand] = []  # went, but only by a small move at the edge
     for p in paths:
         t = p.track.times
         for a, b in _runs(p, cfg):
@@ -200,11 +206,18 @@ def pieces(tracks: list[Track], cfg: StandConfig | None = None, frame: tuple[int
             came = _far(p, before, a, cfg) or (t[a] - t[0] <= 1.5 and _handed_over(p, a, paths, cfg, True))
             went = _far(p, after, b, cfg) or (t[-1] - t[b] <= 1.5 and _handed_over(p, b, paths, cfg, False))
             cut = _at_edge(p, a, b, frame, cfg)
-            came, went = came or cut[0], went or cut[1]
+            there = spots is not None and len(spots.frames) and t[0] <= spots.frames[0] + 1.0
+            only_cut = cut[1] and not went
+            came, went = came or cut[0] and not there, went or cut[1]
             if spots is not None:
                 came, went = _by_the_spot(p, a, b, spots, came, went, cfg)
             found.append(Stand(float(t[a]), float(t[b]), bool(came), bool(went), tuple(map(float, p.track.boxes[a])),
                                tuple(map(float, p.track.boxes[b])), (p.track.track_id,)))
+            if only_cut and went:
+                small.append(found[-1])
+    for q in small:
+        if any(0 <= s.start - q.end <= cfg.hidden_s and not s.came and iou(q.end_box, s.box) >= cfg.same_spot_iou for s in found):
+            q.went = False
     return found
 
 

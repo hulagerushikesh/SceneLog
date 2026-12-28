@@ -159,6 +159,31 @@ YARD = {"size": [2000, 1100], "places": [{"name": "yard", "type": "area", "look_
                                           "polygon": [[0, 0], [2000, 0], [2000, 1100], [0, 1100]]}]}
 
 
+def cut(a, b, tid, bottom, left=1824):
+    """A car half out of the picture at the right edge; ``bottom``: (time, y) of the lowest part seen of it."""
+    t = np.arange(a, b + 1e-6, 0.2)
+    y = np.interp(t, *zip(*bottom, strict=True))
+    return Track(tid, "vehicle", t, np.stack([np.full_like(t, left), np.full_like(t, 440), np.full_like(t, 1920), y], axis=1))
+
+
+def at_the_edge(*tracks):
+    return [(round(s.start), round(s.end), s.came, s.went)
+            for s in join(pieces(list(tracks), frame=(1920, 1080), spots=Spots(found(*tracks))))]
+
+
+def test_a_person_in_front_of_a_car_at_the_edge_does_not_make_it_come_and_go():
+    before = cut(0, 8, 1, [(0, 528), (5, 528), (7, 500), (8, 500)])  # its lower part is hidden, then all of it
+    after = cut(18, 40, 2, [(18, 528)])
+    assert at_the_edge(before, after) == [(0, 40, False, False)]
+
+
+def test_a_car_at_the_edge_that_does_go_is_still_written():
+    car = cut(0, 40, 1, [(0, 528), (38, 528), (40, 500)])
+    assert [e[2:] for e in at_the_edge(car)] == [(False, True)]
+    next_one = drive([(45, 1500), (50, 1870), (90, 1870)], tid=2)  # seen driving up, so it is another car
+    assert at_the_edge(car, next_one)[0][2:] == (False, True)
+
+
 def diary(*clips, paused=None):
     """(start, end, arrived, departed) of every visit; ``clips``: (start on the clock, tracks)."""
     events = [(c0, c0 + 300.0, json.loads(json.dumps(stand_events(YARD, tracks, paused)))) for c0, tracks in clips]
