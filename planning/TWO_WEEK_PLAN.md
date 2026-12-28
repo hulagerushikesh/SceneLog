@@ -79,8 +79,8 @@ of about 5 hours, Sundays off, 7–10 January spare, LinkedIn in the week of
 
 ### The days that are left
 
-A bigger plan, up to 23 January, is drafted in [the four-week
-plan](FOUR_WEEK_PLAN.md) and waits for the owner's yes.
+A bigger plan, up to 6 February, is drafted in [the tree
+plan](TREE_PLAN.md) and waits for the owner's yes.
 
 ## 1. The plan in one minute
 
