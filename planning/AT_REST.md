@@ -14,7 +14,7 @@ on used video, and 13 of its 85 lines had no mark. Each of the 43 was traced, an
 | **Rolling counted as standing** | A vehicle was "standing" while it still rolled at up to a seventh of its size a second. Stops were written too early, departures too late, and some vehicles that only drove slowly got a line. |
 | **Two stands told as one** | A vehicle that drove off and stood somewhere else within 30 seconds got one line. Its first departure and second stop were in no line. |
 | Still in the last picture | A parked car at the edge "left" when the video ended. |
-| Small or faint, or hidden by another | Not fixed. |
+| Small or faint, or hidden by another | Not fixed. [A closer look](CLOSER_VEHICLES.md) was tried the same day and did not help enough. |
 | Hardly moved at all | Not fixed. The vehicle is still there, so a diary loses little. |
 
 ## The fix
