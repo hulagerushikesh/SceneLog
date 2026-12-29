@@ -45,9 +45,22 @@ labels only:
 | G436 | 2 | 38 | practice and the last test |
 | **G506** | 2 | 25 | **colour only, never for stops** |
 
-224 marks in all. Many will be pauses, or lie outside the areas. The number that
-counts is known after the box files arrive, before any video is opened. The three
+224 marks in all. Many will be pauses, or lie outside the areas. The three
 clips kept closed for the alerts test stay closed.
+
+**Counted on 29 December, no video opened: 72 moments are due, enough for a verdict.**
+Another 56 are pauses, and 96 lie outside the areas. To pass, at least 58 of the 72 must
+be found.
+
+| Camera | Due | Pauses | Outside |
+|---|---|---|---|
+| G328 | 14 | 14 | 24 |
+| G336 | 7 | 2 | 32 |
+| G339 | 3 | 6 | 4 |
+| G340 | 9 | 16 | 4 |
+| G424 | 7 | 4 | 15 |
+| G436 | 18 | 6 | 14 |
+| G506 | 14 | 8 | 3 |
 
 ## The areas
 

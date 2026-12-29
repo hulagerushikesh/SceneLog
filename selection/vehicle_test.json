@@ -1,5 +1,5 @@
 {
- "_about": "Clips of the vehicle test (planning/VEHICLE_TEST.md), chosen 2026-12-29 by the rule there from the labels and the listings only; not downloaded yet. 'moments': stops and departures MEVA marks in the whole picture, pauses included. Sizes from the public bucket and Kitware's repository.",
+ "_about": "Clips of the vehicle test (planning/VEHICLE_TEST.md), chosen 2026-12-29 by the rule there from the labels and the listings only, before any download. 'moments': stops and departures MEVA marks in the whole picture, pauses included. Sizes from the public bucket and Kitware's repository.",
  "clips": [
   {
    "clip": "2018-03-05.13-20-01.13-25-01.school.G328",
