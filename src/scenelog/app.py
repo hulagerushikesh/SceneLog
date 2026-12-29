@@ -42,6 +42,7 @@ from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
 from .looks import colour_of
 from .names import Namer
 from .runner import Runner, already_read
+from .search import find
 from .setup import VIDEO, SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
 from .store import Store
 from .stream import address, one_picture
@@ -621,6 +622,8 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 store.click(int(body["alert"]), bool(body["useful"]), me)
                 note(store, me, f"Marked an alert {'useful' if body['useful'] else 'not useful'}",
                      f"{a['camera']}, {a['date']}, {a['name']} at {clock(a['s'])}", again=True)
+            elif self.path == "/api/find":  # changes nothing; what was typed is not written in the list of who did what
+                return self._json(find(store, str(body["text"])[:200], body["camera"], body["date"]))
             elif self.path == "/api/mute":  # hide alerts like this one from now on, or show them again
                 a = next((a for a in store.alerts() if a["id"] == body["alert"]), None)
                 if a is None:

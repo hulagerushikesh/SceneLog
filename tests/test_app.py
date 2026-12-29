@@ -90,6 +90,12 @@ def test_a_missed_line_can_be_added_only_where_there_is_video(app):
     assert app("POST", "/api/add", new | {"place": "gate"}, **MINE)[0].status == 400
 
 
+def test_a_search_in_words_gives_the_filters(app):
+    r, d = app("POST", "/api/find", {"text": "white van after 10", "camera": "Yard", "date": "2026-12-24"}, **MINE)
+    assert r.status == 200 and (d["kinds"], d["colours"], d["span"], d["from"]) == (["car", "truck"], ["white or silver"], "after", 36000)
+    assert app("POST", "/api/find", {"text": "vehicles", "camera": "Yard", "date": "2026-12-24"}, **MINE)[1]["n"] == 1
+
+
 def test_other_sites_cannot_read_or_change_the_diary(app):
     assert app("GET", DAY, Host="evil.example")[0].status == 403
     assert app("GET", "/media/1/start.jpg", **{"Sec-Fetch-Site": "cross-site"})[0].status == 403
