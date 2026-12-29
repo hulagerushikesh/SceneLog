@@ -13,6 +13,10 @@ that is missing or has the wrong colour in the diary is missing or wrong here to
 - Longer words with a small spelling mistake are still understood ("whte vehicals aftr 3").
 - "3" means the 3 there is video of. With video of both or neither, it is 3 in the
   afternoon and 9 in the morning.
+- "Longest", "shortest", "first", "last", "the last 3" and "longer than 10 minutes" pick
+  among the lines that fit. Stays as long as each other are shown together. If a vehicle's
+  coming or going was not seen, its stay is at least as long as what was seen, so it counts
+  for "longer than" and "longest" but not for "less than" and "shortest".
 - If the same search finds something on other days or cameras, those are offered below.
 
 ## What it says instead of guessing
@@ -24,6 +28,8 @@ that is missing or has the wrong colour in the diary is missing or wrong here to
   left out.
 - Colours it cannot tell (yellow, green, brown) and kinds it does not know (rickshaw,
   tractor, box) are named too.
+- A gate camera notes what goes in and out, not how long it stays. Asked for the longest
+  stay there, the page says so.
 - When a colour is asked for, vehicles whose colour is not clear can be added with one press.
 - A time there is no video of is said, not shown as "nothing happened".
 
@@ -35,7 +41,9 @@ that is missing or has the wrong colour in the diary is missing or wrong here to
 - 30 sentences written after the rules, by the same hand, so not an independent test. They
   showed five gaps, now fixed: "two wheelers", "four wheelers", "three thirty", "4 o clock",
   and "came at 3 and left at 4", where the second half had been dropped without a word.
-- It has not been tried by anyone else yet. The owner's try is on 31 December.
+- 18 searches on each of the four days (72 in all) after "longest", "last" and "longer than"
+  were added. The page and the search agreed on the number of lines in all 72. They also
+  showed one false answer, now fixed: "longest" at the gate said that no vehicle was seen.
+- It has not been tried by anyone else yet.
 
-Not there yet: "longest", "last" and "first", "longer than 10 minutes", "not" and "except",
-and words in Hindi or Marathi.
+Not there yet: "not" and "except", "in the last hour", and words in Hindi or Marathi.

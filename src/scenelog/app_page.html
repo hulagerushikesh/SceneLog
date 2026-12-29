@@ -267,6 +267,8 @@
       <label class="d" id="l-from" hidden>From<input type="time" id="from"></label>
       <label class="d" id="l-to" hidden>To<input type="time" id="to"></label>
       <label class="d" id="l-did" hidden><span class="sr">What happened</span><select id="did"><option value="">Anything that happened</option><option value="in">Came in or arrived</option><option value="out">Went out or left</option><option value="stopped">Stopped or parked</option></select></label>
+      <label class="d" id="l-stay" hidden><span class="sr">How long</span><select id="stay"><option value="">Any length</option></select></label>
+      <label class="d" id="l-pick" hidden><span class="sr">Which of them</span><select id="pick"><option value="">All of them</option></select></label>
       <label class="d" id="l-sort" hidden><span class="sr">Which vehicles</span><select id="sort"></select></label>
       <label class="d" id="l-colour" hidden><span class="sr">Which colour</span><select id="colour"></select></label>
     </div><div class="acts" id="top"></div></div>
@@ -471,6 +473,16 @@ const oneOf = (picked, x) => picked.split("|").includes(x);
 const ANY = "any", sortWords = k => k === ANY ? ["vehicle"] : k.split("|");  // any vehicle, people left out
 const ofSort = (e, k) => !k || (k === ANY ? sortOf(e) !== "person" : oneOf(k, sortOf(e)));
 const didIt = (e, d) => !d || (d === "stopped" ? e.kind !== "crossing" : e.kind === "crossing" ? (e.direction === "in") === (d === "in") : e.kind === "stay" || !!(d === "in" ? e.arrival_seen : e.leaving_seen));
+const amount = s => s < 60 ? many(s, "second") : s < 3600 || s % 3600 ? many(s / 60, "minute") : many(s / 3600, "hour");
+const lasted = v => { const [a, b] = v.split("-").map(x => x === "" ? null : +x); return { a, b, words:a !== null && b !== null ? `${amount(a)} to ${amount(b)}` : a !== null ? `${amount(a)} or more` : `${amount(b ?? 0)} or less` }; };  // "600-" is 10 minutes or more
+const ofStay = (e, v) => { if (!v) return true; const { a, b } = lasted(v); return (a === null || (e.kind !== "crossing" && length(e) >= a)) && (b === null || (whole(e) && length(e) <= b)); };
+function choose(list, v, did) {  // "last 3": the last three of them
+  if (!v) return list; const [which, m] = v.split(" "), n = +m;
+  if (which === "longest" || which === "shortest") { const s = which === "longest" ? -1 : 1, l = list.filter(e => which === "longest" ? e.kind !== "crossing" : whole(e)).sort((a, b) => s * (length(a) - length(b)));
+    return l.filter(e => s * length(e) <= s * length(l[Math.min(n, l.length) - 1]) + 1); }
+  const moved = list.filter(e => !never(e)), l = [...(moved.length ? moved : list)].sort((a, b) => cameOrWent(a, did) - cameOrWent(b, did)); return which === "first" ? l.slice(0, n) : l.slice(-n);
+}
+const cameOrWent = (e, did) => did === "out" && e.kind !== "crossing" && (e.kind === "stay" || e.leaving_seen) ? e.end_s ?? e.start_s : shownAt(e);
 const colourOf = e => e.what === "person" ? null : e.colour || "?";
 function colours() {  // the same for colour, most seen first; those not clear come last, so nobody takes a colour for all there is
   const n = new Map(); for (const e of data.entries) { const c = colourOf(e); if (c && !e.removed) n.set(c, (n.get(c) || 0) + 1); }
@@ -585,35 +597,47 @@ const shownAt = e => onlyLeft(e) ? e.end_s : e.start_s;
 
 function diary() {
   if (!data) return;
-  const span = $("span").value, v = id => secs($(id).value), ar = span === "around" ? v("around") : null, f = span === "between" || span === "after" ? v("from") : null, t = span === "between" || span === "before" ? v("to") : null, did = $("did").value;
+  const span = $("span").value, v = id => secs($(id).value), ar = span === "around" ? v("around") : null, f = span === "between" || span === "after" ? v("from") : null, t = span === "between" || span === "before" ? v("to") : null, did = $("did").value, stay = $("stay").value, pick = $("pick").value;
   let lo = null, hi = null;
   if (ar !== null) { lo = Math.max(0, ar - 120); hi = ar + 120; } else if (f !== null || t !== null) { lo = f ?? 0; hi = t ?? 86399; }
-  const gone = data.entries.filter(e => e.removed).length, kind = sorts(), paint = colours(), only = kind || paint || did;
+  const gone = data.entries.filter(e => e.removed).length, kind = sorts(), paint = colours(), only = kind || paint || did || stay || pick;
   const hue = COLOUR(paint) ? paint.split("|").filter(COLOUR) : [], happened = { in:"came in or arrived", out:"went out or left", stopped:"stopped" }[did] || "was seen";
-  const none = `No ${hue.length ? `${paints(hue.join("|"))} ` : ""}${kind ? or(sortWords(kind)) : "vehicle"}${paint === "?" ? " of unclear colour" : ""} ${happened}`;
-  const like = data.entries.filter(e => ofSort(e, kind) && didIt(e, did)), all = like.filter(e => !paint || oneOf(paint, colourOf(e)));
+  const noun = `${hue.length ? `${paints(hue.join("|"))} ` : ""}${kind ? or(sortWords(kind)) : "vehicle"}${paint === "?" ? " of unclear colour" : ""}`, none = `No ${noun} ${happened}${stay ? ` for ${lasted(stay).words}` : ""}`;
+  const like = data.entries.filter(e => ofSort(e, kind) && didIt(e, did) && ofStay(e, stay)), all = like.filter(e => !paint || oneOf(paint, colourOf(e)));
   const inTime = e => { if (lo === null) return true; const last = e.kind === "crossing" ? e.start_s : e.end_s ?? Infinity; return (did === "in" ? e.start_s : last) >= lo && (did === "out" ? last : e.start_s) <= hi; };
   let rows = all.filter(e => showGone || !e.removed);
-  rows = rows.filter(inTime);
+  rows = rows.filter(inTime); if (pick) rows = choose(rows.filter(e => !e.removed), pick, did);
   rows.sort((a, b) => shownAt(a) - shownAt(b)); 
   const still = rows.filter(e => e.kind === "visit" && e.arrival_seen === 0 && e.leaving_seen === 0 && !e.removed && !e.by_person && !e.corrected_by);
-  const fold = lo === null && still.length > 1;  // parked all along: out of the way of what came and went
+  const fold = lo === null && !stay && !pick && still.length > 1;  // parked all along: out of the way of what came and went
   if (fold && !showStill) rows = rows.filter(e => !still.includes(e));
-  const brief = rows.filter(e => e.kind === "stay" && length(e) < 30 && !e.alerts.length && !e.corrected_by && !e.by_person && !e.removed), quick = lo === null && brief.length > 3 && rows.some(e => e.kind === "stay" && length(e) >= 30);  // passing stops, folded away in the same way
+  const brief = rows.filter(e => e.kind === "stay" && length(e) < 30 && !e.alerts.length && !e.corrected_by && !e.by_person && !e.removed), quick = lo === null && !stay && !pick && brief.length > 3 && rows.some(e => e.kind === "stay" && length(e) >= 30);  // passing stops, folded away in the same way
   if (quick && !showShort) rows = rows.filter(e => !brief.includes(e));
+  const when = lo === null ? "" : ar !== null ? ` around ${at(ar)}` : span === "after" ? ` after ${at(lo)}` : span === "before" ? ` before ${at(hi)}` : ` between ${at(lo)} and ${at(hi)}`;
+  const special = () => {  // the answer to "the longest", "the last 3" and "longer than 10 minutes"
+    const now = rows.filter(e => !e.removed), [which, m] = pick.split(" "), by = which === "longest" || which === "shortest", e = now[0], held = stay ? ` there for ${lasted(stay).words}` : "";
+    if (!e && (by || stay) && did !== "stopped") {  // it was seen, but how long it stayed is not known
+      const seen = data.entries.filter(x => !x.removed && ofSort(x, kind) && didIt(x, did) && (!paint || oneOf(paint, colourOf(x))) && inTime(x));
+      if (seen.length && seen.every(x => x.kind === "crossing")) return `This camera notes what goes in and out, not how long it stays. ${things(seen)}${when}.`;
+      if (seen.length && which === "shortest") return `Nothing was seen both coming and leaving${when}, so the shortest stay is not known.`;
+    }
+    if (!e) return `${none}${when}.`; if (!pick) return `${things(now)} ${now.length === 1 ? "was" : "were"} there for ${lasted(stay).words}${when}.`;
+    if (now.length > 1) return by ? `The ${which} stays${when}: ${things(now)}.` : `The ${which} ${things(now)}${held}${when}.`;
+    return `The ${which} ${by ? `stay${kind || paint ? ` by a ${noun}` : ""}${when}` : `${noun}${held}${when}`}: ${at(cameOrWent(e, did))}${e.kind === "crossing" ? "" : `, ${never(e) ? "there all along, " : ""}${whole(e) ? "" : "at least "}${long(length(e))}`}.`;
+  };
   if (lo !== null && hi < lo) say("The second time is before the first one.", true);
   else if (lo === null) {
     if (span) say(span === "around" ? "Choose a time to see what happened within 2 minutes of it." : span === "after" ? "Choose the time to start from." : span === "before" ? "Choose the time to stop at." : "Choose the two times.");
+    else if (stay || pick) say(special(), false, `The video runs from ${spans().join(" and ")}.`);
     else say(only && !all.some(e => !e.removed) ? `${none}.` : (did === "in" || did === "out" ? ways : sums)(all.filter(e => !e.removed), kind ? "" : did || true), false, `${data.live ? "Being watched now. So far the" : "The"} video runs from ${spans().join(" and ")}.`);
   } else {
-    const when = ar !== null ? `around ${at(ar)}` : span === "after" ? `after ${at(lo)}` : span === "before" ? `before ${at(hi)}` : `between ${at(lo)} and ${at(hi)}`;
     const visits = rows.filter(e => e.kind === "visit"), count = (list, word) => list.length ? `${list.length} ${word}` : "";
     const came = did === "out" ? [] : visits.filter(e => e.arrival_seen && e.start_s >= lo), went = did === "in" ? [] : visits.filter(e => e.leaving_seen && e.end_s <= hi);
     const parts = [count(rows.filter(e => e.kind === "crossing" && e.direction === "in"), "went in"),
       count(rows.filter(e => e.kind === "crossing" && e.direction !== "in"), "went out"),
       count(rows.filter(e => e.kind === "stay"), "stopped"), count(came, "arrived"), count(went, "left"),
       count(visits.filter(e => !came.includes(e) && !went.includes(e)), "parked there, not seen arriving or leaving then")];
-    let text = rows.length ? `${only ? `${things(rows)} ` : "Yes, "}${when}: ${parts.filter(Boolean).join(", ")}.` : `${only ? none : "Nothing was seen"} ${when}.`;
+    let text = stay || pick ? special() : rows.length ? `${only ? things(rows) : "Yes,"}${when}: ${parts.filter(Boolean).join(", ")}.` : `${only ? none : "Nothing was seen"}${when}.`;
     const g = ar !== null || (f !== null && t !== null) ? unwatched(lo, hi) : [];
     if (g.length) text += ` Not watched: ${g.join(", ")}.`;
     const past = !rows.length && !g.length && data.covered.length && (lo >= Math.max(...data.covered.map(c => c[1])) || hi <= Math.min(...data.covered.map(c => c[0])));  // a time there is no video of
@@ -1258,7 +1282,7 @@ function spanned() { const s = $("span").value; $("told").hidden = true; $("l-ar
 // ---- a search in words: it is turned into the filters, so everyone sees how it was understood ----
 let sought = 0;
 function plainly(keep) {  // no search and no filter
-  asked = { sort:"", colour:"" }; for (const i of ["span", "around", "from", "to", "did", "sort", "colour"]) $(i).value = ""; $("l-did").hidden = true;
+  asked = { sort:"", colour:"" }; for (const i of ["span", "around", "from", "to", "did", "stay", "pick", "sort", "colour"]) $(i).value = ""; $("l-did").hidden = $("l-stay").hidden = $("l-pick").hidden = true;
   $("told").hidden = true; $("told").replaceChildren(); if (!keep) { $("words").value = ""; $("forget").hidden = true; }
 }
 async function seek(place = {}) {
@@ -1269,6 +1293,8 @@ async function seek(place = {}) {
   if (moved) { $("camera").value = q.camera; fillDays(q.date); await load(); if (mine !== sought || !data) return; }
   asked = { sort:q.kinds.includes("vehicle") ? ANY : q.kinds.join("|"), colour:q.colours.join("|") };
   for (const [i, v] of Object.entries(asked)) if (v) { $(i).add(new Option("", v)); $(i).value = v; }
+  const least = q.at_least ?? null, most = q.at_most ?? null, extra = { stay:least === null && most === null ? "" : `${least ?? ""}-${most ?? ""}`, pick:q.pick ? `${q.pick} ${q.count}` : "" };
+  for (const [i, v] of Object.entries(extra)) { $(i).length = 1; if (v) $(i).add(new Option(i === "stay" ? upper(lasted(v).words) : q.count > 1 ? `The ${q.pick} ${q.count}` : `The ${q.pick}`, v)); $(i).value = v; $(`l-${i}`).hidden = !v; }
   $("did").value = q.did || ""; $("l-did").hidden = !q.did; $("span").value = q.span; for (const i of ["around", "from", "to"]) $(i).value = q[i] === null ? "" : clock(q[i]).slice(0, 5);
   const told = $("told"), others = el("div", "row"); told.replaceChildren(...q.notes.map(n => el("p", "", n)));
   if (q.others.length) others.append(el("span", "", "Also found:"), ...q.others.slice(0, 6).map(o => button(`${o.n} on ${nice(o.date)}, ${o.camera}`, () => seek(o), "quiet")));
@@ -1276,8 +1302,8 @@ async function seek(place = {}) {
   spanned(); told.hidden = !told.childNodes.length;
 }
 $("seek").onsubmit = ev => { ev.preventDefault(); seek(); }; $("words").oninput = () => { $("forget").hidden = !$("words").value; };
-$("forget").onclick = () => { sought++; plainly(); spanned(); $("words").focus(); }; $("did").onchange = diary;
-for (const i of ["camera", "date", "around", "from", "to", "did", "sort", "colour"]) $(i).addEventListener("change", () => { $("told").hidden = true; });  // what was said belongs to the search as typed
+$("forget").onclick = () => { sought++; plainly(); spanned(); $("words").focus(); }; $("did").onchange = $("stay").onchange = $("pick").onchange = diary;
+for (const i of ["camera", "date", "around", "from", "to", "did", "stay", "pick", "sort", "colour"]) $(i).addEventListener("change", () => { $("told").hidden = true; });  // what was said belongs to the search as typed
 $("span").onchange = spanned; $("sort").onchange = $("colour").onchange = diary;
 for (const i of ["around", "from", "to"]) $(i).oninput = diary;
 async function enter() {

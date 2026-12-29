@@ -142,24 +142,32 @@ Each day is about 2 hours of building, 2 of testing, and half an hour to write
 down and show. Everything is tried on localhost first. A new Mac download is
 built only after the owner's yes.
 
+*Changed on 29 December 2026, with the owner's yes.* The work first planned for 29 December
+to 6 January was done by 29 December: kind (92%) and colour (88%) passed their test, every
+miss was [sorted by cause](../docs/STOPS_MISSES.md) and the biggest one fixed, and the
+[detectors were compared](../docs/DETECTOR_FOR_STOPS.md). So the building of the alerts moves
+up into the free days. The test of 8 January keeps its date and its rules, and stops and
+departures are not tuned any more on the same used videos. If that test misses, they are
+fixed before the alerts are trusted.
+
 | Day | Claude | Owner |
 |---|---|---|
 | **Mon 28 Dec** | New screens (done, on localhost). This plan | Say yes to start |
-| **Tue 29** | Say what each vehicle is: car, van or truck, bus, motorbike | |
-| **Wed 30** | Add the colour; choose the clearest picture (done 28 December) | Share the app with 2 or 3 friends |
-| **Thu 31** | Test kind and colour once (done 28 December: kind 92%, colour 88%). Search: "white van after 3" ([built 29 December](SEARCH.md)) | Try it on localhost, 20 minutes |
-| **Fri 1 Jan** | Sort every miss of the last test by cause ([done 28 December](../docs/STOPS_MISSES.md)) | Three 15-minute talks: society, shop, warehouse |
-| **Sat 2** | Fix what the owner and friends found | Yes or no to new free test clips |
-| **Mon 4** | Fix the biggest cause of misses (done 28 December) | |
-| **Tue 5** | Use "left or taken" to catch missed stops and departures (done 28 December: the empty spot is looked at) | |
-| **Wed 6** | Compare two or three detectors, keep the best ([done 28 December](../docs/DETECTOR_FOR_STOPS.md)) | Second try, 20 minutes |
-| **Thu 7** | The owner's own car video: count by hand, then run once | The video, if ready |
+| **Tue 29** | Search: "white van after 3" ([built](SEARCH.md)), then "longest", "last", "longer than 10 minutes" | Try it on localhost, 20 minutes |
+| **Wed 30** | Fix what confused the owner. Prepare a new Mac download | Check it on localhost, then yes or no to publishing |
+| **Thu 31** | "Today in 2 minutes": the clips that matter, one after another | Share the new download with 2 or 3 friends |
+| **Fri 1 Jan** | The same | |
+| **Sat 2** | The same, tried on localhost | |
+| **Mon 4** | A notice on the Mac when an alert comes from a live camera | Three 15-minute talks, if possible: society, shop, warehouse |
+| **Tue 5** | A button that saves an alert's clip, to send to somebody | |
+| **Wed 6** | Fix what the owner and friends found | Second try, 20 minutes |
+| **Thu 7** | Final checks; nothing about finding vehicles changes after this. The owner's own car video, if there is one: count by hand, then run once | The video, only if easy |
 | **Fri 8** | The vehicle test, once, with everything frozen ([rules fixed 29 December](VEHICLE_TEST.md)) | |
 | **Sat 9** | **SceneLog 0.1** | Yes to publishing |
-| **Mon 11** | "Today in 2 minutes": the clips that matter, one after another | |
+| **Mon 11** | Check the alerts: are they right, and few enough? | |
 | **Tue 12** | Demo, heads blurred. Draft the post | Change the words |
-| **Wed 13** | A notice on the Mac when an alert comes from a live camera | **Post on LinkedIn** (any day this week) |
-| **Thu 14** | A button that saves an alert's clip, to send to somebody | |
+| **Wed 13** | Fix the worst of what Monday showed | **Post on LinkedIn** (any day this week) |
+| **Thu 14** | The same | |
 | **Fri 15** | Test the alerts once | Try it, 20 minutes |
 | **Sat 16** | Sort what people wrote, fix the most common | Ask one place to lend a camera for a day |
 | **Mon 18** | Read files the way shop and society recorders save them | |

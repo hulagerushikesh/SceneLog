@@ -1,13 +1,15 @@
 import http.client
 import io
 import json
+import shutil
+import subprocess
 import threading
 
 import numpy as np
 import pytest
 
 from scenelog import access
-from scenelog.app import make_server
+from scenelog.app import PAGE, make_server
 from scenelog.store import Store
 
 
@@ -88,6 +90,15 @@ def test_a_missed_line_can_be_added_only_where_there_is_video(app):
     assert (e["by_person"], e["kind"], e["arrival_seen"], e["leaving_seen"]) == (True, "visit", 1, 1)
     assert app("POST", "/api/add", new | {"start_s": 100.0}, **MINE)[0].status == 400
     assert app("POST", "/api/add", new | {"place": "gate"}, **MINE)[0].status == 400
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node to read the page's script")
+def test_the_page_script_has_no_mistake_that_stops_it(tmp_path):
+    page = PAGE.read_text()
+    script = tmp_path / "page.js"
+    script.write_text(page[page.rindex("<script>") + 8:page.rindex("</script>")])
+    r = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
 
 
 def test_a_search_in_words_gives_the_filters(app):

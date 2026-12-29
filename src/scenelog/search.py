@@ -52,6 +52,7 @@ def _single(word: str) -> str:
 
 
 KNOWN = sorted({*KINDS, *COLOURS, *OTHER_COLOURS, *OTHER_KINDS, *PARTS, *WEEKDAYS, *FILLER, "today", "yesterday", "after", "before", "around",
+                "longest", "shortest", "longer", "shorter", "first", "last", "latest", "earliest", "minutes", "minute", "hours", "hour", "seconds", "least", "most", "less", "more", "than", "over", "under", "above", "below",
                 "arrived", "entered", "stopped", "parked", "leaving", "noon", "midnight", "cars", "trucks", "vans", "buses", "vehicles", "bikes"})
 
 
@@ -96,6 +97,36 @@ def _times(text: str) -> tuple[dict, str]:
     return got, text
 
 
+UNIT = r"(s|sec|second|m|min|minute|h|hr|hour)s?\b"
+AMOUNT = rf"(\d{{1,3}}(?:\.\d+)?|half an?|an?) ?{UNIT}"
+LONGER, SHORTER = r"longer than|more than|greater than|over|above|at least|minimum|for", r"shorter than|less than|under|below|at most|maximum"
+PICKS = {"longest": "longest", "shortest": "shortest", "first": "first", "earliest": "first", "last": "last", "latest": "last"}
+
+
+def _seconds(number: str, unit: str) -> float:
+    n = 0.5 if number.startswith("half") else 1 if number in ("a", "an") else float(number)
+    return n * {"s": 1, "m": 60, "h": 3600}[unit[0]]
+
+
+def _length(text: str) -> tuple[float | None, float | None, str]:
+    """(at least, at most) seconds, "longer than 10 minutes", and the rest of the text."""
+    m = re.search(rf"\b(?:for )?between (\d{{1,3}}) (?:and|to) (\d{{1,3}}) ?{UNIT}", text)
+    if m:
+        return _seconds(m[1], m[3]), _seconds(m[2], m[3]), text[:m.start()] + " " + text[m.end():]
+    got: list[float | None] = [None, None]
+    for i, words in enumerate((LONGER, SHORTER)):
+        m = re.search(rf"\b(?:for )?(?:{words}) {AMOUNT}(?: or (?:more|longer|less))?", text)
+        if m:
+            got[i], text = _seconds(m[1], m[2]), text[:m.start()] + " " + text[m.end():]
+    return got[0], got[1], text
+
+
+def _pick(text: str) -> tuple[str | None, int, str]:
+    """("longest", "shortest", "first" or "last", how many, the rest of the text)."""
+    m = re.search(rf"\b(?:(\d{{1,2}}) )?({'|'.join(PICKS)})\b(?: (\d{{1,2}})\b(?![:.]\d| ?[ap]m))?(?! ?(?:\d+ )?(?:{UNIT}|day|night|week|month))", text)
+    return (PICKS[m[2]], int(m[3] or m[1] or 1) or 1, text[:m.start()] + " " + text[m.end():]) if m else (None, 1, text)
+
+
 def _day(text: str, today: dt.date) -> tuple[dict | None, str]:
     """({date} or {month, day} or {weekday}, the rest of the text)."""
     for word, back in (("today", 0), ("yesterday", 1)):
@@ -128,6 +159,8 @@ def understand(text: str, cameras: list[str] = (), today: dt.date | None = None)
     text = re.sub(r"\bquarter to (\d{1,2})\b", lambda m: f"{(int(m[1]) - 2) % 12 + 1}:45", text)
     text = re.sub(r"\b(?:12 )?(?:noon|midday)\b", "12:00 pm", re.sub(r"\b(?:12 )?midnight\b", "12:00 am", text))
     day, text = _day(text, today or dt.date.today())
+    at_least, at_most, text = _length(re.sub(r"\bwhich 1\b", "which", text))
+    pick, count, text = _pick(text)
     times, text = _times(text)
     part = next((p for p in PARTS if re.search(rf"\b{p}\b", text)), None)
     if part:
@@ -161,7 +194,7 @@ def understand(text: str, cameras: list[str] = (), today: dt.date | None = None)
     if unknown:
         notes.insert(0, f"SceneLog did not understand {', '.join(f'“{w}”' for w in unknown)} and left it out.")
     return {"kinds": list(dict.fromkeys(kinds)), "colours": list(dict.fromkeys(colours)), "did": did[0] if len(did) == 1 else None, "times": times, "part": part,
-            "camera": camera, "day": day, "unknown": unknown, "notes": list(dict.fromkeys(notes))}
+            "at_least": at_least, "at_most": at_most, "pick": pick, "count": count, "camera": camera, "day": day, "unknown": unknown, "notes": list(dict.fromkeys(notes))}
 
 
 def _choices(c: Clock) -> list[int]:
@@ -214,6 +247,9 @@ def fits(e: dict, asked: dict, span: dict) -> bool:
     went = e["direction"] != "in" if crossing else e["kind"] == "stay" or bool(e["leaving_seen"])
     if (asked["did"] == "in" and not came) or (asked["did"] == "out" and not went) or (asked["did"] == "stopped" and crossing):
         return False
+    if (asked["at_least"] is not None and (crossing or _stay(e) < asked["at_least"])) \
+            or (asked["at_most"] is not None and (not _whole(e) or _stay(e) > asked["at_most"])):
+        return False
     lo, hi = (max(0, span["around"] - 120), span["around"] + 120) if span["around"] is not None else (span["from"], span["to"])
     if lo is None and hi is None:
         return True
@@ -224,6 +260,34 @@ def fits(e: dict, asked: dict, span: dict) -> bool:
     if asked["did"] == "out":
         first = last
     return last >= lo and first <= hi
+
+
+def _stay(e: dict) -> float:
+    """How long it was seen there; if its coming or going was not seen, it was there longer than this."""
+    return (e["end_s"] if e["end_s"] is not None else e["start_s"]) - e["start_s"]
+
+
+def _whole(e: dict) -> bool:
+    return e["kind"] == "stay" or (e["kind"] == "visit" and bool(e["arrival_seen"] and e["leaving_seen"]))
+
+
+def picked(lines: list[dict], asked: dict) -> list[dict]:
+    """"The longest", "the last 3": those of the lines that fit. The page's own picking gives the same lines."""
+    pick, n = asked["pick"], asked["count"]
+    if pick is None:
+        return lines
+    if pick in ("longest", "shortest"):  # those that are as long as each other come together
+        sign = -1 if pick == "longest" else 1
+        ranked = sorted((e for e in lines if (e["kind"] != "crossing" if pick == "longest" else _whole(e))), key=lambda e: sign * _stay(e))
+        return [e for e in ranked if sign * _stay(e) <= sign * _stay(ranked[min(n, len(ranked)) - 1]) + 1]
+
+    def when(e: dict) -> float:
+        left = e["kind"] != "crossing" and e["leaving_seen"] and (asked["did"] == "out" or not e["arrival_seen"])
+        return e["end_s"] if e["end_s"] is not None and (left or (asked["did"] == "out" and e["kind"] == "stay")) else e["start_s"]
+
+    moved = [e for e in lines if e["kind"] != "visit" or e["arrival_seen"] or e["leaving_seen"]]  # not what stood there all along
+    ranked = sorted(moved or lines, key=when)
+    return ranked[:n] if pick == "first" else ranked[-n:]
 
 
 def _is_day(date: str, day: dict) -> bool:
@@ -264,9 +328,9 @@ def find(store, text: str, camera: str, date: str, today: dt.date | None = None)
         parts = [s for r in store.recordings(*place) for s in r["sources"]]
         watched = (min(s["start_s"] for s in parts), max(s["end_s"] for s in parts)) if parts else None
         span = span_of(asked, watched)
-        return span, sum(fits(e, asked, span) for e in lines.get(place, []))
+        return span, len(picked([e for e in lines.get(place, []) if fits(e, asked, span)], asked))
 
     span, n = on(here)
     others = [{"camera": c, "date": d, "n": k} for c, d in places if (c, d) != here and (k := on((c, d))[1])]
-    return {"camera": here[0], "date": here[1], "kinds": asked["kinds"], "colours": asked["colours"], "did": asked["did"], **span,
+    return {"camera": here[0], "date": here[1], "kinds": asked["kinds"], "colours": asked["colours"], **{k: asked[k] for k in ("did", "at_least", "at_most", "pick", "count")}, **span,
             "n": n, "notes": notes, "others": sorted(others, key=lambda o: o["date"], reverse=True)}

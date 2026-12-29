@@ -2,7 +2,7 @@ import datetime as dt
 
 import pytest
 
-from scenelog.search import find, fits, span_of, understand
+from scenelog.search import find, fits, picked, span_of, understand
 from scenelog.store import Store
 
 TODAY = dt.date(2026, 12, 29)
@@ -58,13 +58,48 @@ def test_two_times_run_forward(text, a, b):
 
 
 def test_what_is_not_known_is_said():
-    q = understand("white cars that stayed longer than 10 minutes", [], TODAY)
-    assert q["unknown"] and q["times"] == {} and "did not understand" in q["notes"][0]
+    q = understand("white cars in the last 10 minutes", [], TODAY)
+    assert q["unknown"] == ["last", "10", "minutes"] and q["times"] == {} and "did not understand" in q["notes"][0]
     assert "cannot tell yellow" in understand("yellow car", [], TODAY)["notes"][0]
     assert "rickshaw" in understand("rickshaw after 3", [], TODAY)["notes"][0]
     assert "a car or a truck" in understand("van", [], TODAY)["notes"][0]
     assert understand("not a car", [], TODAY)["unknown"] == ["not"]
     assert understand("zzz <b>", [], TODAY)["unknown"] == ["zzz", "<b>"]
+
+
+@pytest.mark.parametrize("text, least, most, did", [
+    ("cars longer than 10 minutes", 600, None, None), ("cars parked for more than half an hour", 1800, None, "stopped"),
+    ("cars that stopped for under a minute", None, 60, "stopped"), ("cars that stayed at least 30 seconds after 3", 30, None, "stopped"),
+    ("cars there between 5 and 10 minutes", 300, 600, None), ("cars parked for 2 hours or more", 7200, None, "stopped"),
+    ("cars that waited over ten mins", 600, None, "stopped"), ("cars after 3", None, None, None)])
+def test_how_long(text, least, most, did):
+    q = asked(text)
+    assert (q["at_least"], q["at_most"], q["did"], q["unknown"]) == (least, most, did, [])
+    assert (q["from"] == PM3) == ("after 3" in text)
+
+
+@pytest.mark.parametrize("text, pick, count, start", [
+    ("which car was parked longest", "longest", 1, None), ("the last 3 cars", "last", 3, None), ("first truck after 3", "first", 1, PM3),
+    ("3 longest stops", "longest", 3, None), ("when did the last car leave", "last", 1, None), ("which one stayed the longest", "longest", 1, None),
+    ("latest red car", "last", 1, None), ("cars", None, 1, None)])
+def test_which_of_them(text, pick, count, start):
+    q = asked(text)
+    assert (q["pick"], q["count"], q["from"], q["unknown"]) == (pick, count, start, [])
+
+
+def test_picking_the_longest_and_the_last():
+    a, b = line(start=PM3, end=PM3 + 60.0), line(start=PM3 + 10, end=PM3 + 700.0)
+    c = line(start=PM3 + 100, end=PM3 + 130.0)
+    there = line(start=WATCHED[0], end=WATCHED[1], arrival_seen=False, leaving_seen=False)
+    gone = line(kind="crossing", start=PM3 + 500, end=None, direction="out")
+    get = lambda text, *es: picked([e for e in es if fit(text, e)], understand(text, [], TODAY))  # noqa: E731
+    assert get("longest", a, b, c, gone) == [b] and get("shortest", a, b, c, there) == [c]
+    assert get("longest", a, b, there, there) == [there, there]  # as long as each other
+    assert get("last car", a, b, c, there) == [c] and get("last car that left", a, b, c, there) == [b]
+    assert get("last car", a, b, c, gone) == [gone] and get("first car", there, a, b) == [a] and get("first car", there) == [there]
+    assert get("last 2 cars", a, b, c) == [b, c] and get("longest red car", a) == []
+    assert get("cars longer than 5 minutes", a, b, c, there, gone) == [b, there]
+    assert get("cars under 5 minutes", a, b, c, there, line(arrival_seen=False, end=PM3 + 20.0)) == [a, c]  # how long is not known for the last
 
 
 def test_two_happenings_in_one_search_are_both_shown():
