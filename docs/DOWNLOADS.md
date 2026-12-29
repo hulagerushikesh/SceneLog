@@ -202,3 +202,14 @@ G506, 107–181 MB a file, 1,134,356,598 bytes in all. Folder:
 `scenelog-data/meva-video-colour-more/`. The first ten clips held too few
 vehicles that are large enough (50, and 60 are needed). All 8 arrived that
 day with the expected sizes.
+
+## Batch 12: clips for the vehicle test (waiting for approval, 2.03 GB)
+
+13 video files of 5 minutes from the public S3 bucket `mevadata-public-01`
+(`drops-123-r13/...`), 98–211 MB a file, 1,995,206,870 bytes in all, and their 13 box
+files from Kitware's public MEVA repository on GitLab, 37,003,897 bytes in all.
+Licence CC BY 4.0. Listed with sizes in `selection/vehicle_test.json`: two each from
+cameras G328, G336, G340, G424, G436 and G506, one from G339. Folders:
+`scenelog-data/meva-video-vehicles/` and `scenelog-data/meva-geom-vehicles/`. Sizes were
+read from the listings on 2026-12-29 without downloading. For
+[the test of 8 January](../planning/VEHICLE_TEST.md).

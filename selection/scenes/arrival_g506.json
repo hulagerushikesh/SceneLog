@@ -1,0 +1,14 @@
+{
+ "_about": "The vehicle test of January 2027 (planning/VEHICLE_TEST.md). Drawn on 2026-12-29 on an old still (2018-03-07 17:25), before any new video was opened: the road and car park where an ordinary car is at least 40 dots tall.",
+ "camera": "G506",
+ "size": [1920, 1072],
+ "places": [
+  {"name": "right side", "type": "area",
+   "polygon": [[1445, 60], [1920, 60], [1920, 1100], [1680, 1100], [1200, 500], [1700, 430], [1460, 300]],
+   "look_for": ["vehicle"]},
+  {"name": "left side", "type": "area",
+   "polygon": [[0, 180], [240, 180], [320, 400], [130, 610], [660, 560], [640, 1100], [0, 1100]],
+   "look_for": ["vehicle"]}
+ ],
+ "rules": []
+}

@@ -87,7 +87,7 @@ def areas_of(cam: str) -> list[Area]:
 
 def labels_of(clip: str) -> list[Moment]:
     acts = next((DATA / "meva-labels").rglob(f"{clip}.activities.yml"))
-    geom = next(p for d in ("meva-geom-dev", "meva-geom-test", "meva-geom-fresh") for p in (DATA / d).rglob(f"{clip}.geom.yml"))
+    geom = next(p for d in ("meva-geom-dev", "meva-geom-test", "meva-geom-fresh", "meva-geom-vehicles") for p in (DATA / d).rglob(f"{clip}.geom.yml"))
     return moments(from_meva(acts, acts.with_name(f"{clip}.types.yml"), geom, 30.0, set(KINDS)))
 
 
@@ -105,11 +105,12 @@ def by_the_diary(found: Detections, areas: list[Area]) -> list[dict]:
     return out
 
 
-def judge(clip: str, dets: Path, logged=by_the_rule, areas: list[Area] | None = None) -> dict:
+def judge(clip: str, dets: Path, logged=by_the_rule, areas: list[Area] | None = None, paused=()) -> dict:
     areas, labels = areas or areas_of(clip[-4:]), labels_of(clip)
     log = logged(Detections.load(dets), areas)
     got = match(log, labels)
-    due = [j for j, m in enumerate(labels) if m.box is not None and not m.pause and inside(m.box, areas)]
+    due = [j for j, m in enumerate(labels) if m.box is not None and not m.pause and inside(m.box, areas)
+           and not any(a <= m.at <= b for a, b in paused)]
     row = lambda m: {"event": m.event, "at": round(m.at, 1), "place": inside(m.box, areas), "box": [round(v) for v in m.box]}  # noqa: E731
     return {"clip": clip, "due": len(due), "found": sum(j in got.values() for j in due), "logged": len(log), "real": len(got),
             "found_list": [row(labels[j]) for j in due if j in got.values()],

@@ -1,0 +1,148 @@
+{
+ "_about": "Clips of the vehicle test (planning/VEHICLE_TEST.md), chosen 2026-12-29 by the rule there from the labels and the listings only; not downloaded yet. 'moments': stops and departures MEVA marks in the whole picture, pauses included. Sizes from the public bucket and Kitware's repository.",
+ "clips": [
+  {
+   "clip": "2018-03-05.13-20-01.13-25-01.school.G328",
+   "camera": "G328",
+   "moments": 28,
+   "stops": 16,
+   "starts": 12,
+   "video_key": "drops-123-r13/2018-03-05/13/2018-03-05.13-20-01.13-25-01.school.G328.r13.avi",
+   "video_bytes": 122376794,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-05/13/2018-03-05.13-20-01.13-25-01.school.G328.geom.yml",
+   "geom_bytes": 2606670
+  },
+  {
+   "clip": "2018-03-15.15-55-01.16-00-01.school.G328",
+   "camera": "G328",
+   "moments": 24,
+   "stops": 11,
+   "starts": 13,
+   "video_key": "drops-123-r13/2018-03-15/16/2018-03-15.15-55-01.16-00-01.school.G328.r13.avi",
+   "video_bytes": 172780778,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/16/2018-03-15.15-55-01.16-00-01.school.G328.geom.yml",
+   "geom_bytes": 1513675
+  },
+  {
+   "clip": "2018-03-07.17-05-00.17-10-00.school.G336",
+   "camera": "G336",
+   "moments": 24,
+   "stops": 10,
+   "starts": 14,
+   "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.17-05-00.17-10-00.school.G336.r13.avi",
+   "video_bytes": 211377774,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/17/2018-03-07.17-05-00.17-10-00.school.G336.geom.yml",
+   "geom_bytes": 5039130
+  },
+  {
+   "clip": "2018-03-12.10-30-02.10-35-02.school.G336",
+   "camera": "G336",
+   "moments": 17,
+   "stops": 8,
+   "starts": 9,
+   "video_key": "drops-123-r13/2018-03-12/10/2018-03-12.10-30-02.10-35-02.school.G336.r13.avi",
+   "video_bytes": 162035846,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-12/10/2018-03-12.10-30-02.10-35-02.school.G336.geom.yml",
+   "geom_bytes": 720245
+  },
+  {
+   "clip": "2018-03-15.14-55-00.15-00-00.school.G339",
+   "camera": "G339",
+   "moments": 13,
+   "stops": 7,
+   "starts": 6,
+   "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.14-55-00.15-00-00.school.G339.r13.avi",
+   "video_bytes": 197597370,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/15/2018-03-15.14-55-00.15-00-00.school.G339.geom.yml",
+   "geom_bytes": 1446591
+  },
+  {
+   "clip": "2018-03-07.11-05-06.11-10-06.bus.G340",
+   "camera": "G340",
+   "moments": 17,
+   "stops": 8,
+   "starts": 9,
+   "video_key": "drops-123-r13/2018-03-07/11/2018-03-07.11-05-06.11-10-06.bus.G340.r13.avi",
+   "video_bytes": 161524466,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/11/2018-03-07.11-05-06.11-10-06.bus.G340.geom.yml",
+   "geom_bytes": 6254665
+  },
+  {
+   "clip": "2018-03-15.14-50-04.14-55-04.bus.G340",
+   "camera": "G340",
+   "moments": 12,
+   "stops": 6,
+   "starts": 6,
+   "video_key": "drops-123-r13/2018-03-15/14/2018-03-15.14-50-04.14-55-04.bus.G340.r13.avi",
+   "video_bytes": 139340000,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/14/2018-03-15.14-50-04.14-55-04.bus.G340.geom.yml",
+   "geom_bytes": 865861
+  },
+  {
+   "clip": "2018-03-07.17-20-06.17-25-06.school.G424",
+   "camera": "G424",
+   "moments": 14,
+   "stops": 8,
+   "starts": 6,
+   "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.17-20-06.17-25-06.school.G424.r13.avi",
+   "video_bytes": 108761812,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/17/2018-03-07.17-20-06.17-25-06.school.G424.geom.yml",
+   "geom_bytes": 3843751
+  },
+  {
+   "clip": "2018-03-12.10-30-04.10-35-04.school.G424",
+   "camera": "G424",
+   "moments": 12,
+   "stops": 5,
+   "starts": 7,
+   "video_key": "drops-123-r13/2018-03-12/10/2018-03-12.10-30-04.10-35-04.school.G424.r13.avi",
+   "video_bytes": 98069232,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-12/10/2018-03-12.10-30-04.10-35-04.school.G424.geom.yml",
+   "geom_bytes": 1135438
+  },
+  {
+   "clip": "2018-03-12.10-00-00.10-05-00.hospital.G436",
+   "camera": "G436",
+   "moments": 20,
+   "stops": 11,
+   "starts": 9,
+   "video_key": "drops-123-r13/2018-03-12/10/2018-03-12.10-00-00.10-05-00.hospital.G436.r13.avi",
+   "video_bytes": 137665560,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-12/10/2018-03-12.10-00-00.10-05-00.hospital.G436.geom.yml",
+   "geom_bytes": 2124802
+  },
+  {
+   "clip": "2018-03-07.17-35-01.17-40-01.hospital.G436",
+   "camera": "G436",
+   "moments": 18,
+   "stops": 9,
+   "starts": 9,
+   "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.17-35-01.17-40-01.hospital.G436.r13.avi",
+   "video_bytes": 185720836,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/17/2018-03-07.17-35-01.17-40-01.hospital.G436.geom.yml",
+   "geom_bytes": 4857644
+  },
+  {
+   "clip": "2018-03-07.17-35-00.17-40-00.bus.G506",
+   "camera": "G506",
+   "moments": 15,
+   "stops": 9,
+   "starts": 6,
+   "video_key": "drops-123-r13/2018-03-07/17/2018-03-07.17-35-00.17-40-00.bus.G506.r13.avi",
+   "video_bytes": 141195384,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-07/17/2018-03-07.17-35-00.17-40-00.bus.G506.geom.yml",
+   "geom_bytes": 3187170
+  },
+  {
+   "clip": "2018-03-15.15-45-01.15-50-01.bus.G506",
+   "camera": "G506",
+   "moments": 10,
+   "stops": 5,
+   "starts": 5,
+   "video_key": "drops-123-r13/2018-03-15/15/2018-03-15.15-45-01.15-50-01.bus.G506.r13.avi",
+   "video_bytes": 156761018,
+   "geom_path": "annotation/DIVA-phase-2/MEVA/kitware/2018-03-15/15/2018-03-15.15-45-01.15-50-01.bus.G506.geom.yml",
+   "geom_bytes": 3408255
+  }
+ ]
+}

@@ -154,7 +154,7 @@ built only after the owner's yes.
 | **Tue 5** | Use "left or taken" to catch missed stops and departures (done 28 December: the empty spot is looked at) | |
 | **Wed 6** | Compare two or three detectors, keep the best ([done 28 December](../docs/DETECTOR_FOR_STOPS.md)) | Second try, 20 minutes |
 | **Thu 7** | The owner's own car video: count by hand, then run once | The video, if ready |
-| **Fri 8** | The vehicle test, once, with everything frozen | |
+| **Fri 8** | The vehicle test, once, with everything frozen ([rules fixed 29 December](VEHICLE_TEST.md)) | |
 | **Sat 9** | **SceneLog 0.1** | Yes to publishing |
 | **Mon 11** | "Today in 2 minutes": the clips that matter, one after another | |
 | **Tue 12** | Demo, heads blurred. Draft the post | Change the words |
