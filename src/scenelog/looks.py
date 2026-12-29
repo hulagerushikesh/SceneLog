@@ -21,6 +21,8 @@ LOST_S = 1.0  # not found for this long: gone, or another one
 KINDS = {2: "car", 3: "motorbike", 5: "bus", 7: "truck"}
 CROP, MARGIN = 640, 1.35  # an enlarged look is a square of this many dots, this much wider than the vehicle
 KIND_LOOKS, COLOUR_LOOKS = 2, 5
+SHOWS = 0.25  # share of the paint that must show for a colour (planning/HIDDEN_COLOUR.md)
+TWICE = 0.9  # a box around this much of another one is the same vehicle, found twice
 SURE = 0.5  # the diary leaves out a colour less sure than this (planning/COLOUR_TEST.md)
 
 
@@ -34,7 +36,7 @@ class Sighting:
 @dataclass
 class Crop:
     picture: np.ndarray  # BGR, CROP x CROP
-    real: np.ndarray  # True where the square lies inside the camera's picture
+    real: np.ndarray  # True where the square lies inside the camera's picture and nothing stands in front
     box: tuple  # the vehicle in this square
 
 
@@ -66,6 +68,12 @@ def follow(dets: Detections, t: float, box, look_s: float = LOOK_S) -> list[Sigh
     return sorted(out, key=lambda s: s.t)
 
 
+def in_front(box, dets: Detections, t: float) -> np.ndarray:
+    """The boxes of others found at ``t`` that are nearer to the camera than the vehicle at ``box``."""
+    r = dets.rows[(np.abs(dets.rows[:, 0] - t) < 0.01) & (dets.rows[:, 2] >= 0.3)]
+    return r[(r[:, 6] > box[3]) & (_iou(np.asarray(box, float), r[:, 3:7]) < 0.6), 3:7]
+
+
 def clearness(path: list[Sighting], dets: Detections, size: tuple[int, int]) -> np.ndarray:
     """How well the vehicle can be seen at each sighting: large, whole, sure and with nothing in front."""
     w, h = size
@@ -75,10 +83,8 @@ def clearness(path: list[Sighting], dets: Detections, size: tuple[int, int]) -> 
         seen = max(0.0, min(w, x2) - max(0, x1)) * max(0.0, min(h, y2) - max(0, y1))
         cut = (x1 <= 3) + (y1 <= 3) + (x2 >= w - 3) + (y2 >= h - 3)
         hidden = 0.0
-        for o in dets.rows[(np.abs(dets.rows[:, 0] - s.t) < 0.01) & (dets.rows[:, 2] >= 0.3)]:
-            if o[6] > y2 and _iou(s.box, o[None, 3:7])[0] < 0.6:  # another one, nearer to the camera
-                ix, iy = min(x2, o[5]) - max(x1, o[3]), min(y2, o[6]) - max(y1, o[4])
-                hidden = max(hidden, max(0.0, ix) * max(0.0, iy) / max(1.0, (x2 - x1) * (y2 - y1)))
+        for o in in_front(s.box, dets, s.t):
+            hidden = max(hidden, share_inside(s.box, o))
         out.append(seen ** 0.5 * 0.5 ** cut * (1 - hidden) * (0.4 + max(s.votes.values())))
     return np.array(out)
 
@@ -94,7 +100,8 @@ def best_moments(path: list[Sighting], clear: np.ndarray, n: int, apart_s: float
     return out
 
 
-def enlarge(frame: np.ndarray, box) -> Crop:
+def enlarge(frame: np.ndarray, box, others=()) -> Crop:
+    """The vehicle at ``box`` in a square of its own; what ``others`` cover is not part of it."""
     import cv2
 
     x1, y1, x2, y2 = (float(v) for v in box)
@@ -105,6 +112,9 @@ def enlarge(frame: np.ndarray, box) -> Crop:
     picture = cv2.warpAffine(frame, m, (CROP, CROP), flags=how, borderValue=(114, 114, 114))
     real = cv2.warpAffine(np.ones(frame.shape[:2], np.uint8), m, (CROP, CROP), flags=cv2.INTER_NEAREST) > 0
     at = [(v - c) * k + CROP / 2 for v, c in zip((x1, y1, x2, y2), (cx, cy, cx, cy), strict=True)]
+    for o in others:
+        xa, ya, xb, yb = (int(np.clip((v - c) * k + CROP / 2, 0, CROP)) for v, c in zip(o, (cx, cy, cx, cy), strict=True))
+        real[ya:yb, xa:xb] = False
     return Crop(picture, real, tuple(at))
 
 
@@ -123,12 +133,13 @@ def _ground(c: Crop) -> np.ndarray | None:
 
 
 def _body(c: Crop) -> np.ndarray:
-    """The paint: a band below the windows and above the wheels."""
+    """The paint that shows: a band below the windows and above the wheels; nothing when most of it is hidden."""
     x1, y1, x2, y2 = c.box
     w, h = x2 - x1, y2 - y1
     ya, yb = int(max(0, y1 + 0.38 * h)), int(min(CROP, y1 + 0.72 * h))
     xa, xb = int(max(0, x1 + 0.14 * w)), int(min(CROP, x2 - 0.14 * w))
-    return c.picture[ya:yb, xa:xb][c.real[ya:yb, xa:xb]].astype(float)
+    shows = c.real[ya:yb, xa:xb]
+    return c.picture[ya:yb, xa:xb][shows if shows.size and shows.mean() >= SHOWS else np.zeros_like(shows)].astype(float)
 
 
 def paint_numbers(crops: list[Crop]) -> np.ndarray | None:
@@ -169,6 +180,24 @@ def colour_of(look: dict | None) -> str | None:
     """The colour the diary may say: the one found, when it is sure enough."""
     look = look or {}
     return look.get("colour") if (look.get("numbers") or {}).get("sure", 0) >= SURE else None
+
+
+def share_inside(box, o) -> float:
+    """How much of ``box`` lies inside ``o``."""
+    ix, iy = min(box[2], o[2]) - max(box[0], o[0]), min(box[3], o[3]) - max(box[1], o[1])
+    return float(max(0.0, ix) * max(0.0, iy) / max(1.0, (box[2] - box[0]) * (box[3] - box[1])))
+
+
+def paint_seen(crops: list[Crop], showing: list[Crop]) -> tuple[str | None, dict]:
+    """The colour of a vehicle with something in front of it. ``showing``: the same looks without what is covered.
+
+    No colour when too little of the paint shows, or when the part that shows is surely another colour.
+    When both say the same, the surer one counts."""
+    said, numbers = paint(crops)
+    other, n = paint(showing)
+    if other is None or other != said and n["sure"] >= SURE:
+        return None, {}
+    return said, n if other == said and n["sure"] > numbers["sure"] else numbers
 
 
 # -- kind -----------------------------------------------------------------------------
@@ -220,17 +249,20 @@ def look(cap, dets: Detections, t: float, box, closer: CloserLook | None = None)
     path = follow(dets, t, box)
     if not path:
         return {}
-    crops, near = [], None
+    crops, showing, hidden, near = [], [], False, None
     for s in best_moments(path, clearness(path, dets, size), COLOUR_LOOKS):
         cap.set(cv2.CAP_PROP_POS_MSEC, s.t * 1000.0)
         ok, frame = cap.read()
         if ok:
+            others = [o for o in in_front(s.box, dets, s.t) if 0 < share_inside(s.box, o) < TWICE]
             crops.append(enlarge(frame, s.box))
+            showing.append(enlarge(frame, s.box, others) if others else crops[-1])
+            hidden = hidden or bool(others)
             near = near or {"clip_s": round(s.t, 2), "box": [round(float(v), 1) for v in s.box]}
     if not crops:
         return {}
     kind, sure = kind_of([closer.votes(c) for c in crops[:KIND_LOOKS]] if closer else [])
     if kind is None:  # without the closer look, what was found while reading has to do
         kind, sure = kind_of([s.votes for s in path])
-    said, numbers = paint(crops)
+    said, numbers = paint_seen(crops, showing) if hidden else paint(crops)
     return {"kind": kind, "sure": round(sure, 2), "near": near, "colour": said, "numbers": numbers}

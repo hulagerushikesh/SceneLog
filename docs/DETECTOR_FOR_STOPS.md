@@ -57,8 +57,9 @@ The rule can be wrong when a car at the edge leaves and shows another one parked
 behind it, on nearly the same spot. Then the leaving is missed. No stop or departure was
 lost this way on the practice videos.
 
-Seen in the same trial and not fixed: a silver car half hidden behind a red pickup is
-called red. The colour is read from its box, and the pickup fills much of that box.
+Seen in the same trial: a silver car half hidden behind a red pickup was called red,
+because the pickup fills much of its box. [Fixed on 29 December](../planning/HIDDEN_COLOUR.md):
+the diary now leaves its colour out.
 
 ## Where it is used
 

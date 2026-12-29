@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from scenelog.app import day, spreadsheet
-from scenelog.looks import Crop, best_moments, clearness, colour_of, enlarge, follow, kind_of, paint
+from scenelog.looks import Crop, best_moments, clearness, colour_of, enlarge, follow, in_front, kind_of, paint, paint_seen
 from scenelog.names import Namer
 from scenelog.store import Store
 from scenelog.tracking import Detections
@@ -123,3 +123,42 @@ def test_plain_colours_are_named(bgr, name):
 def test_nothing_of_the_paint_in_the_picture_gives_no_colour():
     c = painted((225, 225, 225))[0]
     assert paint([Crop(c.picture, np.zeros((640, 640), bool), c.box)]) == (None, {})
+
+
+def behind(bgr, front, share):
+    """The looks at a painted vehicle, whole and without its left ``share``, where another one of colour ``front`` stands."""
+    c = painted(bgr)[0]
+    p, real, x = c.picture.copy(), c.real.copy(), 90 + int(460 * share)
+    p[180:, :x], real[180:, :x] = front, False
+    return [Crop(p, c.real, c.box)], [Crop(p, real, c.box)]
+
+
+WHITE, DARK, RED = (225, 225, 225), (38, 36, 36), (40, 35, 170)
+
+
+def test_the_colour_of_the_vehicle_in_front_is_not_said():
+    whole, showing = behind(DARK, WHITE, 0.65)
+    assert paint(whole)[0] == "white or silver" and paint(whole)[1]["sure"] >= 0.5  # the mistake
+    assert paint_seen(whole, showing) == (None, {})
+
+
+def test_too_little_of_the_paint_gives_no_colour():
+    assert paint_seen(*behind(WHITE, WHITE, 0.8)) == (None, {})
+
+
+def test_a_half_hidden_vehicle_keeps_its_colour_when_what_shows_agrees():
+    whole, showing = behind(RED, RED, 0.4)
+    said, numbers = paint_seen(whole, showing)
+    assert said == "red" and numbers["sure"] == max(paint(whole)[1]["sure"], paint(showing)[1]["sure"])
+
+
+def test_only_what_is_nearer_stands_in_front():
+    box = [100, 100, 300, 200]
+    near, far, twice = [150, 120, 400, 260], [50, 60, 200, 150], [98, 100, 300, 204]
+    d = dets([[0.0, 2, 0.9, *b] for b in (box, near, far, twice)])
+    assert in_front(box, d, 0.0).tolist() == [near]
+
+
+def test_what_others_cover_is_left_out():
+    c = enlarge(np.zeros((1080, 1920, 3), np.uint8), [800, 400, 1000, 500], [[700, 300, 900, 600]])
+    assert not c.real[320, 300] and c.real[320, 340]
