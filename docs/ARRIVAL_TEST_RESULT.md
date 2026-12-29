@@ -101,7 +101,8 @@ so within 3 seconds it now counts as one car that stayed.
 | The app before, for comparison | 6 of 51 (12%) | 8 of 28 (29%) |
 
 The diary finds fewer than the bare rule on purpose: a vehicle that moves up
-and stands again within 30 seconds is one visit, not two.
+and stands again within 30 seconds is one visit, not two. (Since 29 December it is
+[10 seconds](../planning/AT_REST.md).)
 
 **What the app does now, for vehicles in a drawn area**
 

@@ -101,6 +101,9 @@ On used video, with these areas, the diary finds 62 of 92 (67%) and 72 of its 85
 lines are right (85%). New video usually gives less. **So as things stand, the
 likely result is a miss on both bars.** The bars stay where they are.
 
+**Later the same day:** after [a fix](AT_REST.md), 69 of 92 (75%) found and 74 of 81 (91%)
+right, on the same used video. Finding is still below its bar.
+
 If it misses, SceneLog 0.1 still comes out on 9 January, marked "early", and says
 what it finds and what it does not.
 

@@ -27,10 +27,13 @@ vehicle comes to a stand, and leaving is the moment it drives off:
 7. A vehicle cut by the edge of the picture counts as coming or going after a small
    move. A person in front of it can look like that. So it did not go if a vehicle
    nobody saw come stands on the same spot soon after, and it did not come if it was
-   there when the video began.
+   there when the video began. One still there in the last pictures did not go either.
+
+8. A stand begins and ends at rest (``creep``). Rolling slowly up to a spot, or slowly
+   out of it, is not standing, and a vehicle that only rolls slowly never stood.
 
 Rules 1 to 4 were frozen in planning/ARRIVAL_TEST.md and tested once. Rules 5 to
-7 were added after that test, on videos already used, so no test has judged them
+8 were added after that test, on videos already used, so no test has judged them
 yet (docs/STOPS_MISSES.md, docs/DETECTOR_FOR_STOPS.md).
 """
 from __future__ import annotations
@@ -49,6 +52,7 @@ from .tracking import COCO_VEHICLE, Detections, _iou
 class StandConfig:
     window_s: float = 1.0  # speed is measured over this long
     rate: float = 0.15  # box sizes a second; slower is standing
+    creep: float = 0.05  # box sizes a second; a stand begins and ends at rest, not while rolling to a stop
     same_place: float = 0.4  # box sizes; a shift smaller than this does not end a stand
     min_stand_s: float = 5.0  # shorter is a pause
     edge_stand_s: float = 2.0  # enough when the video begins or ends during the stand
@@ -90,7 +94,7 @@ def _path(track: Track) -> _Path:
 
 
 def _runs(p: _Path, cfg: StandConfig) -> list[list[int]]:
-    """First and last sample of each stand of one followed vehicle."""
+    """First and last sample of each stand of one followed vehicle, and of the slow rolling around it."""
     t = p.track.times
     lo = np.searchsorted(t, t - cfg.window_s / 2 - 1e-6)
     hi = np.searchsorted(t, t + cfg.window_s / 2 + 1e-6) - 1
@@ -103,7 +107,9 @@ def _runs(p: _Path, cfg: StandConfig) -> list[list[int]]:
             runs[-1][1] = int(i)
         else:
             runs.append([int(i), int(i)])
-    return runs
+    rest = np.flatnonzero((speed <= cfg.creep) & (dt >= cfg.window_s * 0.4))
+    kept = [rest[(rest >= a) & (rest <= b)] for a, b in runs]
+    return [[int(k[0]), int(k[-1]), a, b] for k, (a, b) in zip(kept, runs, strict=True) if len(k)]
 
 
 def _far(p: _Path, picks: np.ndarray, i: int, cfg: StandConfig) -> bool:
@@ -200,13 +206,16 @@ def pieces(tracks: list[Track], cfg: StandConfig | None = None, frame: tuple[int
     small: list[Stand] = []  # went, but only by a small move at the edge
     for p in paths:
         t = p.track.times
-        for a, b in _runs(p, cfg):
-            before = np.flatnonzero((t >= t[a] - cfg.look_s) & (t < t[a]))
-            after = np.flatnonzero((t > t[b]) & (t <= t[b] + cfg.look_s))
+        for a, b, slow, off in _runs(p, cfg):
+            before = np.flatnonzero((t >= t[slow] - cfg.look_s) & (t < t[a]))
+            after = np.flatnonzero((t > t[b]) & (t <= t[off] + cfg.look_s))
             came = _far(p, before, a, cfg) or (t[a] - t[0] <= 1.5 and _handed_over(p, a, paths, cfg, True))
             went = _far(p, after, b, cfg) or (t[-1] - t[b] <= 1.5 and _handed_over(p, b, paths, cfg, False))
             cut = _at_edge(p, a, b, frame, cfg)
-            there = spots is not None and len(spots.frames) and t[0] <= spots.frames[0] + 1.0
+            seen = spots is not None and len(spots.frames)
+            there = seen and t[0] <= spots.frames[0] + 1.0
+            if seen and t[b] >= spots.frames[-1] - 1.0:  # still there in the last pictures
+                cut = cut[0], False
             only_cut = cut[1] and not went
             came, went = came or cut[0] and not there, went or cut[1]
             if spots is not None:

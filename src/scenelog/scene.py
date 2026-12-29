@@ -86,7 +86,7 @@ def scene_events(scene: dict, tracks: list[Track], paused: list[tuple[float, flo
 # In a diary a vehicle hidden for up to 10 minutes and back in the same spot is one visit, and a
 # pause right at the end of the video is not written down early (live, it may drive on).
 DIARY = StandConfig(hidden_s=600.0, edge_stand_s=5.0)
-SHUFFLE_S = 30.0  # a vehicle that moves up and stands again this soon is still on the same visit
+SHUFFLE_S = 10.0  # a vehicle that moves up and stands again this soon is still on the same visit
 UNSEEN_S = 60.0  # seen neither coming nor going: a vehicle must have stood this long to be written down
 
 

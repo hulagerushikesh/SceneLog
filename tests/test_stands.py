@@ -39,6 +39,15 @@ def test_passing_and_pausing_are_not_arrivals():
     assert said([drive([(10, 100), (20, 1100), (22, 1100), (32, 100)])]) == []
 
 
+def test_rolling_slowly_is_not_standing():
+    assert said([drive([(10, 100), (20, 1100), (32, 1220), (42, 1900)])]) == []  # a tenth of its size a second
+
+
+def test_the_times_are_when_it_is_at_rest():
+    roll = [(10, 100), (20, 1100), (26, 1160), (60, 1160), (66, 1220), (76, 1900)]
+    assert said([drive(roll)]) == [("stopped", 26), ("left", 60)]
+
+
 def test_parked_all_along_has_no_times():
     assert said([drive([(0, 500), (299.8, 500)])]) == []
 
@@ -184,6 +193,10 @@ def test_a_car_at_the_edge_that_does_go_is_still_written():
     assert at_the_edge(car, next_one)[0][2:] == (False, True)
 
 
+def test_a_car_at_the_edge_still_there_in_the_last_pictures_did_not_go():
+    assert at_the_edge(cut(0, 300, 1, [(0, 528), (292.4, 528), (292.6, 505), (300, 505)])) == [(0, 300, False, False)]
+
+
 def diary(*clips, paused=None):
     """(start, end, arrived, departed) of every visit; ``clips``: (start on the clock, tracks)."""
     events = [(c0, c0 + 300.0, json.loads(json.dumps(stand_events(YARD, tracks, paused)))) for c0, tracks in clips]
@@ -193,6 +206,11 @@ def diary(*clips, paused=None):
 
 def test_moving_up_in_between_is_one_visit():
     assert diary((0, [drive([(10, 100), (20, 900), (60, 900), (64, 1300), (90, 1300), (100, 100)])])) == [(20, 90, True, True)]
+
+
+def test_standing_again_much_later_is_another_visit():
+    moved = [(10, 100), (20, 900), (60, 900), (75, 1900), (100, 1900), (110, 100)]
+    assert diary((0, [drive(moved)])) == [(20, 60, True, True), (75, 100, True, True)]
 
 
 def test_a_visit_across_two_clips_is_one():
