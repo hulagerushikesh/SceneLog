@@ -157,7 +157,7 @@ fixed before the alerts are trusted.
 | **Wed 30** | Fix what confused the owner. Prepare a new Mac download | Check it on localhost, then yes or no to publishing |
 | **Thu 31** | "Today in 2 minutes": [built as "Watch the day"](WATCH_DAY.md), with [a team of five](TEAM.md). Results [camera by camera](../docs/BY_CAMERA.md) | Watch one day on localhost |
 | **Fri 1 Jan** | Show which vehicle a clip is about; fewer repeated alerts; plainer words (all done 31 December) | |
-| **Sat 2** | Prepare the new Mac download, tried on localhost | Yes or no to publishing, then share it with 2 or 3 friends |
+| **Sat 2** | Prepare the new Mac download, tried on localhost (built 31 December, not public) | Yes or no to publishing, then share it with 2 or 3 friends |
 | **Mon 4** | A notice on the Mac when an alert comes from a live camera | Three 15-minute talks, if possible: society, shop, warehouse |
 | **Tue 5** | A button that saves an alert's clip, to send to somebody | |
 | **Wed 6** | Fix what the owner and friends found | Second try, 20 minutes |

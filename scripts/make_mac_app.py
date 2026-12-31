@@ -4,7 +4,7 @@ Makes ``dist/SceneLog.app`` and ``dist/SceneLog.dmg`` (open it, drag SceneLog
 onto Applications, done). Whoever gets it needs no Python, no commands and no
 further downloads. Nothing is fetched while building either: the packages come
 from this project's own ``.venv``, where they are checked against
-``requirements.txt``, the detector file from where the app finds it, Python
+``requirements.txt``, the two detector files from where the app finds it, Python
 from a copy that can be moved (python-build-standalone, which ``uv python
 install 3.12`` keeps under ``~/.local/share/uv/python``), and the video program
 from ``scripts/make_video_tool.py``. The example video comes from
@@ -35,9 +35,10 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 
 from make_video_tool import VERSION as FFMPEG  # noqa: E402
 
-from scenelog.files import DETECTOR, detector_file, is_detector  # noqa: E402
+from scenelog.files import CLOSER, CLOSER_SHA256, DETECTOR, DETECTOR_SHA256, detector_file, is_detector  # noqa: E402
 
 VERSION = "0.1"
+BUILD = "2"  # one more for every file that people can download; shown in About SceneLog
 MACOS = "15.0"
 FOR_TESTS = {"pytest", "pluggy", "iniconfig", "pygments"}  # in requirements.txt, but not needed to run the app
 SCRIPTS = ("app.py", "phone_run.py", "live_camera.py", "gate_side.py", "scene_run.py")
@@ -53,8 +54,10 @@ version 2.1 or later (FFmpeg.txt). The source code is offered beside the app on
 https://github.com/hulagerushikesh/SceneLog/releases as ffmpeg-{ffmpeg}.tar.xz, and how the program was built is in
 scripts/make_video_tool.py in SceneLog's code. You may replace either with your own build.
 
-The detector, YOLOX-S, is by Megvii (https://github.com/Megvii-BaseDetection/YOLOX), unchanged, under the
-Apache License 2.0 (YOLOX.txt).
+Two detectors find people and vehicles in the picture. YOLOX-S is by Megvii
+(https://github.com/Megvii-BaseDetection/YOLOX), unchanged, under the Apache License 2.0 (YOLOX.txt). RF-DETR small is
+by Roboflow (https://github.com/roboflow/rf-detr), under the Apache License 2.0 (RF-DETR.txt); it is used unchanged as
+converted by the ONNX community on Hugging Face (https://huggingface.co/onnx-community/rfdetr_small-ONNX).
 
 The example video (app/example) is from the MEVA dataset by Kitware Inc. and IARPA (https://mevadata.org), under
 CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). It was shortened and made smaller, and heads were blurred.
@@ -105,7 +108,8 @@ def licences(to: Path, python: Path, site: Path, tool: Path) -> None:
     shutil.copy2(python / "lib/python3.12/LICENSE.txt", to / "Python.txt")
     shutil.copy2(tool / "COPYING.LGPLv2.1", to / "FFmpeg.txt")
     apache = (site / f"packaging-{dict(wanted())['packaging']}.dist-info/licenses/LICENSE.APACHE").read_text()
-    (to / "YOLOX.txt").write_text("Copyright (c) 2021-2022 Megvii Inc. All rights reserved.\n\n" + apache)
+    for detector, owner in (("YOLOX", "Copyright (c) 2021-2022 Megvii Inc. All rights reserved."), ("RF-DETR", "Copyright 2025 Roboflow, Inc.")):
+        (to / f"{detector}.txt").write_text(f"{owner}\n\n{apache}")
     for info in sorted(site.glob("*.dist-info")):
         name = info.name.removesuffix(".dist-info").rsplit("-", 1)[0]
         texts = licence_files(info) or licence_files(site / name)
@@ -131,9 +135,10 @@ def packages(to: Path) -> None:
 
 
 def build(python: Path, tool: Path, dist: Path) -> Path:
-    detector = detector_file(ROOT)
-    if not is_detector(detector):
-        raise SystemExit("The detector file is missing or is not the tested one. Open SceneLog.command once to get it.")
+    detectors = {DETECTOR: DETECTOR_SHA256, CLOSER: CLOSER_SHA256}
+    for name, sha256 in detectors.items():
+        if not is_detector(detector_file(ROOT, name), sha256):
+            raise SystemExit(f"{name} is missing or is not the tested file. docs/DOWNLOADS.md says where it comes from.")
     if not (python / "bin/python3.12").exists():
         raise SystemExit(f"There is no Python 3.12 that can be moved in {python}. Get one with: uv python install 3.12")
     if not (tool / "ffmpeg").exists():
@@ -154,7 +159,7 @@ def build(python: Path, tool: Path, dist: Path) -> Path:
     (inside / "Info.plist").write_bytes(plistlib.dumps({
         "CFBundleName": "SceneLog", "CFBundleDisplayName": "SceneLog", "CFBundleIdentifier": "io.github.hulagerushikesh.scenelog",
         "CFBundleExecutable": "SceneLog", "CFBundleIconFile": "SceneLog", "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": VERSION, "CFBundleVersion": VERSION, "LSMinimumSystemVersion": MACOS,
+        "CFBundleShortVersionString": VERSION, "CFBundleVersion": BUILD, "LSMinimumSystemVersion": MACOS,
         "LSApplicationCategoryType": "public.app-category.utilities", "NSHighResolutionCapable": True,
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
         "NSLocalNetworkUsageDescription": "SceneLog reaches your cameras on this network when you connect a live camera.",
@@ -166,7 +171,8 @@ def build(python: Path, tool: Path, dist: Path) -> Path:
     for s in SCRIPTS:
         shutil.copy2(ROOT / "scripts" / s, code / "scripts" / s)
     (code / DETECTOR).parent.mkdir(parents=True)
-    shutil.copy2(detector, code / DETECTOR)
+    for name in detectors:
+        shutil.copy2(detector_file(ROOT, name), code / name)
 
     shutil.copytree(ROOT / "example", code / "example")
 

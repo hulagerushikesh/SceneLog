@@ -62,6 +62,13 @@ def test_detector_inside_the_folder_comes_first(tmp_path):
     assert files.detector_file(root) == inside
 
 
+def test_each_detector_has_its_own_checksum(tmp_path, small_detector):
+    other = tmp_path / "other.onnx"
+    other.write_bytes(b"other")
+    assert files.is_detector(other, hashlib.sha256(b"other").hexdigest()) and not files.is_detector(other)
+    assert not files.is_detector(other, files.CLOSER_SHA256)
+
+
 def test_detector_is_kept_only_when_it_is_the_right_one(tmp_path, small_detector):
     served, to = tmp_path / "served.onnx", tmp_path / "models/detector/yolox_s.onnx"
     served.write_bytes(small_detector[:-1])  # cut short

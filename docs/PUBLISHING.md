@@ -43,3 +43,27 @@ source wherever the app is offered.
 | Owner's yes to make the page public | **Done** (2026-12-27) |
 | **Next version:** no login, new screens, example video | **Done** (2026-12-27), with the owner's yes. Built and tried on practice copies on one Mac; it replaced the first file on the same page. The page's tag still marks the first version's code; this version's code is commit `50188be` |
 | Example video may go public | **Done**, with the same yes. MEVA, CC BY 4.0, credited in the app and in its Licences folder. Heads are blurred in the file, checked by eye on 6 pictures only; people far away are tiny and some are not blurred |
+
+## The next Mac download (built 31 December 2026, not public)
+
+Search, "Watch the day", white corners, joined alerts, and the second detector (RF-DETR small), which
+names kinds of vehicles and reads places where only vehicles are looked for. In About SceneLog it says
+**0.1 (2)**; the public one says 0.1 (0.1).
+
+| Check | Status |
+|---|---|
+| Tried on localhost first | **Done** by Claude, with an empty diary and the example video. Not yet by the owner |
+| The built app gives the same diary as localhost | **Done.** Same lines, times, names and alert for the example |
+| Update from the public version keeps the diary | **Done** on a copy of the owner's: the same 95 lines and 34 alerts |
+| New screens work in the Mac window | **Done** in the engine that the window uses: Home, Alerts, Watch the day, the report |
+| Licence of the second detector | **Done.** Apache 2.0, "Copyright 2025 Roboflow, Inc.", read on 31 December. Its text is in the app's Licences folder |
+| The app stays unchanged by being used, and names no folder of this Mac | **Done** |
+| Not tried | A second Mac, macOS's warning on this file, and a live camera in this build |
+| Owner tries it on localhost, then says yes to publishing | Waiting |
+
+When it goes public, docs/START.md changes with it, on the same day:
+
+- `SceneLog.dmg` is about **290 MB**, not 180 MB.
+- The example takes **under two minutes**, not about a minute (1 min 41 s here).
+- An hour of video takes **about 21 minutes** where only vehicles are looked for, and about 16 where
+  people are too. Where only vehicles are looked for it used to be about 7 without the second detector.
