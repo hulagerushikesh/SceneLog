@@ -9,7 +9,7 @@ nothing else to install, and no internet once you have it.
 ## Get the app
 
 1. On [the download page](https://github.com/hulagerushikesh/SceneLog/releases),
-   press **SceneLog.dmg** (about 180 MB). The other file there, `ffmpeg`, is
+   press **SceneLog.dmg** (about 290 MB). The other file there, `ffmpeg`, is
    source code for programmers; you do not need it.
 2. Open the downloaded file and drag **SceneLog** onto **Applications**.
 3. Open **SceneLog** from Applications. The first time, macOS refuses, because
@@ -20,7 +20,7 @@ nothing else to install, and no internet once you have it.
    Mac's password. This is needed once.
 
 SceneLog opens straight away; there is no login yet. **Try an example** on the
-first page reads a short video that comes with the app, in about a minute.
+first page reads a short video that comes with the app, in about two minutes.
 
 ## Your first diary
 
@@ -35,7 +35,7 @@ first page reads a short video that comes with the app, in about a minute.
 4. **Draw it.** For a gate, click its two sides. For a parking spot or loading
    bay, click the corners on the ground.
 5. **Give the camera a name** and press **Start reading**. An hour of video takes
-   about 16 minutes on an M2 MacBook Air. You can use the rest of SceneLog
+   about 20 minutes on an M2 MacBook Air. You can use the rest of SceneLog
    meanwhile, or close the window.
 6. Press **Open the diary**. It starts with the answer in one sentence, then what
    is worth a look, then a close-up of everything that came and went. Press any

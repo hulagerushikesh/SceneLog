@@ -52,18 +52,17 @@ names kinds of vehicles and reads places where only vehicles are looked for. In 
 
 | Check | Status |
 |---|---|
-| Tried on localhost first | **Done** by Claude, with an empty diary and the example video. Not yet by the owner |
+| Tried on localhost first | **Done** by Claude, with an empty diary and the example video. The owner tried the draft of the app itself, below |
 | The built app gives the same diary as localhost | **Done.** Same lines, times, names and alert for the example |
 | Update from the public version keeps the diary | **Done** on a copy of the owner's: the same 95 lines and 34 alerts |
 | New screens work in the Mac window | **Done** in the engine that the window uses: Home, Alerts, Watch the day, the report |
 | Licence of the second detector | **Done.** Apache 2.0, "Copyright 2025 Roboflow, Inc.", read on 31 December. Its text is in the app's Licences folder |
 | The app stays unchanged by being used, and names no folder of this Mac | **Done** |
-| Not tried | A second Mac, macOS's warning on this file, and a live camera in this build |
-| Owner tries it on localhost, then says yes to publishing | Waiting |
+| Not tried | A second Mac, and a live camera in this build |
+| Files on GitHub as a draft, seen only by the owner | **Done**, with the owner's yes (31 December) |
+| The owner downloads the draft, updates and opens it | **Done** (31 December): it opened, and the diary was whole |
+| Owner's yes to make it public | Waiting |
 
-When it goes public, docs/START.md changes with it, on the same day:
-
-- `SceneLog.dmg` is about **290 MB**, not 180 MB.
-- The example takes **under two minutes**, not about a minute (1 min 41 s here).
-- An hour of video takes **about 21 minutes** where only vehicles are looked for, and about 16 where
-  people are too. Where only vehicles are looked for it used to be about 7 without the second detector.
+docs/START.md has the new size and times: about 290 MB, about two minutes for the example (1 min 41 s here),
+and about 20 minutes for an hour of video (21 were measured where only vehicles are looked for, 16 where people
+are too). It is pushed together with the download going public, not before.
