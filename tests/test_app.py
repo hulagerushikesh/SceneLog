@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from scenelog import access
-from scenelog.app import PAGE, Pictures, Problem, clip_moment, day, make_server, missed_some
+from scenelog.app import PAGE, Pictures, Problem, clip_moment, day, file_name, make_server, missed_some, time_word
 from scenelog.keep import _pictures_of
 from scenelog.store import Store
 
@@ -275,6 +275,51 @@ def test_making_the_next_clip_ready_sends_nothing_and_is_not_noted(app, tmp_path
     del made[1:]
     r, body = app("GET", clip)
     assert (r.status, body, len(played())) == (200, b"0123456789", 1)
+
+
+def test_a_saved_clip_is_the_one_on_the_screen_with_a_name_that_says_where_and_when(app, tmp_path, monkeypatch):
+    (tmp_path / "clip.mp4").write_bytes(b"0123456789")
+    monkeypatch.setattr("scenelog.app.Pictures._make", lambda self, m, kind: tmp_path / "clip.mp4")
+    with_video(tmp_path)
+    e = app("GET", DAY)[1]["entries"][0]
+    clip = f"/media/{e['id']}/start.mp4?v=x"
+    r, played = app("GET", clip)
+    assert "Content-Disposition" not in r.headers
+    r, saved = app("GET", clip + "&save=1")
+    assert (saved, r.headers["Content-Disposition"]) == (played, 'attachment; filename="scenelog-Yard-2026-12-24-10-01-40-am.mp4"')
+    assert file_name("mp4", "Yard", time_word("2026-12-24", 56453.0)) == {"Content-Disposition": 'attachment; filename="scenelog-Yard-2026-12-24-3-40-53-pm.mp4"'}
+    assert time_word("2026-12-31", 86700.5) == "2027-01-01-12-05-00-am"  # filmed past midnight
+    assert [o["what"] for o in app("GET", "/api/privacy")[1]["opened"]].count("Saved a clip") == 1  # who took one out is in the list
+    # a corrected time does not rename what the clip shows
+    app("POST", "/api/fix", {"entry": e["id"], "changes": {"start_s": e["start_s"] + 60}}, **MINE)
+    assert "10-01-40-am.mp4" in app("GET", clip + "&save=1")[0].headers["Content-Disposition"]
+
+
+def test_what_is_saved_is_what_was_opened_also_when_a_live_diary_went_on(tmp_path, monkeypatch):
+    def make(self, m, kind):
+        out = tmp_path / f"{m['t']}.mp4"
+        out.write_bytes(str(m["t"]).encode())
+        return out
+
+    monkeypatch.setattr("scenelog.app.Pictures._make", make)
+    p, now = Pictures(tmp_path / "pictures"), {"t": 1000}
+    get = lambda opening="": p.get(lambda: dict(now), "mp4", opening)  # noqa: E731
+    assert get("a")[0] == b"1000"
+    now["t"] = 1060  # the vehicle is still there, or its line number went to another event
+    assert get("a") == (b"1000", {"t": 1000}) and get("b")[0] == get()[0] == b"1060"
+    (tmp_path / "1000.mp4").unlink()  # deleted meanwhile: said, not swapped for another
+    with pytest.raises(Problem):
+        get("a")
+    for i in range(60):
+        get(f"n{i}")
+    assert len(p.on_screen) == 50 and "n59" in p.on_screen
+
+
+def test_a_file_name_is_safe_whatever_the_camera_is_called():
+    name = lambda *w: file_name("mp4", *w)["Content-Disposition"].split("filename=")[1]  # noqa: E731
+    assert name('Gate "2"/../x\r\nSet-Cookie: a', "2026-12-24") == '"scenelog-Gate-2-x-Set-Cookie-a-2026-12-24.mp4"'
+    assert name("मुख्य गेट", "2026-12-24") == '"scenelog-2026-12-24.mp4"'
+    assert len(name("a" * 500, "2026-12-24")) < 100
 
 
 def test_a_clip_whose_video_is_gone_is_said_to_be_missing(app, tmp_path):

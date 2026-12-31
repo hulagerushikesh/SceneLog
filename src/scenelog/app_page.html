@@ -202,7 +202,7 @@
   dialog { width:min(1000px, 94vw); max-height:94vh; padding:0; border:0; border-radius:16px; background:var(--surface); color:var(--ink); box-shadow:0 8px 16px rgba(0,0,0,.12), 0 24px 48px rgba(0,0,0,.24); }
   dialog::backdrop { background:rgba(8,12,15,.72); }
   .screen { position:relative; background:#0b1013; aspect-ratio:16/9; max-height:66vh; width:100%; margin:0 auto; }
-  dialog:has(#fix:not([hidden])) .screen { max-height:44vh; }
+  dialog:has(#fix:not([hidden])) .screen, dialog:has(#kept:not([hidden])) .screen { max-height:44vh; }
   video { width:100%; height:100%; display:block; }
   #wait { position:absolute; inset:0; display:grid; place-items:center; color:#dfe6ea; padding:24px; text-align:center; }
   .bar { display:flex; gap:12px 16px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:16px 20px; } #cap { margin-right:auto; font-weight:600; font-size:18px; } .bar .acts { margin-left:auto; }
@@ -210,6 +210,7 @@
   #corners { margin:0; padding:10px 20px 0; line-height:1.4; } .num { display:inline-grid; place-items:center; width:22px; height:22px; margin-right:8px; background:#000; color:#fff; font-size:15px; line-height:1; box-shadow:0 0 0 1px var(--edge); }  /* as drawn in the clip */
   .reel-on #cap { display:grid; flex:1 1 260px; line-height:1.4; } #cap .flag { display:block; } #cap .more { font-weight:400; } #over { padding:32px 24px 8px; outline:0; } #over h2 { margin:0 0 12px; font-size:26px; line-height:1.3; letter-spacing:-.015em; } #over p { margin:0 0 8px; max-width:60ch; } #over .row { margin-top:20px; }
   .watch { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 24px; } .watch p { margin:0; color:var(--ink-2); } .watch .main svg { fill:currentColor; stroke:none; }
+  #kept { padding:0 20px 20px; } #kept p { margin:0; max-width:80ch; overflow-wrap:anywhere; } #kept .row { margin:0 0 12px; align-items:center; }
   #fix { padding:0 20px 20px; } #fix p { margin:12px 0 0; } #fix p:empty { display:none; } #fix > .row:last-child { margin-top:16px; }
 
   @media (max-width:900px) {
@@ -357,8 +358,10 @@
     <button class="plain" id="first" type="button">Arriving</button>
     <button class="plain" id="last" type="button">Leaving</button>
     <span class="acts" id="judge" hidden></span>
+    <button class="plain" id="save-clip" type="button">Save clip</button>
     <button class="plain" id="mend" type="button" aria-expanded="false" aria-controls="fix">Something wrong?</button>
     <button class="main" id="close" type="button">Close</button></div></div>
+  <div id="kept" role="status" hidden></div>
   <form id="fix" hidden>
     <div class="row">
       <label id="fx-place">Place<select></select></label>
@@ -1246,8 +1249,8 @@ function notice(p) {
   inside.append(f, trouble); if (!n) return d;
   if (!days) { inside.append(el("p", "note", "Choose above how long video is kept. The notice has to say it.")); return d; }
   const poster = el("div", "poster"), en = el("div"), hi = el("div"); hi.lang = "hi"; const why = i => n.why.map((k, at) => at ? WHY[k][i][0].toLowerCase() + WHY[k][i].slice(1) : WHY[k][i]).join("; ");
-  en.append(el("h3", "", "Cameras record here"), el("p", "", `Run by: ${n.who}`), el("p", "", `Why: ${why(0)}`), el("p", "", `Video is deleted after ${days} days.`), el("p", "", "Software writes down when vehicles or people come and go. It does not recognise faces or read number plates."), el("p", "", `Questions about this, or about video of you: ${n.contact}`));
-  hi.append(el("h3", "", "यहाँ कैमरे से रिकॉर्डिंग होती है"), el("p", "", `संचालक: ${n.who}`), el("p", "", `कारण: ${why(1)}`), el("p", "", `वीडियो ${days} दिन बाद मिटा दिया जाता है।`), el("p", "", "सॉफ़्टवेयर गाड़ियों या लोगों के आने-जाने का समय लिखता है। यह चेहरे नहीं पहचानता और नंबर प्लेट नहीं पढ़ता।"), el("p", "", `सवाल, या आपका वीडियो: ${n.contact}`));
+  en.append(el("h3", "", "Cameras record here"), el("p", "", `Run by: ${n.who}`), el("p", "", `Why: ${why(0)}`), el("p", "", `Video is deleted after ${days} days. A short clip of one event may be kept longer.`), el("p", "", "Software writes down when vehicles or people come and go. It does not recognise faces or read number plates."), el("p", "", `Questions about this, or about video of you: ${n.contact}`));
+  hi.append(el("h3", "", "यहाँ कैमरे से रिकॉर्डिंग होती है"), el("p", "", `संचालक: ${n.who}`), el("p", "", `कारण: ${why(1)}`), el("p", "", `वीडियो ${days} दिन बाद मिटा दिया जाता है। किसी एक घटना की छोटी क्लिप ज़्यादा समय तक रखी जा सकती है।`), el("p", "", "सॉफ़्टवेयर गाड़ियों या लोगों के आने-जाने का समय लिखता है। यह चेहरे नहीं पहचानता और नंबर प्लेट नहीं पढ़ता।"), el("p", "", `सवाल, या आपका वीडियो: ${n.contact}`));
   poster.append(en, hi); const b = button("Print the notice", () => printPage("notice")); b.style.marginTop = "16px"; inside.append(b, poster); return d;
 }
 // ---- signing in ----
@@ -1285,8 +1288,9 @@ function judging() {  // a clip opened from the alerts, or shown for one, can be
   }));
 }
 function play(e, end) {
+  $("save-clip").hidden = !e.picture; $("save-clip").disabled = true; $("kept").hidden = true;  // until the clip is there
   current = e; moment = end ? e.end_s : e.start_s; $("screen").hidden = !e.picture; $("corners").hidden = !e.picture || e.what === "person"; $("mend").hidden = false; if (!$("dlg").open) mend(false);
-  const v = $("vid"), url = clipOf(e, end);
+  const v = $("vid"), url = `${clipOf(e, end)}&opening=${Math.random().toString(36).slice(2)}`;  // so that Save clip gives this one, also when a live diary has gone on
   $("wait").hidden = false; $("wait").textContent = "Getting the clip ready…"; if (e.picture) v.src = url;
   $("cap").textContent = `${title(e)} · ${at(end ? e.end_s : e.start_s, true)}`;
   const both = e.kind !== "crossing" && e.picture; $("first").style.display = $("last").style.display = both ? "" : "none";
@@ -1306,7 +1310,7 @@ function watchDay() {
   const lines = new Map(data.entries.map(e => [e.id, e])), rang = new Map(data.alerts.map(a => [a.id, a])); if (!data.film.clips.length) return;
   film = { at:0, paused:false, seen:new Set(), missing:new Set(), ready:new Set(), row:0, timer:0, asking:0, since:NaN, failed:false, answered:false, stop:new AbortController(),
     clips:data.film.clips.map(c => ({ ...c, moments:c.moments.map(m => ({ ...m, e:lines.get(m.entry), alerts:m.alerts.map(i => rang.get(i)) })) })) };
-  mend(false); $("mend").hidden = true; $("first").style.display = $("last").style.display = "none"; $("cap").setAttribute("aria-live", "polite"); $("dlg").classList.add("reel-on");
+  mend(false); $("mend").hidden = $("save-clip").hidden = $("kept").hidden = true; $("first").style.display = $("last").style.display = "none"; $("cap").setAttribute("aria-live", "polite"); $("dlg").classList.add("reel-on");
   $("dlg").showModal(); reel(0); $("pause").focus();
 }
 function hold(on) { film.paused = on; $("pause").textContent = on ? "Play" : "Pause"; }
@@ -1389,7 +1393,7 @@ function mend(open) {
   $("fx-gone").hidden = e.removed; $("fx-back").hidden = !e.corrected_by;
 }
 function addLine() {
-  current = null; $("screen").hidden = $("corners").hidden = $("steps").hidden = true; $("first").style.display = $("last").style.display = "none"; $("mend").hidden = $("judge").hidden = true;
+  current = null; $("screen").hidden = $("corners").hidden = $("steps").hidden = true; $("first").style.display = $("last").style.display = "none"; $("mend").hidden = $("judge").hidden = $("save-clip").hidden = $("kept").hidden = true;
   $("cap").textContent = "Add something SceneLog missed"; $("fix").hidden = false; $("fx-trouble").textContent = ""; $("fx-place").hidden = $("fx-what").hidden = false;
   fx("fx-place").replaceChildren(...data.places.map(p => new Option(p.name, p.name))); fx("fx-place").onchange = () => fixFields(data.places.find(p => p.name === fx("fx-place").value).type);
   fx("fx-place").onchange(); fx("fx-start").value = fx("fx-end").value = ""; $("fx-note").textContent = "Leave the time it left empty if it was still there."; $("fx-gone").hidden = $("fx-back").hidden = true;
@@ -1411,8 +1415,30 @@ $("fix").onsubmit = ev => {
 };
 $("mend").onclick = () => mend($("fix").hidden);
 $("fx-gone").onclick = () => keep("/api/fix", { entry:current.id, changes:{ removed:true } }); $("fx-back").onclick = () => keep("/api/undo", { entry:current.id });
-$("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; });
+$("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; $("save-clip").disabled = false; });
 $("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("corners").hidden = true; $("wait").hidden = false; $("wait").textContent = fresh(moment) ? "This has just happened. The clip is ready in a minute." : "This clip could not be made. The video file may have moved."; } });
+// ---- saving the clip that is on the screen, to send it to somebody ----
+let saving = null;  // the address of the clip being saved
+function kept(text, more = []) {
+  const top = el("div", "row"); if (text) top.append(el("p", "", text), ...more);
+  $("kept").replaceChildren(...text ? [top] : [], el("p", "more", "Watch the whole clip before you send it. SceneLog blurs heads but can miss one, and it does not blur number plates. It never deletes a clip you saved, so delete it yourself when it is no longer needed.")); $("kept").hidden = false;
+}
+$("save-clip").onclick = async () => {
+  const url = $("vid").getAttribute("src"), a = el("a"), here = () => $("dlg").open && $("vid").getAttribute("src") === url;
+  a.href = `${url}&save=1`; a.download = ""; saving = url; $("save-clip").disabled = true;  // one press, one file
+  let r; try { r = await fetch(url, { method:"HEAD" }); } catch (e) {}
+  if (r?.status === 401) return location.reload(); if (!here()) return;
+  if (!r?.ok) return fileSaved(r ? "gone" : "closed");
+  kept(shell ? "" : "Your browser is saving the clip, usually in Downloads."); a.click();
+  if (!shell) setTimeout(() => { if (here()) $("save-clip").disabled = false; }, 1000);
+};
+function fileSaved(how, name) {  // called by the Mac window: saved, stopped by the person, gone, or failed
+  const url = saving; saving = null; if (!url || !$("dlg").open || $("vid").getAttribute("src") !== url) return;  // another file, or another clip by now
+  $("save-clip").disabled = how === "gone";
+  if (how === "saved") kept(`Saved as ${name}.`, [button("Show in Finder", () => shell.postMessage("show the saved file"))]);
+  else if (how === "stopped") $("kept").hidden = true;
+  else { $("kept").hidden = false; $("kept").replaceChildren(el("p", "flag", { gone:"This clip can no longer be saved. Its video may have been deleted.", closed:"SceneLog has stopped. Close it and open it again." }[how] || "The clip could not be saved. Check that there is free space, or try another folder.")); }
+}
 $("first").onclick = () => play(current, false); $("last").onclick = () => play(current, true);
 $("close").onclick = () => $("dlg").close();
 document.addEventListener("keydown", ev => {  // on the whole page: a press beside the buttons leaves the window without a focus

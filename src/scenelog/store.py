@@ -316,7 +316,7 @@ class Store:
 
     def moment(self, entry_id: int, end: bool = False, near: bool = False) -> dict | None:
         """Where to look for a line's first (or last) moment: {video, dets, t, box, shapes, about, person,
-        camera, removed}, ``t`` in seconds into that video; None when its video is not known or no longer kept.
+        camera, date, s, removed}, ``t`` in seconds into that video and ``s`` in the day; None when its video is not known or no longer kept.
         ``near`` asks for the moment nearby at which the vehicle is seen best, where that is known."""
         r = self.db.execute("SELECT e.start_s, e.end_s, e.detail, e.place, e.what, r.date, r.sources, c.scene, c.name, "
                             "(SELECT value FROM corrections WHERE entry_id = e.id AND field = 'removed' ORDER BY id DESC LIMIT 1) AS removed FROM entries e "
@@ -335,7 +335,7 @@ class Store:
             t, box = best["clip_s"], best["box"]
         return {"video": src["video"], "dets": src.get("dets"), "t": t, "box": box,
                 "shapes": [x for x in shapes if x], "about": f"{r['name']}, {r['date']}, {r['place']} at {at}",
-                "person": r["what"] == "person", "camera": r["name"], "removed": r["removed"] == "true"}
+                "person": r["what"] == "person", "camera": r["name"], "date": r["date"], "s": s, "removed": r["removed"] == "true"}
 
     def diary(self, camera: str | None = None, date: str | None = None, from_s: float | None = None,
               to_s: float | None = None, with_removed: bool = False) -> list[dict]:

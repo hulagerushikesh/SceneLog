@@ -26,7 +26,7 @@ Started with `--login`, the app still works as the table below says.
 |---|---|
 | **Login** | Everyone has their own name and password. Nothing but the empty sign-in page opens without one. Signed out after 30 minutes unused, 12 hours at most, or when the app closes |
 | **Two kinds of people** | A manager can do everything. Everyone else reads the diary, marks alerts and fixes lines. Only a manager can hide a kind of alert |
-| **Who opened what** | Sign-ins, wrong passwords, diaries opened, clips played, spreadsheets downloaded, lines changed and videos deleted are listed with name and time. Nobody can change the list in the app. Kept for a year |
+| **Who opened what** | Sign-ins, wrong passwords, diaries opened, clips played and saved, spreadsheets downloaded, lines changed and videos deleted are listed with name and time. Nobody can change the list in the app. Kept for a year |
 | **Auto-delete** | A manager chooses how many days video is kept, and how many days the written diary is kept. **Nothing is deleted until a manager has chosen.** What would go at once is shown first and needs a yes |
 | **Blurred heads** | Always on, in every picture and clip. There is no switch to turn it off |
 | **Notice for the wall** | One page in English and Hindi, ready to print, that says how long video is kept |
@@ -90,6 +90,11 @@ few pixels wide.
 - **Some heads are missed,** as the table shows. Do not publish a picture
   without looking at it first.
 - **The videos themselves are not blurred.** Only what the app shows is.
+- **A clip you save has left SceneLog** (from the next Mac download on). "Save clip"
+  makes a copy where you choose, heads blurred as in the app. SceneLog sends it to
+  nobody and does not delete it later. Its file name says the camera's name, the date
+  and the time. **Number plates are not blurred.** Watch the
+  clip before you send it, and send it only to somebody who needs it.
 - **Deleted here is not deleted everywhere.** Backups (such as Time Machine)
   and copies elsewhere are not touched.
 - **Wrong passwords** make the next try wait, but closing and opening the app

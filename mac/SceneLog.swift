@@ -249,12 +249,42 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         if let page { w.load(URLRequest(url: page)) }
     }
 
+    private var saved: URL?  // the file saved last
+    private var coming: [ObjectIdentifier: (part: URL, to: URL)] = [:]  // a file goes to its place when all of it is there
+
+    private func tell(_ how: String, _ name: String = "") {
+        web.callAsyncJavaScript("fileSaved(how, name)", arguments: ["how": how, "name": name], in: nil, in: .page)
+    }
+
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename: String) async -> URL? {
+        guard (r as? HTTPURLResponse)?.statusCode == 200 else { tell("gone"); return nil }  // not the file, but why there is none
         let panel = NSSavePanel()
         panel.nameFieldStringValue = suggestedFilename
-        guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return nil }
-        try? FileManager.default.removeItem(at: url)  // the panel has already asked about replacing it
-        return url
+        panel.allowedContentTypes = [UTType(filenameExtension: (suggestedFilename as NSString).pathExtension)].compactMap { $0 }
+        guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { tell("stopped"); return nil }
+        guard let near = try? FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true) else { tell("failed"); return nil }
+        let part = near.appending(path: suggestedFilename)
+        coming[ObjectIdentifier(d)] = (part, url)
+        return part
+    }
+
+    func downloadDidFinish(_ d: WKDownload) {
+        guard let (part, to) = coming.removeValue(forKey: ObjectIdentifier(d)) else { return }
+        defer { try? FileManager.default.removeItem(at: part.deletingLastPathComponent()) }
+        do {
+            if FileManager.default.fileExists(atPath: to.path) {  // the panel has already asked about replacing it
+                _ = try FileManager.default.replaceItemAt(to, withItemAt: part)
+            } else {
+                try FileManager.default.moveItem(at: part, to: to)
+            }
+            saved = to
+            tell("saved", to.lastPathComponent)
+        } catch { tell("failed") }
+    }
+
+    func download(_ d: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        if let (part, _) = coming.removeValue(forKey: ObjectIdentifier(d)) { try? FileManager.default.removeItem(at: part.deletingLastPathComponent()) }
+        tell("failed")  // when nothing was chosen, the page has heard that already
     }
 
     func webView(_ w: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
@@ -270,6 +300,9 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         switch m.body as? String {
         case "print":
             await printPage()
+            return (true, nil)
+        case "show the saved file":
+            if let saved { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
             return (true, nil)
         case "notices": break
         case "ask for notices":

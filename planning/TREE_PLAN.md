@@ -159,7 +159,7 @@ fixed before the alerts are trusted.
 | **Fri 1 Jan** | Show which vehicle a clip is about; fewer repeated alerts; plainer words (all done 31 December) | |
 | **Sat 2** | Prepare the new Mac download, tried on localhost (done and public 31 December) | Yes or no to publishing, then share it with 2 or 3 friends |
 | **Mon 4** | A notice on the Mac when an alert comes from a live camera (built 31 December, tried on the owner's Mac with a pretend camera: shown, pressed, the clip opened) | Three 15-minute talks, if possible: society, shop, warehouse |
-| **Tue 5** | A button that saves an alert's clip, to send to somebody | |
+| **Tue 5** | A button that saves an alert's clip, to send to somebody (built 31 December, on localhost only; tried on a practice diary in a browser and in the Mac window's own code: saved, cancelled, broken off, video gone. Not yet tried: a person choosing the folder, a real live camera, sending the file) | |
 | **Wed 6** | Fix what the owner and friends found | Second try, 20 minutes |
 | **Thu 7** | Final checks; nothing about finding vehicles changes after this. The owner's own car video, if there is one: count by hand, then run once | The video, only if easy |
 | **Fri 8** | The vehicle test, once, with everything frozen ([rules fixed 29 December](VEHICLE_TEST.md)) | |

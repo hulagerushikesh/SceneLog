@@ -20,6 +20,7 @@ kept in a folder next to the memory file.
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import fcntl
 import hashlib
 import hmac
@@ -83,6 +84,7 @@ class Pictures:
         self.lock = threading.Lock()  # also held while old video is deleted
         self._saved: tuple[str, object] = ("", None)
         self._detector = None
+        self.on_screen: dict[str, tuple[Path, dict]] = {}  # the clips opened last, by the name the page gave each opening
         mark = self.folder / "blur.txt"
         if not mark.exists() or mark.read_text() != self.BLUR:
             for p in [*self.folder.glob("*.jpg"), *self.folder.glob("*.mp4")]:
@@ -112,15 +114,28 @@ class Pictures:
 
         return people
 
-    def get(self, where, kind: str) -> tuple[bytes, dict]:
+    def get(self, where, kind: str, opening: str = "") -> tuple[bytes, dict]:
         """The picture or clip of a moment, and the moment. ``where`` is asked once it is our turn,
         so a video deleted meanwhile is no longer shown. The moment's ``as_asked`` is False when the clip
-        does not mark just what was asked for: an older one, kept after its video went."""
+        does not mark just what was asked for: an older one, kept after its video went.
+
+        ``opening``: the page's name for one opening of a clip. The same name always gives the same clip: a live
+        diary is written anew all the time, and what is saved has to be what was on the screen."""
+        try:
+            if known := self.on_screen.get(opening):
+                return known[0].read_bytes(), known[1]
+        except FileNotFoundError:
+            raise Problem(404, "This clip is no longer kept") from None
         with self.lock:
             m = where()
             if m is None:
                 raise Problem(404, "No video is kept for this line")
-            return self._make(m, kind).read_bytes(), m
+            path = self._make(m, kind)
+            if opening:
+                path, m = self.on_screen.setdefault(opening, (path, m))
+                for old in list(self.on_screen)[:-50]:
+                    del self.on_screen[old]
+            return path.read_bytes(), m
 
     def _make(self, m: dict, kind: str) -> Path:
         import cv2
@@ -403,6 +418,18 @@ def clock(s: float | None) -> str:
     return "" if s is None else f"{int(s) // 3600:02d}:{int(s) // 60 % 60:02d}:{int(s) % 60:02d}"
 
 
+def time_word(date: str, s: float) -> str:
+    """2026-12-24-3-40-53-pm; a recording that runs past midnight has its later moments on the next day."""
+    t = dt.datetime.fromisoformat(date) + dt.timedelta(seconds=int(s))
+    return f"{t:%Y-%m-%d}-{t.hour % 12 or 12}-{t:%M-%S}-{'am' if t.hour < 12 else 'pm'}"
+
+
+def file_name(kind: str, *words: str) -> dict:
+    """The header that makes a browser save a file, under a name that is safe on any computer."""
+    name = "-".join(w for w in (re.sub(r"[^A-Za-z0-9]+", "-", w).strip("-")[:60] for w in words) if w)
+    return {"Content-Disposition": f'attachment; filename="scenelog-{name}.{kind}"'}
+
+
 def spreadsheet(store: Store, camera: str, date: str) -> bytes:
     """The day's diary as a spreadsheet, corrections applied."""
     def safe(v):  # a name starting like a formula must stay text in Excel
@@ -636,20 +663,20 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 note(store, self.person["name"], "Opened the diary", f"{q['camera']}, {q['date']}")
                 return self._json(day(store, q["camera"], q["date"]))
             if url.path == "/api/day.csv":
-                name = re.sub(r"[^A-Za-z0-9]+", "-", f"{q['camera']} {q['date']}").strip("-")
                 note(store, self.person["name"], "Downloaded the spreadsheet", f"{q['camera']}, {q['date']}")
-                return self._send(200, spreadsheet(store, q["camera"], q["date"]), "text/csv; charset=utf-8",
-                                  {"Content-Disposition": f'attachment; filename="scenelog-{name}.csv"'})
+                return self._send(200, spreadsheet(store, q["camera"], q["date"]), "text/csv; charset=utf-8", file_name("csv", q["camera"], q["date"]))
             m = MEDIA.match(url.path)
             if m:
                 i, end = int(m[1]), m[2] == "end"
                 data, moment = pictures.get(lambda: clip_moment(store, i, end, q.get("show", "")) if m[3] == "mp4"
-                                            else store.moment(i, end, near=m[3] == "near.jpg"), m[3])
+                                            else store.moment(i, end, near=m[3] == "near.jpg"), m[3], q.get("opening", "")[:40])
                 if m[3] == "mp4" and self.command != "HEAD":  # HEAD only makes the clip ready: nothing is sent, so nobody watched it
-                    note(store, self.person["name"], "Played a clip", moment["about"])
+                    note(store, self.person["name"], "Saved a clip" if "save" in q else "Played a clip", moment["about"])
                 if m[3] != "mp4":
                     return self._bytes(data, "image/jpeg")
-                return self._bytes(data, "video/mp4", {"X-Marks": "as asked" if moment.get("as_asked", True) else "other"})
+                # a saved clip is named by the time SceneLog wrote, which is what it shows
+                return self._bytes(data, "video/mp4", {"X-Marks": "as asked" if moment.get("as_asked", True) else "other"}
+                                   | (file_name("mp4", moment["camera"], time_word(moment["date"], moment["s"])) if "save" in q else {}))
             raise Problem(404, "There is no such page")
 
         def _bytes(self, data: bytes, kind: str, extra: dict | None = None):
