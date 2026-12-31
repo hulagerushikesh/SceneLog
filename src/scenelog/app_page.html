@@ -207,6 +207,8 @@
   #wait { position:absolute; inset:0; display:grid; place-items:center; color:#dfe6ea; padding:24px; text-align:center; }
   .bar { display:flex; gap:12px 16px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:16px 20px; } #cap { margin-right:auto; font-weight:600; font-size:18px; } .bar .acts { margin-left:auto; }
   .steps { display:flex; align-items:center; margin-left:-8px; }
+  .reel-on #cap { display:grid; flex:1 1 260px; line-height:1.4; } #cap .flag { display:block; } #cap .more { font-weight:400; } #over { padding:32px 24px 8px; outline:0; } #over h2 { margin:0 0 12px; font-size:26px; line-height:1.3; letter-spacing:-.015em; } #over p { margin:0 0 8px; max-width:60ch; } #over .row { margin-top:20px; }
+  .watch { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 24px; } .watch p { margin:0; color:var(--ink-2); } .watch .main svg { fill:currentColor; stroke:none; }
   #fix { padding:0 20px 20px; } #fix p { margin:12px 0 0; } #fix p:empty { display:none; } #fix > .row:last-child { margin-top:16px; }
 
   @media (max-width:900px) {
@@ -346,11 +348,13 @@
 </main>
 </div>
 <dialog id="dlg" aria-labelledby="cap">
-  <div class="screen" id="screen"><video id="vid" controls playsinline></video><div id="wait">Getting the clip ready…</div></div>
+  <div class="screen" id="screen"><video id="vid" controls playsinline muted preload="auto"></video><div id="wait">Getting the clip ready…</div></div>
+  <div id="over" tabindex="-1" hidden></div>
   <div class="bar"><div class="steps" id="steps"><button class="round" type="button" id="before" aria-label="The event before"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button><button class="round" type="button" id="after" aria-label="The next event"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button></div><span id="cap"></span><div class="acts">
+    <button class="plain" id="pause" type="button" hidden>Pause</button>
     <button class="plain" id="first" type="button">Arriving</button>
     <button class="plain" id="last" type="button">Leaving</button>
-    <span class="acts" id="judge" role="group" aria-label="Was this alert useful?" hidden><button class="plain" type="button">Useful</button><button class="plain" type="button">Not useful</button></span>
+    <span class="acts" id="judge" hidden></span>
     <button class="plain" id="mend" type="button" aria-expanded="false" aria-controls="fix">Something wrong?</button>
     <button class="main" id="close" type="button">Close</button></div></div>
   <form id="fix" hidden>
@@ -426,7 +430,7 @@ const seen = new IntersectionObserver(all => {
   fetchPictures();
 }, { rootMargin:"200px" });
 function fetchPictures() {
-  while (busy < 3 && waiting.length) {
+  while (!film && busy < 3 && waiting.length) {  // while the day is being watched, its clips come first
     const i = waiting.shift(); if (!i.isConnected) continue;
     const done = () => { busy--; fetchPictures(); };
     busy++; i.addEventListener("load", done, { once:true }); i.addEventListener("error", done, { once:true });
@@ -504,7 +508,7 @@ function sums(all, apart) {
   if (visits.length) { const a = visits.filter(e => e.arrival_seen), b = visits.filter(e => e.leaving_seen); out.push(!b.length ? `${things(a)} arrived.` : !a.length ? `${things(b)} left.` : `${things(visits, a.length)} arrived and ${b.length} left.`); }
   const top = all.filter(e => e.kind !== "crossing" && whole(e)).sort((a, b) => length(b) - length(a))[0]; if (top && stops.length + visits.length > 1) out.push(`The longest stay was ${long(length(top))}.`);
   if (apart) { const n = new Map(); for (const e of all) if (e.sort && !never(e)) n.set(e.sort, (n.get(e.sort) || 0) + 1); if (n.size > 1) out.push(`${and([...n].sort((a, b) => b[1] - a[1]).map(([w, k]) => many(k, w, plural(w))))}.`); }
-  return out.join(" ") || (all.length ? "Nothing came or went." : "Nothing was seen.");
+  return out.join(" ") || (all.length ? "SceneLog saw nothing come or go." : "SceneLog saw nothing.");
 }
 function ways(all, did) {  // only the coming, or only the going
   const cross = all.filter(e => e.kind === "crossing"), rest = all.filter(e => e.kind !== "crossing"), on = did || $("did").value;
@@ -619,7 +623,7 @@ function diary() {
     if (!e && (by || stay) && did !== "stopped") {  // it was seen, but how long it stayed is not known
       const seen = data.entries.filter(x => !x.removed && ofSort(x, kind) && didIt(x, did) && (!paint || oneOf(paint, colourOf(x))) && inTime(x));
       if (seen.length && seen.every(x => x.kind === "crossing")) return `This camera notes what goes in and out, not how long it stays. ${things(seen)}${when}.`;
-      if (seen.length && which === "shortest") return `Nothing was seen both coming and leaving${when}, so the shortest stay is not known.`;
+      if (seen.length && which === "shortest") return `SceneLog saw nothing both come and leave${when}, so the shortest stay is not known.`;
     }
     if (!e) return `${none}${when}.`; if (!pick) return `${things(now)} ${now.length === 1 ? "was" : "were"} there for ${lasted(stay).words}${when}.`;
     if (now.length > 1) return by ? `The ${which} stays${when}: ${things(now)}.` : `The ${which} ${things(now)}${held}${when}.`;
@@ -637,7 +641,7 @@ function diary() {
       count(rows.filter(e => e.kind === "crossing" && e.direction !== "in"), "went out"),
       count(rows.filter(e => e.kind === "stay"), "stopped"), count(came, "arrived"), count(went, "left"),
       count(visits.filter(e => !came.includes(e) && !went.includes(e)), "parked there, not seen arriving or leaving then")];
-    let text = stay || pick ? special() : rows.length ? `${only ? things(rows) : "Yes,"}${when}: ${parts.filter(Boolean).join(", ")}.` : `${only ? none : "Nothing was seen"}${when}.`;
+    let text = stay || pick ? special() : rows.length ? `${only ? things(rows) : "Yes,"}${when}: ${parts.filter(Boolean).join(", ")}.` : `${only ? none : "SceneLog saw nothing"}${when}.`;
     const g = ar !== null || (f !== null && t !== null) ? unwatched(lo, hi) : [];
     if (g.length) text += ` Not watched: ${g.join(", ")}.`;
     const past = !rows.length && !g.length && data.covered.length && (lo >= Math.max(...data.covered.map(c => c[1])) || hi <= Math.min(...data.covered.map(c => c[0])));  // a time there is no video of
@@ -649,8 +653,8 @@ function diary() {
   if (out) box.append(el("h2", "part-name", "Worth a look"), out);
   const names = [...new Set([...data.places.map(p => p.name), ...rows.map(e => e.place)])].filter(n => rows.some(e => e.place === n));
   for (const n of names) { const mine = rows.filter(e => e.place === n), cross = mine.filter(e => e.kind === "crossing"), rest = mine.filter(e => e.kind !== "crossing"); if (names.length > 1 || out) box.append(el("h2", "part-name", names.length > 1 ? n[0].toUpperCase() + n.slice(1) : "The whole diary")); if (cross.length) box.append(gate(cross, mixed)); if (rest.length) box.append(stays(rest)); }
-  if (!data.entries.length && !data.live) $("list").append(el("p", "empty", `Nothing was seen in the place you drew.${me.manager ? " If that is wrong, go to Home and press Change the drawing." : ""}`));
-  if (data.live) { const top = el("div", "end"); top.style.margin = "0 0 12px"; top.append(button("Show the latest", async () => { const y = window.scrollY; await load(); window.scrollTo(0, y); })); $("list").prepend(top); }
+  if (!data.entries.length && !data.live) $("list").append(el("p", "empty", `SceneLog saw nothing in the place you drew.${me.manager ? " If that is wrong, go to Home and press Change the drawing." : ""}`));
+  const top = el("div", "watch"); if (!span && !only) top.append(...theDay()); if (data.live) top.append(button("Show the latest", async () => { const y = window.scrollY; await load(); window.scrollTo(0, y); })); if (top.children.length) $("list").prepend(top);
   const end = el("div", "end");
   if (pale) end.append(button(`Show ${pale} more whose colour is not clear`, () => { asked.colour = `${paint}|?`; $("colour").add(new Option("", asked.colour)); $("colour").value = asked.colour; diary(); }, "quiet"));
   if (fold) end.append(button(showStill ? "Leave out what never moved" : `Show the ${still.length} that never moved`, () => { showStill = !showStill; diary(); }, "quiet"));
@@ -658,6 +662,11 @@ function diary() {
   end.append(button("Add something SceneLog missed", addLine, "quiet"));
   if (gone) end.append(button(showGone ? "Hide what was removed" : `Show ${gone} removed`, () => { showGone = !showGone; diary(); }, "quiet"));
   $("list").append(end);
+}
+function theDay() {  // the button that plays the day, or why there is none
+  const n = data.film.clips.length; if (!data.entries.some(e => !e.removed)) return [];
+  if (!n) return [el("p", "", !data.film.video ? "The video of this day is no longer kept, so there are no clips." : data.live ? "Nothing has stood out so far, so there is no short version yet." : "Nothing stood out on this day, so there is no short version.")];
+  const b = button(`Watch the day${data.live ? " so far" : ""}: ${many(n, "clip")}, ${long(data.film.seconds)}`, watchDay, "main"); b.prepend(icon("M8 5v14l11-7z")); return [b];
 }
 let showHidden = false;
 function alerts() {
@@ -758,6 +767,7 @@ async function home() {
     for (const l of live.filter(l => l.camera === c.name)) body.append(watching(l));
     for (const j of jobs.filter(j => j.camera === c.name)) body.append(reading(j));
     if (c.days.length) foot.append(button("Open the diary", () => open(newestDay(c)), "main"));
+    if (day?.clips) foot.append(button("Watch the day", () => { data = null; plainly(); spanned(); filmNext = true; open(day.date); }));
     const last = read.find(j => j.camera === c.name);
     if (last && me.manager && !busy(c) && !live.some(l => l.camera === c.name)) foot.append(button("Change the drawing", () => redraw(last), "quiet"));
     if (foot.children.length) body.append(foot);
@@ -896,12 +906,12 @@ function fillDays(pick) {
 }
 let turn = 0;
 async function load() {  // the last camera or day picked wins, and nothing of the one before stays on screen
-  const mine = ++turn; data = null;
+  const mine = ++turn, watch = filmNext; data = null; filmNext = false;
   for (const i of $("list").querySelectorAll("img")) { i.onerror = null; i.src = ""; }  // stop pictures still being fetched
   $("list").replaceChildren(); $("strip").replaceChildren(); stepper(); say("Opening…");
   try {
     const got = await ask(`/api/day?camera=${encodeURIComponent($("camera").value)}&date=${encodeURIComponent($("date").value)}`);
-    if (mine === turn) { data = got; if (READS.includes(tab)) show(); }
+    if (mine === turn) { data = got; if (READS.includes(tab)) show(); if (watch && tab === "diary") watchDay(); }
   } catch (e) { if (mine === turn) say(e.message, true); }
 }
 
@@ -1218,13 +1228,20 @@ function doorway(first) {
 }
 
 let current = null, moment = 0, judged = new Map(), again = () => {};
-function judging() {  // a clip opened from the alerts can be answered by itself
-  const a = tab === "alerts" && current ? judged.get(current.id) : null, two = $("judge").children; $("judge").hidden = !a; if (!a) return;
-  [true, false].forEach((v, i) => { two[i].setAttribute("aria-pressed", String(a.useful === v)); two[i].onclick = async () => { const before = a.useful; a.useful = v; judging(); again(); try { await ask("/api/click", { alert:a.id, useful:v }); } catch (x) { a.useful = before; judging(); again(); $("cap").textContent = x.message; } }; });
+const clipOf = (e, end) => `/media/${e.id}/${end ? "end" : "start"}.mp4?v=${named(e)}`;
+function judging() {  // a clip opened from the alerts, or shown for one, can be answered by itself
+  const one = tab === "alerts" && current ? judged.get(current.id) : null, list = film ? (film.clips[film.at]?.moments || []).flatMap(m => m.alerts.map(a => [a, m])) : one ? [[one]] : [];
+  $("judge").hidden = !list.length; $("judge").replaceChildren(...list.map(([a, m]) => {  // more than one: each pair of buttons says which alert it is about
+    const twice = list.filter(x => x[0].name === a.name).length > 1, name = a.name + (twice ? `, ${at(m.end ? m.e.end_s : m.e.start_s, true)}` : ""), box = el("span", "acts"), two = [button("Useful"), button("Not useful")];
+    box.setAttribute("role", "group"); box.setAttribute("aria-label", `Was this alert useful? ${name}`); if (list.length > 1) box.append(el("span", "more", name)); box.append(...two);
+    const mark = () => two.forEach((b, i) => b.setAttribute("aria-pressed", String(a.useful === !i))); mark();
+    two.forEach((b, i) => { b.onclick = async () => { const before = a.useful, redo = film ? () => {} : again; if (film) film.answered = true; a.useful = !i; mark(); redo(); try { await ask("/api/click", { alert:a.id, useful:!i }); } catch (x) { a.useful = before; mark(); redo(); $("cap").textContent = x.message; } }; });
+    return box;
+  }));
 }
 function play(e, end) {
   current = e; moment = end ? e.end_s : e.start_s; $("screen").hidden = !e.picture; $("mend").hidden = false; if (!$("dlg").open) mend(false);
-  const v = $("vid"), url = `/media/${e.id}/${end ? "end" : "start"}.mp4?v=${named(e)}`;
+  const v = $("vid"), url = clipOf(e, end);
   $("wait").hidden = false; $("wait").textContent = "Getting the clip ready…"; if (e.picture) v.src = url;
   $("cap").textContent = `${title(e)} · ${at(end ? e.end_s : e.start_s, true)}`;
   const both = e.kind !== "crossing" && e.picture; $("first").style.display = $("last").style.display = both ? "" : "none";
@@ -1233,6 +1250,72 @@ function play(e, end) {
   const i = order.indexOf(e), go = (id, x) => { $(id).disabled = !x; $(id).onclick = () => { mend(false); play(x, onlyLeft(x)); }; }; $("steps").hidden = i < 0 || order.length < 2; go("before", order[i - 1]); go("after", i < 0 ? null : order[i + 1]);
   judging(); if (!$("dlg").open) $("dlg").showModal(); if (e.picture) v.play().catch(() => {});
 }
+// ---- watch the day: its few moments that matter, one clip after another (chosen in scenelog/moments.py) ----
+const CHECKED = "In our own checks it missed about 1 in 4 stops and departures of vehicles.";  // for places where vehicles stop; put the newest check's number here
+let film = null, filmNext = false;  // filmNext: start as soon as the diary being opened is there
+function watchDay() {
+  const lines = new Map(data.entries.map(e => [e.id, e])), rang = new Map(data.alerts.map(a => [a.id, a])); if (!data.film.clips.length) return;
+  film = { at:0, paused:false, seen:new Set(), missing:new Set(), ready:new Set(), row:0, timer:0, asking:0, since:NaN, failed:false, answered:false, stop:new AbortController(),
+    clips:data.film.clips.map(c => ({ ...c, moments:c.moments.map(m => ({ ...m, e:lines.get(m.entry), alerts:m.alerts.map(i => rang.get(i)) })) })) };
+  mend(false); $("mend").hidden = true; $("first").style.display = $("last").style.display = "none"; $("cap").setAttribute("aria-live", "polite"); $("dlg").classList.add("reel-on");
+  $("dlg").showModal(); reel(0); $("pause").focus();
+}
+function hold(on) { film.paused = on; $("pause").textContent = on ? "Play" : "Pause"; }
+const start = () => $("vid").play().catch(x => { if (film && x.name === "NotAllowedError") hold(true); });  // the browser wants a press first
+const onward = () => reel(film.at + 1);
+function halt() {  // Pause or Play
+  hold(!film.paused); clearTimeout(film.timer);
+  if (film.failed) { if (!film.paused) onward(); } else if (film.paused) $("vid").pause(); else if ($("vid").getAttribute("src")) start();
+}
+function reel(i, wait = 0) {  // show clip number i; after the last one comes the end card
+  const v = $("vid"), n = film.clips.length, c = film.clips[i], over = !c; clearTimeout(film.timer); clearTimeout(film.asking); Object.assign(film, { at:i, since:NaN, failed:false });
+  $("screen").hidden = $("cap").hidden = $("pause").hidden = over; $("over").hidden = !over; $("steps").hidden = false;
+  for (const [id, to, ok] of [["before", i - 1, i > 0], ["after", i + 1, !over]]) { $(id).disabled = !ok; $(id).onclick = () => { film.row = 0; reel(to, 300); }; }
+  if (over) { current = null; judging(); v.pause(); v.removeAttribute("src"); v.load(); return ending(); }
+  const e = c.moments.find(m => m.entry === c.entry && m.end === c.end).e; current = e; moment = c.end ? e.end_s : e.start_s;
+  $("cap").replaceChildren(el("span", "more", `${i + 1} of ${n}`), ...c.moments.map(m => {
+    const x = m.e, one = x.kind === "visit" ? { ...x, arrival_seen:!m.end, leaving_seen:m.end } : x, d = el("span", "", `${title(one)} · ${at(m.end ? x.end_s : x.start_s, true)}`);  // a visit seen both ways has two clips: say which this is
+    if (m.alerts.length) d.append(el("span", "flag", `${m.alerts.length > 1 ? "Alerts" : "Alert"}: ${and(m.alerts.map(a => a.name))}${x.kind === "visit" ? `, stayed ${whole(x) ? "" : "at least "}${long(length(x))}` : ""}`)); return d;
+  }));
+  $("wait").hidden = false; $("wait").textContent = film.ready.has(i) ? "" : "Getting the clip ready. The first time takes about 10 seconds.";
+  const show = () => { v.src = clipOf(e, c.end); if (!film.paused) start(); }; hold(film.paused); judging();
+  if (wait) { v.removeAttribute("src"); v.load(); film.asking = setTimeout(show, wait); } else show();  // someone going past several clips asks only for the one they stop at
+}
+async function prepare(i) {  // have the next clip made while this one plays; nothing is sent, so nobody is said to have played it
+  const f = film, c = f.clips[i]; if (!c || f.ready.has(i)) return;
+  try { if ((await fetch(clipOf(c.moments.find(m => m.entry === c.entry && m.end === c.end).e, c.end), { method:"HEAD", signal:f.stop.signal })).ok) f.ready.add(i); } catch (x) {}  // it is asked for again when its turn comes
+}
+function ending() {  // what was seen, and what was not
+  const c = data.film.counts, all = film.clips.flatMap(x => x.moments), got = all.filter(m => film.seen.has(m)), box = $("over"), ones = k => got.filter(m => m.e.kind === k).length;
+  const cross = data.entries.filter(e => !e.removed && e.kind === "crossing"), still = data.entries.filter(e => !e.removed && never(e)), noun = n => things(cross, n).replace(/^\d+ /, "");
+  const of = (n, all, one, more) => n === all ? all === 1 ? `the only ${one}` : `all ${all} ${more}` : all === 1 ? `0 of 1 ${one}` : `${n || "none"} of the ${all} ${more}`;
+  const parts = [c.moves && of(ones("visit"), c.moves, "coming or going", "comings and goings"), c.crossings && of(ones("crossing"), c.crossings, `${noun(1)} going in or out`, `${noun(c.crossings)} going in or out`), c.stops && of(ones("stay"), c.stops, "stop", "stops")].filter(Boolean);
+  const more = c.alerts - got.flatMap(m => m.alerts).length, gone = film.missing.size, gaps = unwatched(Math.min(...data.covered.map(x => x[0])), Math.max(...data.covered.map(x => x[1])));
+  const said = [parts.length && `You saw ${and(parts)} ${c.by_hand ? "in the diary" : "that SceneLog wrote down"}${data.live ? " so far" : ""}.`,
+    c.still && `${things(still, c.still)} ${c.still === 1 ? "was" : "were"} there ${c.all_along ? `all along${data.live ? " so far" : ""}` : "without being seen coming or going"}.`,
+    more > 0 && `${more} ${more < c.alerts ? "more " : ""}${more === 1 ? "alert is" : "alerts are"} in the diary.`,
+    gone && `${many(gone, "clip")} could not be shown.`,
+    gaps.length && `Not watched: ${gaps.slice(0, 3).join(", ")}${gaps.length > 3 ? `, and ${many(gaps.length - 3, "more time", "more times")}` : ""}.`,
+    `SceneLog can miss some, so no clip does not mean that nothing happened.${data.film.missed ? ` ${CHECKED}` : ""}`].filter(Boolean);
+  const head = `That was the day${data.live ? " so far" : ""}.`, acts = el("div", "row"); $("cap").textContent = head;  // the window's own name, also when it is not shown
+  acts.append(button("See all of them", () => { $("dlg").close(); $("list").scrollIntoView(); }, "main"), button("Watch again", () => { film.seen.clear(); film.missing.clear(); film.row = 0; film.paused = false; reel(0); $("pause").focus(); }));
+  box.replaceChildren(el("h2", "", head), ...said.map(t => el("p", "", t)), acts); box.focus();
+}
+function filmAt() {  // the film has come this far; a moment is seen when the clip played up to it and just past it
+  const v = $("vid"), c = film?.clips[film.at]; if (!c || !v.getAttribute("src") || v.readyState < 2 || v.seeking || (v.paused && !v.ended)) return;
+  for (const m of c.moments) if (film.since <= m.at + .3 && v.currentTime >= Math.min(m.at + .1, c.to - .3)) film.seen.add(m);
+  if (v.ended || v.currentTime >= c.to) onward();
+}
+{
+  const v = $("vid"); v.addEventListener("timeupdate", filmAt); v.addEventListener("ended", filmAt);
+  v.addEventListener("loadedmetadata", () => { if (film) v.currentTime = film.clips[film.at].from; });
+  v.addEventListener("seeking", () => { if (film) film.since = v.currentTime; });  // from here on it is played
+  v.addEventListener("loadeddata", () => { if (film) { film.row = 0; film.missing.delete(film.at); } });
+  v.addEventListener("canplaythrough", () => { if (film && v.getAttribute("src")) { film.ready.add(film.at); prepare(film.at + 1); } });  // not before: clips are made one at a time, and this one comes first
+  v.addEventListener("error", () => { if (!film || !v.getAttribute("src")) return; film.missing.add(film.at); film.row++; film.failed = true; if (!film.paused) film.timer = setTimeout(onward, film.row > 3 ? 0 : 2000); });  // a fourth in a row: no waiting any more
+  v.addEventListener("play", () => { if (film) hold(false); }); v.addEventListener("pause", () => { if (film && !v.ended && v.readyState > 1) hold(true); });  // pressed on the picture itself
+}
+$("pause").onclick = halt;
 // ---- fixing a line, or adding one that was missed ----
 const fx = id => $(id).querySelector("input, select");
 function fixFields(type) {  // a line has one time and a direction, an area a start and an end
@@ -1273,9 +1356,18 @@ $("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; });
 $("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("wait").hidden = false; $("wait").textContent = fresh(moment) ? "This has just happened. The clip is ready in a minute." : "This clip could not be made. The video file may have moved."; } });
 $("first").onclick = () => play(current, false); $("last").onclick = () => play(current, true);
 $("close").onclick = () => $("dlg").close();
-$("dlg").addEventListener("keydown", ev => { const b = { ArrowLeft:$("before"), ArrowRight:$("after") }[ev.key]; if (b && !$("steps").hidden && !ev.target.closest("input, select, video")) { ev.preventDefault(); b.click(); } });
+document.addEventListener("keydown", ev => {  // on the whole page: a press beside the buttons leaves the window without a focus
+  if (!$("dlg").open || ev.target.closest("input, select, video")) return;
+  const b = { ArrowLeft:$("before"), ArrowRight:$("after") }[ev.key]; if (b && !$("steps").hidden) { ev.preventDefault(); b.click(); }
+  if (ev.key === " " && film && !$("pause").hidden && !ev.target.closest("button")) { ev.preventDefault(); if (!ev.repeat) halt(); }
+});
 $("dlg").addEventListener("click", ev => { if (ev.target === $("dlg") && $("fix").hidden) $("dlg").close(); });  // beside the window
-$("dlg").addEventListener("close", () => { const v = $("vid"); v.pause(); v.removeAttribute("src"); v.load(); });
+$("dlg").addEventListener("close", async () => {
+  const v = $("vid"), f = film; film = null; v.pause(); v.removeAttribute("src"); v.load(); if (!f) return;
+  clearTimeout(f.timer); clearTimeout(f.asking); f.stop.abort(); $("pause").hidden = $("over").hidden = true; $("cap").hidden = false; $("cap").removeAttribute("aria-live"); $("dlg").classList.remove("reel-on"); fetchPictures();
+  if (f.answered && tab === "diary") { const y = window.scrollY; await load(); window.scrollTo(0, y); }  // an alert that does not help is no longer a reason to show something
+  const on = document.activeElement; if (!$("dlg").open && (on === document.body || $("dlg").contains(on))) (document.querySelector("#list .watch .main") || $("camera")).focus();  // the button that started it may be gone
+});
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => go(b.dataset.tab);
 $("camera").onchange = () => { fillDays(); load(); }; $("date").onchange = load;
 function spanned() { const s = $("span").value; $("told").hidden = true; $("l-around").hidden = s !== "around"; $("l-from").hidden = s !== "after" && s !== "between"; $("l-to").hidden = s !== "between" && s !== "before"; diary(); }

@@ -40,11 +40,12 @@ from . import access
 from .access import Door
 from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
 from .looks import colour_of
+from .moments import FRESH_S, film, span_of
 from .names import Namer
 from .runner import Runner, already_read
 from .search import find
 from .setup import VIDEO, SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
-from .store import Store
+from .store import Store, source_at
 from .stream import address, one_picture
 from .watcher import Watcher
 
@@ -118,10 +119,12 @@ class Pictures:
     def _make(self, m: dict, kind: str) -> Path:
         import cv2
 
-        from .media import AFTER_S, BEFORE_S, near_path, write_clip, write_thumb
+        from .media import AFTER_S, BEFORE_S, CLIP_FPS, near_path, write_clip, write_thumb
 
         # named by what is shown, not by the line's number, which can change on a re-run
         box = "-".join(str(int(v)) for v in m["box"])
+        if kind == "mp4" and 0 < cv2.VideoCapture(m["video"]).get(cv2.CAP_PROP_FPS) < CLIP_FPS - 0.5:  # clips of so slow a video once ran too fast: none of those is used
+            box += f"-{CLIP_FPS}"
         path = self.folder / f"{Path(m['video']).stem}_{int(m['t'] * 100)}_{box}.{'mp4' if kind == 'mp4' else 'jpg'}"
         want = near_path(path) if kind == "near.jpg" else path
         if not want.exists():
@@ -143,6 +146,29 @@ class Pictures:
         return want
 
 
+def is_live(store: Store, camera: str, date: str) -> bool:
+    """The day is still going on, and the camera is being watched."""
+    return date == time.strftime("%Y-%m-%d") and any(c["watching"] and c["camera"] == camera for c in store.live())
+
+
+def clips_of(e: dict, sources: list[dict]) -> dict:
+    """(line, end or not) -> when the clip of that moment begins and ends, where there is one (as in ``Store.moment``)."""
+    out = {}
+    for end, field, box in ((False, "start_s", "box"), (True, "end_s", "end_box")):
+        s = e["original"].get(field, e[field])  # a clip shows the time SceneLog wrote
+        src = None if s is None or not e["detail"].get(box) else source_at(sources, s, None if end else e["detail"].get("clip"))
+        if src and src.get("dets"):
+            out[e["id"], end] = span_of(s, src)
+    return out
+
+
+def missed_some(places: list[dict], entries: list[dict]) -> bool:
+    """Whether our own check of missed stops and departures says something about this day: it was on vehicles, in areas."""
+    there = [e["what"] for e in entries if e["kind"] != "crossing" and not e["removed"]]
+    return (any(p["type"] == "area" and "vehicle" in p.get("look_for", ["vehicle"]) for p in places)
+            and (not there or any(w != "person" for w in there)))
+
+
 def day(store: Store, camera: str, date: str) -> dict:
     """Everything the page needs for one camera and day."""
     recs = store.recordings(camera, date)
@@ -150,20 +176,27 @@ def day(store: Store, camera: str, date: str) -> dict:
     by_entry: dict[int, list] = {}
     for a in (a for a in alerts if not a["hidden"]):
         by_entry.setdefault(a["entry_id"], []).append(a["name"])
-    entries = []
+    entries, clips, runs = [], {}, {r["id"]: r for r in recs}
+    first, last = min((r["start_s"] for r in recs), default=0), max((r["end_s"] for r in recs), default=0)
     for e in store.diary(camera, date, with_removed=True):
+        rec = runs[e["recording_id"]]
+        clips |= clips_of(e, rec["sources"])
         source = next((s for r in recs for s in r["sources"] if s["start_s"] <= e["start_s"] <= s["end_s"] + 1), None)
-        first = min((r["start_s"] for r in recs if r["id"] == e["recording_id"]), default=0)
         entries.append({k: e[k] for k in ("id", "place", "kind", "what", "direction", "start_s", "end_s", "arrival_seen",
                                           "leaving_seen", "by_person", "corrected_by", "original", "removed")}
                        | {"by": e["corrected_by"] or e["detail"].get("added_by"), "word": e["detail"].get("dir_word"),
                           "sort": (e["detail"].get("look") or {}).get("kind") if e["what"] != "person" else None,
                           "colour": colour_of(e["detail"].get("look")) if e["what"] != "person" else None, "alerts": by_entry.get(e["id"], []),
-                          "from_start": e["start_s"] <= first + 15,
+                          "from_start": e["start_s"] <= rec["start_s"] + 15, 
+                          "all_day": e["start_s"] <= first + 15 and (rec["end_s"] if e["end_s"] is None else e["end_s"]) >= last - 15,
                           "picture": bool(source and source.get("video") and source.get("dets") and e["detail"].get("box"))})
     gone = {e["id"] for e in entries if e["removed"]}
+    alerts = [a for a in alerts if a["entry_id"] not in gone]
     places = next((c["scene"].get("places", []) for c in store.cameras() if c["name"] == camera), [])
-    return {"camera": camera, "date": date, "entries": entries, "alerts": [a for a in alerts if a["entry_id"] not in gone],
+    live, newest = is_live(store, camera, date), max((s["end_s"] for r in recs for s in r["sources"]), default=0)
+    return {"camera": camera, "date": date, "live": live, "entries": entries, "alerts": alerts,
+            "film": film(entries, alerts, clips, newest - FRESH_S if live else None)
+            | {"video": any(s.get("video") for r in recs for s in r["sources"]), "missed": missed_some(places, entries)},
             "places": [{"name": p["name"], "type": p["type"]} for p in places],
             "covered": [[s["start_s"], s["end_s"]] for r in recs for s in r["sources"]],
             "paused": [[s["start_s"] + max(0.0, a), s["start_s"] + b] for r in recs for s in r["sources"]
@@ -411,7 +444,7 @@ def newest_day(store: Store, camera: dict) -> dict:
     d = day(store, camera["name"], max(d["date"] for d in camera["days"]))
     entries = [e for e in d["entries"] if not e["removed"]]
     return {"picture": next((e["id"] for e in entries if e["picture"]), None),
-            "newest": {"date": d["date"], "covered": d["covered"], "entries": [
+            "newest": {"date": d["date"], "covered": d["covered"], "clips": len(d["film"]["clips"]), "entries": [
                 {k: e[k] for k in ("kind", "what", "sort", "colour", "direction", "word", "place", "start_s", "end_s", "arrival_seen", "leaving_seen")}
                 | {"alert": len(e["alerts"])} for e in entries]}}
 
@@ -553,8 +586,7 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                                    | {"video": Path(j["video"]).name} for j in store.jobs()])
             if url.path == "/api/day":
                 note(store, self.person["name"], "Opened the diary", f"{q['camera']}, {q['date']}")
-                live = q["date"] == time.strftime("%Y-%m-%d") and any(c["watching"] and c["camera"] == q["camera"] for c in store.live())
-                return self._json(day(store, q["camera"], q["date"]) | {"live": live})
+                return self._json(day(store, q["camera"], q["date"]))
             if url.path == "/api/day.csv":
                 name = re.sub(r"[^A-Za-z0-9]+", "-", f"{q['camera']} {q['date']}").strip("-")
                 note(store, self.person["name"], "Downloaded the spreadsheet", f"{q['camera']}, {q['date']}")
@@ -563,7 +595,7 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             m = MEDIA.match(url.path)
             if m:
                 data, moment = pictures.get(lambda: store.moment(int(m[1]), end=m[2] == "end", near=m[3] == "near.jpg"), m[3])
-                if m[3] == "mp4":
+                if m[3] == "mp4" and self.command != "HEAD":  # HEAD only makes the clip ready: nothing is sent, so nobody watched it
                     note(store, self.person["name"], "Played a clip", moment["about"])
                 return self._bytes(data, "video/mp4" if m[3] == "mp4" else "image/jpeg")
             raise Problem(404, "There is no such page")

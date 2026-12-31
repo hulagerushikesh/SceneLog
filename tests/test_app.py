@@ -5,11 +5,13 @@ import shutil
 import subprocess
 import threading
 
+import cv2
 import numpy as np
 import pytest
 
 from scenelog import access
-from scenelog.app import PAGE, make_server
+from scenelog.app import PAGE, Pictures, day, make_server, missed_some
+from scenelog.keep import _pictures_of
 from scenelog.store import Store
 
 
@@ -42,7 +44,7 @@ def app(tmp_path, monkeypatch):
         data = r.read()
         if "Set-Cookie" in r.headers:
             jar["Cookie"] = r.headers["Set-Cookie"].split(";")[0]
-        return r, json.loads(data) if r.headers["Content-Type"] == "application/json" else data
+        return r, json.loads(data) if data and r.headers["Content-Type"] == "application/json" else data
 
     ask("POST", "/api/first", {"name": "Asha", "password": PASSWORD}, **MINE)
     yield ask
@@ -55,6 +57,119 @@ def test_a_day_has_its_lines_alerts_and_watched_time(app):
     (e,) = d["entries"]
     assert (e["start_s"], e["arrival_seen"], e["leaving_seen"], e["alerts"], e["picture"]) == (36100.0, 1, 0, ["Stayed long"], False)
     assert d["covered"] == [[36000.0, 39600.0]] and d["paused"] == [[36000.0, 36005.0]] and d["unseen"] == [[36060.0, 36090.0]]
+
+
+def with_video(tmp_path, video="yard.mp4"):
+    """The line of the app's diary gets a video that is said to be there."""
+    s = Store(tmp_path / "scenelog.db")
+    with s.db:
+        s.db.execute("UPDATE recordings SET sources = ?", (json.dumps([
+            {"name": "a", "start_s": 36000.0, "end_s": 39600.0, "video": video and str(tmp_path / video), "dets": "yard.npz"}]),))
+    s.close()
+
+
+def test_the_day_says_which_clips_to_watch(app, tmp_path):
+    d = app("GET", DAY)[1]
+    assert (d["live"], d["film"]["clips"], d["film"]["video"]) == (False, [], False)  # no video is kept
+    assert app("GET", "/api/cameras")[1][0]["newest"]["clips"] == 0
+    with_video(tmp_path)
+    d = app("GET", DAY)[1]
+    e, a = d["entries"][0], d["alerts"][0]
+    assert d["film"] == {"clips": [{"entry": e["id"], "end": False, "from": 3.0, "to": 10.0,
+                                    "moments": [{"entry": e["id"], "end": False, "alerts": [a["id"]], "at": 4.0}]}],
+                         "seconds": 7.0, "video": True, "missed": True,
+                         "counts": {"moves": 1, "crossings": 0, "stops": 0, "still": 0, "all_along": True, "alerts": 1, "by_hand": False}}
+    assert app("GET", "/api/cameras")[1][0]["newest"]["clips"] == 1
+
+
+def test_all_along_means_the_whole_day_not_one_stretch_of_video(tmp_path):
+    s = Store(tmp_path / "scenelog.db")
+    cam = s.camera("Yard", {"places": [{"name": "bay", "type": "area"}]})
+    for a, b in ((36000.0, 36600.0), (43200.0, 43800.0)):
+        s.save_entries(s.recording(cam, "2026-12-24", a, b, [{"name": str(a), "start_s": a, "end_s": b}]),
+                       [{"place": "bay", "kind": "visit", "what": "vehicle", "start_s": a, "end_s": b, "arrival_seen": False, "leaving_seen": False}])
+        d = day(s, "Yard", "2026-12-24")
+        assert d["film"]["counts"]["all_along"] is (a == 36000.0)  # true while that was all the video there was
+    s.close()
+
+
+def test_the_check_on_vehicles_is_not_said_of_people():
+    area, line = {"type": "area", "look_for": ["vehicle"]}, {"type": "line", "look_for": ["vehicle"]}
+    e = {"kind": "visit", "what": "person", "removed": False}
+    assert missed_some([area], []) and missed_some([area], [e | {"what": "vehicle"}, e]) and missed_some([{"type": "area"}], [])
+    assert not missed_some([line], []) and not missed_some([area | {"look_for": ["person"]}], [e])
+    assert not missed_some([area | {"look_for": ["person", "vehicle"]}], [e, e | {"what": "vehicle", "kind": "crossing"}])
+
+
+def test_a_clip_of_a_slow_video_gets_a_name_of_its_own(tmp_path, monkeypatch):
+    made = []
+    monkeypatch.setattr("scenelog.media.write_clip", lambda cap, fps, t0, t1, people, shapes, out: (made.append(fps), out.write_bytes(b"new")))
+    monkeypatch.setattr("scenelog.app.Pictures._people", lambda self, dets: None)
+    p = Pictures(tmp_path / "pictures")
+    for fps in (5, 10, 25):
+        out = cv2.VideoWriter(str(tmp_path / f"v{fps}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (64, 48))
+        for _ in range(10):
+            out.write(np.zeros((48, 64, 3), np.uint8))
+        out.release()
+        (p.folder / f"v{fps}_100_1-2-3-4.mp4").write_bytes(b"kept")  # made before clips of slow videos ran in real time
+        m = {"video": str(tmp_path / f"v{fps}.mp4"), "dets": "x", "t": 1.0, "box": [1, 2, 3, 4], "shapes": []}
+        assert p.get(lambda m=m: m, "mp4")[0] == p.get(lambda m=m: m, "mp4")[0] == (b"new" if fps == 5 else b"kept")
+        assert len(_pictures_of(m["video"], p.folder)) == (2 if fps == 5 else 1)  # and it is still deleted with its video
+    assert made == [5]
+
+
+def test_a_day_still_going_on_leaves_out_what_is_too_fresh(app, tmp_path, monkeypatch):
+    monkeypatch.setattr("scenelog.app.is_live", lambda *a: True)
+    with_video(tmp_path)
+    assert app("GET", DAY)[1]["live"] and len(app("GET", DAY)[1]["film"]["clips"]) == 1
+    s = Store(tmp_path / "scenelog.db")
+    with s.db:
+        s.db.execute("UPDATE recordings SET sources = replace(sources, '39600.0', '36150.0')")  # the video ends 50 seconds after the arrival
+    s.close()
+    d = app("GET", DAY)[1]
+    assert d["film"]["clips"] == [] and d["film"]["video"]
+
+
+def test_a_clip_shows_the_time_scenelog_wrote_also_after_a_correction(app, tmp_path):
+    with_video(tmp_path)
+    e = app("GET", DAY)[1]["entries"][0]
+    app("POST", "/api/fix", {"entry": e["id"], "changes": {"start_s": 36102.0}}, **MINE)
+    (c,) = app("GET", DAY)[1]["film"]["clips"]
+    assert (c["from"], c["to"], c["moments"][0]["at"]) == (5.0, 10.0, 6.0)
+    app("POST", "/api/fix", {"entry": e["id"], "changes": {"start_s": 36200.0}}, **MINE)
+    assert app("GET", DAY)[1]["film"]["clips"] == []  # nothing of it can be seen in the clip
+
+
+def test_making_the_next_clip_ready_sends_nothing_and_is_not_noted(app, tmp_path, monkeypatch):
+    made = []
+
+    def make(self, m, kind):
+        made.append(kind)
+        out = tmp_path / "clip.mp4"
+        out.write_bytes(b"0123456789")
+        return out
+
+    monkeypatch.setattr("scenelog.app.Pictures._make", make)
+    with_video(tmp_path)
+    clip = f"/media/{app('GET', DAY)[1]['entries'][0]['id']}/start.mp4"
+
+    def played():
+        return [o["about"] for o in app("GET", "/api/privacy")[1]["opened"] if o["what"] == "Played a clip"]
+
+    r, body = app("HEAD", clip)
+    assert (r.status, body, made, played()) == (200, b"", ["mp4"], [])
+    r, body = app("GET", clip)
+    assert (r.status, body, len(played())) == (200, b"0123456789", 1)
+
+
+def test_a_clip_whose_video_is_gone_is_said_to_be_missing(app, tmp_path):
+    with_video(tmp_path)  # the diary knows a video, but the file was moved away
+    d = app("GET", DAY)[1]
+    clip = f"/media/{d['film']['clips'][0]['entry']}/start.mp4"
+    assert app("HEAD", clip)[0].status == 404
+    r, said = app("GET", clip)
+    assert r.status == 404 and "no longer" in said["error"]
+    assert not any(o["what"] == "Played a clip" for o in app("GET", "/api/privacy")[1]["opened"])
 
 
 def test_page_and_cameras_open(app):

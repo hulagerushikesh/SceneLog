@@ -141,3 +141,10 @@ def test_hiding_one_kind_of_alert_leaves_the_others_and_new_ones_of_it_are_hidde
         ("Gate", 10.0, True), ("Yard", 10.0, False), ("Gate", 20.0, False), ("Gate", 30.0, True)]
     s.mute("Gate", a["like"], a["alike"], False, "Asha")
     assert not any(x["hidden"] for x in s.alerts()) and s.muted() == []
+
+
+def test_the_file_that_holds_the_time_is_picked_where_two_meet():
+    from scenelog.store import source_at
+    a, b = ({"name": n, "start_s": x, "end_s": y, "video": n} for n, x, y in (("a", 0, 300), ("b", 300, 600)))
+    assert source_at([a, b], 300.5)["name"] == "b" and source_at([a], 300.5)["name"] == "a"
+    assert source_at([a, b], 300.5, "a")["name"] == "a" and source_at([a, b], 601.5) is None

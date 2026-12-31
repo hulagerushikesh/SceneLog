@@ -15,10 +15,11 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image
 
+from .moments import AFTER_S, BEFORE_S  # noqa: F401 - how far a clip runs around its moment
 from .privacy import blur_heads
 from .redact import boxes_from_tracks
 
-BEFORE_S, AFTER_S, CLIP_FPS, CLIP_W = 4.0, 6.0, 10, 960
+CLIP_FPS, CLIP_W = 10, 960
 THUMB_W, MIN_W, ASPECT = 480, 560, 1.6
 NEAR_W, NEAR_MIN_W = 256, 96  # the close-up: only the vehicle or person itself
 # a Mac writes H.264 by itself, so the app needs no encoder of its own (the usual one is under the GPL)
@@ -55,7 +56,8 @@ def _people(tracks, frame_bgr: np.ndarray, t: float):
 
 def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: Path) -> None:
     """``shapes``: lines (2 points) and areas (3+ points) to draw on the clip.
-    ``tracks``: people's tracks, or a function (picture, time) -> boxes of people."""
+    ``tracks``: people's tracks, or a function (picture, time) -> boxes of people.
+    The clip plays in real time: a video with fewer pictures a second than the clip has its pictures repeated."""
     w_out = CLIP_W
     h_out = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) * w_out / cap.get(cv2.CAP_PROP_FRAME_WIDTH) / 2) * 2)
     proc = subprocess.Popen(
@@ -65,7 +67,7 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: 
         stdin=subprocess.PIPE)
     start = max(0.0, t0)
     cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000.0)
-    t_next, step = start, 1.0 / CLIP_FPS
+    t_next, step, last = start, 1.0 / CLIP_FPS, None
     polys = [np.array(s, np.int32).reshape(-1, 1, 2) for s in shapes]
     while t_next <= t1:
         ok, frame = cap.read()
@@ -77,9 +79,11 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: 
         frame = blurred(frame, _people(tracks, frame, t))
         for p in polys:
             cv2.polylines(frame, [p], len(p) > 2, (40, 40, 230), 3)
-        small = cv2.resize(frame, (w_out, h_out), interpolation=cv2.INTER_AREA)
-        proc.stdin.write(small.tobytes())
-        t_next += step
+        small = cv2.resize(frame, (w_out, h_out), interpolation=cv2.INTER_AREA).tobytes()
+        while t_next <= min(t1, t + 0.5 / fps_src):
+            proc.stdin.write(last if last and t_next < t - 0.5 / fps_src else small)  # nothing new until this picture: the one before stays
+            t_next += step
+        last = small
     proc.stdin.close()
     if proc.wait() != 0:
         raise SystemExit(f"ffmpeg failed for {path}")

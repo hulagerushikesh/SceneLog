@@ -71,6 +71,12 @@ CREATE TABLE live (
 CHANGES = {1: SCHEMA, 2: JOBS, 3: PRIVACY, 4: LIVE}  # what each version added; an older file is brought up step by step
 
 
+def source_at(sources: list[dict], s: float, clip: str | None = None) -> dict | None:
+    """The kept video file that shows the time ``s``; where two do, the one called ``clip``, or else the one that holds it."""
+    src = sorted((x for x in sources if x["start_s"] <= s <= x["end_s"] + 1 and x.get("video")), key=lambda x: s > x["end_s"])
+    return next((x for x in src if x["name"] == clip), src[0] if src else None)
+
+
 def _now() -> str:
     return dt.datetime.now().isoformat(timespec="seconds")
 
@@ -319,10 +325,9 @@ class Store:
             return None
         detail, s = json.loads(r["detail"]), r["end_s"] if end else r["start_s"]
         box = detail.get("end_box") if end else detail.get("box")
-        src = [x for x in json.loads(r["sources"]) if x["start_s"] <= s <= x["end_s"] + 1 and x.get("video")]
+        src = source_at(json.loads(r["sources"]), s, None if end else detail.get("clip"))
         if not src or not box:
             return None
-        src = next((x for x in src if not end and x["name"] == detail.get("clip")), src[0])
         shapes = [p.get("line") or p.get("polygon") for p in json.loads(r["scene"]).get("places", [])]
         at, t = dt.timedelta(seconds=int(s)), s - src["start_s"]
         if near and not end and (best := (detail.get("look") or {}).get("near")):
