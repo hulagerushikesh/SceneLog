@@ -6,8 +6,11 @@ ordinary crossings only count when an alert went off, and a vehicle never seen
 coming or going has nothing to show at all. Everything here works on plain
 lists, so the choice can be tested without video.
 
+It also joins repeated alerts into one (``joined``), for every screen. The saved
+alerts themselves are never changed.
+
 Order of importance: seen arrivals and departures; then one moment for each
-group of alerts, the kinds taking turns; then stops, longest first. When not
+joined alert, the kinds taking turns; then stops, longest first. When not
 all arrivals and departures fit, they are taken from all over the day, so the
 film is not only about the morning.
 """
@@ -16,7 +19,7 @@ from __future__ import annotations
 BEFORE_S, AFTER_S = 4.0, 6.0  # a clip runs from this long before its moment to this long after
 MOST_S = 150.0  # the film is never longer than this
 TOGETHER_S = 4.0  # moments this close share one clip
-GROUP_S = 300.0  # alerts of one kind, each this close to the one before, are one group
+GROUP_S = 300.0  # alerts of one rule, each this close to the first of them, are shown as one
 STOP_S = 30.0  # the diary folds shorter stops away
 FRESH_S = 90.0  # a live camera's newest clips are not ready yet
 PARTS = {"crossing": (3.0, 4.0), "start": (1.0, 6.0), "end": (4.0, 1.0)}  # what is played before and after a moment
@@ -79,17 +82,27 @@ def seconds(clips: list[dict]) -> float:
     return round(sum(c["to"] - c["from"] for c in clips), 1)
 
 
-def groups_of(alerts: list[dict]) -> list[list[dict]]:
-    """One group for each burst of one kind of alert, the kinds taking turns."""
-    kinds: dict[str, list] = {}
-    for a in sorted(alerts, key=lambda a: a["s"]):
-        groups = kinds.setdefault(a["rule"], [])
-        if groups and a["s"] - groups[-1][-1]["s"] <= GROUP_S:
-            groups[-1].append(a)
-        else:
-            groups.append([a])
-    queues = [spread(g) for g in kinds.values()]
-    return [q[i] for i in range(max(map(len, queues), default=0)) for q in queues if i < len(q)]
+def joined(alerts: list[dict], entries: list[dict]) -> list[dict]:
+    """The saved alerts of one camera and day as they are shown: repeated ones as one, in time order.
+
+    Alerts of one rule and name (a rule may mean another place once the drawing was changed) are one while they are
+    within GROUP_S of the first of them. That is the first, not the
+    one before: a car every 4 minutes would otherwise make one alert until morning, with a stranger somewhere in it.
+    Vehicles that were already there when a video began (``from_start``) are one alert of their own for each rule and
+    video. Hidden and shown ones are never joined, and those of removed lines are left out. ``id`` is the first
+    saved alert: it stays the same when a live camera adds another one."""
+    lines = {e["id"]: e for e in entries if not e["removed"]}
+    out: list[dict] = []
+    newest: dict[tuple, dict] = {}
+    for a in sorted((a for a in alerts if a["entry_id"] in lines), key=lambda a: (a["s"], a["id"])):
+        e = lines[a["entry_id"]]
+        key = a["rule"], a["name"], a["hidden"], e["recording_id"] if e["from_start"] else None
+        one = newest.get(key)
+        if one is None or (not e["from_start"] and a["s"] - one["s"] > GROUP_S):
+            one = newest[key] = {"id": a["id"], "s": a["s"], "rule": a["rule"], "name": a["name"], "hidden": a["hidden"], "from_start": e["from_start"], "alerts": []}
+            out.append(one)
+        one["alerts"].append(a["id"])
+    return out
 
 
 def film(entries: list[dict], alerts: list[dict], clips: dict, until: float | None = None) -> dict:
@@ -99,14 +112,20 @@ def film(entries: list[dict], alerts: list[dict], clips: dict, until: float | No
     begins and ends; ``until``: leave out what happened later, because its clip is not ready."""
     rows = [e for e in entries if not e["removed"]]
     by_id = {e["id"]: e for e in rows}
-    shown = [a for a in alerts if not a["hidden"] and a["entry_id"] in by_id]
+    shown, saved = [j for j in joined(alerts, rows) if not j["hidden"]], {a["id"]: a for a in alerts}
 
     def seen(e: dict) -> list[dict]:
         """The moments of a line that can be shown, its coming first."""
         ends = [end for end, there in ((False, e["arrival_seen"]), (True, e["leaving_seen"])) if there or (e["kind"] != "visit" and not end)]
         return [m for m in (moment(e, end, clips, until) for end in ends) if m]
 
-    firsts = {a["id"]: m[0] for a in shown if a["useful"] is not False and (m := seen(by_id[a["entry_id"]]))}
+    helps = [j for j in shown if any(saved[i]["useful"] is not False for i in j["alerts"])]  # not useful only when all of it is
+    firsts = {i: m[0] for j in helps for i in j["alerts"] if (m := seen(by_id[saved[i]["entry_id"]]))}
+    kinds: dict[tuple, list] = {}
+    for j in helps:
+        if there := [i for i in j["alerts"] if i in firsts]:
+            kinds.setdefault((j["rule"], j["name"]), []).append(there)
+    queues = [spread(k) for k in kinds.values()]
     picked: dict[tuple, dict] = {}
     full = False
 
@@ -121,10 +140,9 @@ def film(entries: list[dict], alerts: list[dict], clips: dict, until: float | No
 
     for m in spread(sorted((m for e in rows if e["kind"] == "visit" for m in seen(e)), key=lambda m: m["at"])):
         add(m)
-    for group in groups_of([a for a in shown if a["id"] in firsts]):
-        if not any((firsts[a["id"]]["entry"], firsts[a["id"]]["end"]) in picked for a in group):
-            best = min(group, key=lambda a: firsts[a["id"]]["end"])  # one that was seen arriving, if any was
-            add(firsts[best["id"]])
+    for one in (q[n] for n in range(max(map(len, queues), default=0)) for q in queues if n < len(q)):  # the kinds take turns
+        if not any((firsts[i]["entry"], firsts[i]["end"]) in picked for i in one):  # else: one that may help, seen arriving if any was
+            add(firsts[min(one, key=lambda i: (saved[i]["useful"] is False, firsts[i]["end"]))])
     for e in sorted((e for e in rows if e["kind"] == "stay" and e["end_s"] is not None), key=lambda e: e["start_s"] - e["end_s"]):
         if e["end_s"] - e["start_s"] >= STOP_S:
             for m in seen(e):

@@ -400,7 +400,8 @@ class Store:
         new = [{"camera": camera, "like": like, "alike": alike, "who": who, "at": _now()}] if on else []
         self.set_setting("muted", rest + new)
 
-    def click(self, alert_id: int, useful: bool, who: str) -> None:
+    def click(self, alert_ids: list[int], useful: bool, who: str) -> None:
+        """One answer for each of these saved alerts: all are written, or none."""
         with self.db:
-            self.db.execute("INSERT INTO clicks (alert_id, useful, who, at) VALUES (?, ?, ?, ?)",
-                            (alert_id, int(useful), who, _now()))
+            self.db.executemany("INSERT INTO clicks (alert_id, useful, who, at) VALUES (?, ?, ?, ?)",
+                                [(i, int(useful), who, _now()) for i in alert_ids])

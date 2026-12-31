@@ -136,7 +136,7 @@
   .near.a { outline:3px solid var(--alert); outline-offset:-3px; } .near.a::after { content:""; position:absolute; inset:0; border:3px solid var(--alert); border-radius:8px; }
   .chips { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(86px, 1fr)); gap:12px 8px; }
   .chip { display:block; width:100%; padding:0; border:0; border-radius:8px; background:none; font-size:14px; line-height:1.4; color:var(--ink-2); font-variant-numeric:tabular-nums; text-align:left; } .chip:hover .near img { transform:scale(1.06); }
-  .chip b { font-weight:500; color:var(--ink); } .chip .near { margin-bottom:2px; }
+  .chip b { font-weight:500; color:var(--ink); } .chip .near { margin-bottom:2px; } .chip .did { display:block; }
   .gate { padding:4px 20px 8px; border-radius:16px; background:var(--surface); box-shadow:var(--shade); }
   .gate > div { display:grid; grid-template-columns:72px minmax(0, 1fr) minmax(0, 1fr); gap:0 24px; padding:16px 0; } .gate > div + div { border-top:1px solid var(--rule); }
   .gate .ways { padding:12px 0; font-weight:600; } .gate .ways span { color:var(--ink-2); font-weight:400; margin-left:6px; }
@@ -148,7 +148,7 @@
   .acts { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
   .gone { opacity:.55; } .gone .what, .gone b { text-decoration:line-through; }
   .end { display:flex; flex-wrap:wrap; gap:4px 24px; margin-top:20px; }
-  .kind { padding:20px; border-radius:16px; background:var(--surface); box-shadow:var(--shade); } .kind + .kind { margin-top:16px; } .kind .top { display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center; margin-bottom:16px; } .kind h2 { margin:0; font-size:18px; line-height:1.35; } .kind .acts { margin-left:auto; } .kind .top > div:first-child { min-width:0; } .kind .quiet { margin-top:8px; } .kind .near.a, .kind .near.a::after { outline:0; border:0; }
+  .kind { padding:20px; border-radius:16px; background:var(--surface); box-shadow:var(--shade); } .kind + .kind { margin-top:16px; } .kind .top { display:flex; flex-wrap:wrap; gap:12px 24px; align-items:center; margin-bottom:16px; } .kind h2 { margin:0; font-size:18px; line-height:1.35; } .kind .acts { margin-left:auto; } .kind .top > div:first-child { min-width:0; } .kind .quiet { margin-top:8px; } .kind h3 { margin:16px 0 8px; font-size:14px; line-height:1.4; font-weight:600; color:var(--ink-2); } .kind .near.a, .kind .near.a::after { outline:0; border:0; }
 
   /* the report */
   table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
@@ -220,7 +220,7 @@
     nav { display:flex; flex-wrap:wrap; } nav button { width:auto; } nav svg { display:none !important; }
     main { padding:20px 16px 48px; } .card { grid-template-columns:1fr; } .card .photo { aspect-ratio:16/9; min-height:0; } .pick { grid-template-columns:1fr; }
     #answer.lead { font-size:22px; } .gate > div { grid-template-columns:1fr 1fr; gap:8px 16px; } .gate time { grid-column:1 / -1; } .gate .ways time { display:none; } .chips { grid-template-columns:repeat(auto-fill, minmax(80px, 1fr)); }
-    .stays button { grid-template-columns:88px minmax(0, 1fr); gap:12px; } .stays .track { grid-column:1 / -1; } .kind .acts { margin-left:0; }
+    .stays button { grid-template-columns:88px minmax(0, 1fr); gap:12px; } .stays .track { grid-column:1 / -1; } .kind .acts { margin-left:0; } #judge .more { flex-basis:100%; text-align:right; }
   }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.01s !important; animation-iteration-count:1 !important; transition:none !important; } }
   @media print {
@@ -402,10 +402,11 @@ const say = (text, warn, under) => { $("answer").textContent = text; $("answer")
 
 const sortOf = e => e.what === "person" ? "person" : e.sort || "vehicle";  // what it is, as far as SceneLog can tell
 const plural = w => ({ person:"people", bus:"buses" })[w] || `${w}s`;
+const nameOf = e => upper(e.colour ? `${e.colour} ${sortOf(e)}` : sortOf(e));  // "Red car"
 function title(e) {
-  const w = e.colour ? `${e.colour} ${sortOf(e)}` : sortOf(e), thing = w[0].toUpperCase() + w.slice(1);
+  const thing = nameOf(e);
   if (e.kind === "crossing") return `${thing} went ${e.word || e.direction}`;
-  if (e.arrival_seen === 0 && e.leaving_seen === 0) return `${thing} was here`;
+  if (e.arrival_seen === 0 && e.leaving_seen === 0) return `${thing} was there`;
   if (e.kind === "visit" && e.arrival_seen && e.leaving_seen) return `${thing} stayed ${long(e.end_s - e.start_s)}`;
   if (e.kind === "visit") return e.arrival_seen ? `${thing} arrived` : `${thing} left`;
   return `${thing} stopped for ${long(e.end_s - e.start_s)}`;
@@ -416,10 +417,10 @@ function details(e, exact, short) {
   const t = x => at(x, exact);
   if (e.kind === "crossing") return "";
   if (e.kind === "stay") return `Until ${t(e.end_s)}${data.live && e.end_s >= lastSeen() - 15 ? " so far" : ""}`;
-  const came = e.arrival_seen ? `Arrived ${t(e.start_s)}` : e.from_start ? "Already here when the video began" : `Arrival not seen (first noticed ${t(e.start_s)})`;
+  const came = e.arrival_seen ? `Arrived ${t(e.start_s)}` : e.from_start ? "Already there when the video began" : `Not seen arriving, first seen ${t(e.start_s)}`;
   const ends = data.covered.length && e.end_s >= lastSeen() - 15;
   const now = ends && data.live;
-  const went = now ? "still here" : e.end_s === null ? "leaving not written down" : e.leaving_seen ? `left ${t(e.end_s)}` : ends ? "still here when the video ended" : `leaving not seen (last noticed ${t(e.end_s)})`;
+  const went = now ? "still there" : e.end_s === null ? "leaving not written down" : e.leaving_seen ? `left ${t(e.end_s)}` : ends ? "still there when the video ended" : `not seen leaving, last seen ${t(e.end_s)}`;
   if (short && !whole(e) && !never(e)) return e.arrival_seen ? went[0].toUpperCase() + went.slice(1) : came;  // the title has said the other half
   return `${came} · ${went}`;
 }
@@ -457,19 +458,19 @@ let showGone = false, showStill = false, showShort = false;
 let order = [];  // the events on the page, for going from one clip to the next
 const byHand = e => e.by_person || e.corrected_by ? e.removed ? `Removed by ${by(e)}` : e.by_person ? `Added by ${by(e)}` : `Corrected by ${by(e)}${was(e)}` : "";
 const watchIt = (e, among) => { if (among) order = among.filter(x => x.picture); play(e, onlyLeft(e)); if (!e.picture) mend(true); };
-function chip(e, among, mixed) {  // one close-up, with its time
+function chip(e, among) {  // one close-up, with its time and, at a gate, what it was and which way it went
   const li = el("li"), b = el("button", e.removed ? "chip gone" : "chip"), near = photo(e, onlyLeft(e), true), hand = byHand(e); b.type = "button";
   if (e.alerts.length) near.classList.add("a");
-  b.append(near, el("b", "", at(shownAt(e)))); if (mixed) b.append(` ${sortOf(e)}`); if (hand) b.append(el("span", "sr", hand), " ✎");
+  b.append(near, el("b", "", at(shownAt(e)))); if (hand) b.append(el("span", "sr", hand), " ✎"); if (e.kind === "crossing") b.append(el("span", "did", `${nameOf(e)}, ${e.word || e.direction}`));
   b.title = [title(e), at(shownAt(e), true), ...e.alerts.map(a => `Alert: ${a}`), hand].filter(Boolean).join(" · "); b.setAttribute("aria-label", `Play: ${b.title}`);
   b.onclick = () => watchIt(e, among); li.append(b); return li;
 }
-const chips = (list, among, mixed) => { const ol = el("ol", "chips"); ol.append(...list.map(e => chip(e, among || list, mixed))); return ol; };
+const chips = (list, among) => { const ol = el("ol", "chips"); ol.append(...list.map(e => chip(e, among || list))); return ol; };
 // ---- the day in a sentence ----
 const one = (list, n) => { const w = new Set(list.map(sortOf)), s = w.size === 1 ? [...w][0] : "vehicle", c = $("colour").value, of = COLOUR(c) && list.length && list.every(e => e.colour === c) ? `${c} ` : ""; return many(n, of + s, of + plural(s)); };  // all buses: "2 buses"; only red ones shown: "2 red buses"
 const things = (list, n = list.length) => { const p = list.filter(e => e.what === "person").length; return p === 0 ? one(list, n) : p === list.length ? many(n, "person", "people") : many(n, "vehicle or person", "vehicles and people"); };
 const whole = e => e.kind === "stay" || !!(e.arrival_seen && e.leaving_seen);  // both ends were seen, so its length is known
-const never = e => e.kind === "visit" && !e.arrival_seen && !e.leaving_seen;  // there all along
+const never = e => e.kind === "visit" && !e.arrival_seen && !e.leaving_seen;  // not seen coming or going
 const length = e => (e.end_s ?? e.start_s) - e.start_s;
 const COLOUR = c => c && c !== "?";  // "?" stands for the vehicles whose colour is not clear
 const upper = w => w[0].toUpperCase() + w.slice(1), or = l => l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} or ${l[l.length - 1]}`;
@@ -516,13 +517,13 @@ function ways(all, did) {  // only the coming, or only the going
   const cross = all.filter(e => e.kind === "crossing"), rest = all.filter(e => e.kind !== "crossing"), on = did || $("did").value;
   return [cross.length && `${things(cross)} went ${cross[0].word || on}.`, rest.length && `${things(rest)} ${on === "in" ? "arrived" : "left"}.`].filter(Boolean).join(" ");
 }
-function gate(rows, mixed) {  // a gate: in on the left, out on the right, time going down
+function gate(rows) {  // a gate: in on the left, out on the right, time going down
   const box = el("div", "gate"), row = (time, ...cells) => { const d = el("div"); d.append(el("time", "", time), ...cells); box.append(d); return d; }, ways = { in:rows.filter(e => e.direction === "in"), out:rows.filter(e => e.direction !== "in") };
   const head = k => { const d = el("div", "", { in:"In", out:"Out" }[k]); const w = ways[k][0]?.word; if (w && w !== k) d.textContent = w[0].toUpperCase() + w.slice(1); d.append(el("span", "", ways[k].length)); return d; };
   row("", head("in"), head("out")).className = "ways";
   const a = Math.min(...data.covered.map(c => c[0])), b = Math.max(...data.covered.map(c => c[1])), one = b - a > 9000 ? 3600 : 600, slots = new Map();
   for (const e of rows) { const k = Math.floor(e.start_s / one); if (!slots.has(k)) slots.set(k, []); slots.get(k).push(e); }
-  const cell = list => { const d = el("div"); d.append(list.length ? chips(list, rows, mixed) : el("span", "nil", "–")); return d; };
+  const cell = list => { const d = el("div"); d.append(list.length ? chips(list, rows) : el("span", "nil", "–")); return d; };
   for (const [k, list] of slots) row(one === 3600 ? hourOf(k) : at(k * one), cell(list.filter(e => e.direction === "in")), cell(list.filter(e => e.direction !== "in")));
   return box;
 }
@@ -536,10 +537,26 @@ function stays(rows) {  // a place where things stop: one line each, with a bar 
   }
   return ol;
 }
-const spread = list => { const a = at(shownAt(list[0])), b = at(shownAt(list[list.length - 1])); return a === b ? a : `${a} to ${b}`; };
+const spread = t => { const a = at(Math.min(...t)), b = at(Math.max(...t)); return a === b ? a : `${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a} to ${b}`; };  // seconds of the day -> "3:52 to 3:56 pm"
+// ---- alerts as they are shown: repeated ones joined into one (chosen in scenelog/moments.py) ----
+function joinUp(d) {  // each joined alert gets its saved alerts, and each of those its line
+  const saved = new Map(d.alerts.map(a => [a.id, a])), lines = new Map(d.entries.map(e => [e.id, e]));
+  for (const a of d.alerts) a.e = lines.get(a.entry_id);
+  for (const j of d.joined) j.alerts = j.alerts.map(i => saved.get(i));
+  return d;
+}
+const nameIs = j => j.alerts[0].name, linesOf = list => list.flatMap(j => j.alerts.map(a => a.e));
+const answerTo = j => j.alerts.every(a => a.useful === j.alerts[0].useful) ? j.alerts[0].useful : null;  // one that joined later has no answer, and then the whole has none
+const rang = list => spread(list.flatMap(j => j.alerts.map(a => a.s)));  // when they went off, which is later than when a vehicle that stayed too long came
+const often = j => j.from_start ? things(linesOf([j])) : j.alerts.length === 1 ? "Once" : `${j.alerts.length} times`;
+function byKind(list) { const kinds = new Map(); for (const j of list) { const k = `${nameIs(j)}|${j.hidden}`; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(j); } return [...kinds.values()]; }
+async function answer(list, v, draw) {  // one answer for every saved alert of these; when it cannot be saved, everything is as before
+  const all = list.flatMap(j => j.alerts).filter(a => a.useful !== v), before = all.map(a => a.useful); if (!all.length) return;
+  for (const a of all) a.useful = v; draw();
+  try { await ask("/api/click", { alerts:all.map(a => a.id), useful:v }); } catch (x) { all.forEach((a, i) => { a.useful = before[i]; }); draw(); return x.message; }
+}
 function picks(rows) {  // what stands out: one picture for each kind of alert, and the longest stay
-  const kinds = new Map(), out = []; for (const e of rows) for (const a of e.alerts) { if (!kinds.has(a)) kinds.set(a, []); kinds.get(a).push(e); }
-  for (const [name, list] of kinds) out.push([name, `${list.length === 1 ? "Once" : `${list.length} times`}, ${spread(list)}`, list.reduce((a, b) => (whole(b) - whole(a) || length(b) - length(a)) > 0 ? b : a), list]);
+  const out = []; for (const kind of byKind(data.joined.filter(j => !j.hidden))) { const list = linesOf(kind); out.push([nameIs(kind[0]), `${many(kind.length, "alert")}, ${rang(kind)}`, list.reduce((a, b) => (whole(b) - whole(a) || length(b) - length(a)) > 0 ? b : a), list]); }
   const top = rows.filter(e => e.kind !== "crossing" && !never(e) && length(e) >= 60).sort((a, b) => length(b) - length(a))[0];
   if (top && !top.alerts.length) out.push([`Longest stay, ${whole(top) ? "" : "at least "}${long(length(top))}`, details(top), top, [top]]);
   if (!out.length) return null;
@@ -629,7 +646,7 @@ function diary() {
     }
     if (!e) return `${none}${when}.`; if (!pick) return `${things(now)} ${now.length === 1 ? "was" : "were"} there for ${lasted(stay).words}${when}.`;
     if (now.length > 1) return by ? `The ${which} stays${when}: ${things(now)}.` : `The ${which} ${things(now)}${held}${when}.`;
-    return `The ${which} ${by ? `stay${kind || paint ? ` by a ${noun}` : ""}${when}` : `${noun}${held}${when}`}: ${at(cameOrWent(e, did))}${e.kind === "crossing" ? "" : `, ${never(e) ? "there all along, " : ""}${whole(e) ? "" : "at least "}${long(length(e))}`}.`;
+    return `The ${which} ${by ? `stay${kind || paint ? ` by a ${noun}` : ""}${when}` : `${noun}${held}${when}`}: ${at(cameOrWent(e, did))}${e.kind === "crossing" ? "" : `, ${never(e) ? "not seen coming or going, " : ""}${whole(e) ? "" : "at least "}${long(length(e))}`}.`;
   };
   if (lo !== null && hi < lo) say("The second time is before the first one.", true);
   else if (lo === null) {
@@ -642,7 +659,7 @@ function diary() {
     const parts = [count(rows.filter(e => e.kind === "crossing" && e.direction === "in"), "went in"),
       count(rows.filter(e => e.kind === "crossing" && e.direction !== "in"), "went out"),
       count(rows.filter(e => e.kind === "stay"), "stopped"), count(came, "arrived"), count(went, "left"),
-      count(visits.filter(e => !came.includes(e) && !went.includes(e)), "parked there, not seen arriving or leaving then")];
+      count(visits.filter(e => !came.includes(e) && !went.includes(e)), "parked there, not seen coming or going then")];
     let text = stay || pick ? special() : rows.length ? `${only ? things(rows) : "Yes,"}${when}: ${parts.filter(Boolean).join(", ")}.` : `${only ? none : "SceneLog saw nothing"}${when}.`;
     const g = ar !== null || (f !== null && t !== null) ? unwatched(lo, hi) : [];
     if (g.length) text += ` Not watched: ${g.join(", ")}.`;
@@ -651,15 +668,15 @@ function diary() {
   }
   const pale = hue.length && !oneOf(paint, "?") ? like.filter(e => !e.removed && colourOf(e) === "?" && inTime(e)).length : 0;  // may be the one looked for
   daily(lo, hi, ar, all); $("top").replaceChildren(...(lo === null ? [] : [button("Show the whole day", () => { $("span").value = ""; spanned(); })]));
-  order = rows.filter(e => e.picture); const box = $("list"), out = lo === null && !only && rows.length > 3 ? picks(data.entries.filter(e => !e.removed).sort((a, b) => shownAt(a) - shownAt(b))) : null, mixed = new Set(rows.map(sortOf)).size > 1; box.replaceChildren();
+  order = rows.filter(e => e.picture); const box = $("list"), out = lo === null && !only && rows.length > 3 ? picks(data.entries.filter(e => !e.removed).sort((a, b) => shownAt(a) - shownAt(b))) : null; box.replaceChildren();
   if (out) box.append(el("h2", "part-name", "Worth a look"), out);
   const names = [...new Set([...data.places.map(p => p.name), ...rows.map(e => e.place)])].filter(n => rows.some(e => e.place === n));
-  for (const n of names) { const mine = rows.filter(e => e.place === n), cross = mine.filter(e => e.kind === "crossing"), rest = mine.filter(e => e.kind !== "crossing"); if (names.length > 1 || out) box.append(el("h2", "part-name", names.length > 1 ? n[0].toUpperCase() + n.slice(1) : "The whole diary")); if (cross.length) box.append(gate(cross, mixed)); if (rest.length) box.append(stays(rest)); }
+  for (const n of names) { const mine = rows.filter(e => e.place === n), cross = mine.filter(e => e.kind === "crossing"), rest = mine.filter(e => e.kind !== "crossing"); if (names.length > 1 || out) box.append(el("h2", "part-name", names.length > 1 ? n[0].toUpperCase() + n.slice(1) : "The whole diary")); if (cross.length) box.append(gate(cross)); if (rest.length) box.append(stays(rest)); }
   if (!data.entries.length && !data.live) $("list").append(el("p", "empty", `SceneLog saw nothing in the place you drew.${me.manager ? " If that is wrong, go to Home and press Change the drawing." : ""}`));
   const top = el("div", "watch"); if (!span && !only) top.append(...theDay()); if (data.live) top.append(button("Show the latest", async () => { const y = window.scrollY; await load(); window.scrollTo(0, y); })); if (top.children.length) $("list").prepend(top);
   const end = el("div", "end");
   if (pale) end.append(button(`Show ${pale} more whose colour is not clear`, () => { asked.colour = `${paint}|?`; $("colour").add(new Option("", asked.colour)); $("colour").value = asked.colour; diary(); }, "quiet"));
-  if (fold) end.append(button(showStill ? "Leave out what never moved" : `Show the ${still.length} that never moved`, () => { showStill = !showStill; diary(); }, "quiet"));
+  if (fold) end.append(button(showStill ? "Leave out those not seen coming or going" : `Show ${still.length} not seen coming or going`, () => { showStill = !showStill; diary(); }, "quiet"));
   if (quick) end.append(button(showShort ? "Leave out the short stops" : `Show ${brief.length} stops shorter than 30 seconds`, () => { showShort = !showShort; diary(); }, "quiet"));
   end.append(button("Add something SceneLog missed", addLine, "quiet"));
   if (gone) end.append(button(showGone ? "Hide what was removed" : `Show ${gone} removed`, () => { showGone = !showGone; diary(); }, "quiet"));
@@ -671,27 +688,31 @@ function theDay() {  // the button that plays the day, or why there is none
   const b = button(`Watch the day${data.live ? " so far" : ""}: ${many(n, "clip")}, ${long(data.film.seconds)}`, watchDay, "main"); b.prepend(icon("M8 5v14l11-7z")); return [b];
 }
 let showHidden = false;
+function rowsOf(kind) {  // what is written above the pictures of one kind: a row for each joined alert, and one for all that went off only once
+  const once = kind.filter(j => j.alerts.length === 1 && !j.from_start), rest = kind.filter(j => !once.includes(j)), row = (words, list) => ({ words, lines:linesOf(list) });
+  if (!rest.length) return [row("", once)];  // nothing was joined, so nothing needs saying
+  const rows = rest.map(j => row(j.from_start ? `${often(j)}, already there when the video began` : `Went off ${often(j)}, ${rang([j])}`, [j]));
+  if (once.length) rows.push(row(once.length === 1 ? `Went off once, ${rang(once)}` : `${once.length} other alerts, once each`, once));
+  return rows;
+}
 function alerts() {
   if (!data) return;
-  const byId = new Map(data.entries.map(e => [e.id, e])); daily();
-  const hidden = data.alerts.filter(a => a.hidden).length, rows = data.alerts.filter(a => showHidden || !a.hidden);
+  daily();
+  const hidden = data.joined.filter(j => j.hidden).length, rows = data.joined.filter(j => showHidden || !j.hidden);
   if (!data.alerts.length) { say("No alerts on this day."); $("list").replaceChildren(el("p", "empty", "You choose what to be alerted about when you add a video, such as a vehicle at the gate at night or one that stays too long.")); return; }
-  const open = data.alerts.filter(a => !a.hidden); say(open.length ? `${many(open.length, "alert")}, of ${many(new Set(open.map(a => a.name)).size, "kind")}.` : "Every alert on this day is hidden.", false, "Tell SceneLog which kinds help you. The ones that do not can be hidden.");
-  const kinds = new Map(); for (const a of rows) { const k = `${a.name}|${a.hidden}`; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(a); }
-  $("list").replaceChildren(...[...kinds.values()].map(list => {  // one box for each kind, however often it went off
-    const box = el("section", "kind"), top = el("div", "top"), words = el("div"), acts = el("div", "acts"), more = el("div"), name = list[0].name, off = list[0].hidden, mine = [...new Set(list.map(a => byId.get(a.entry_id)).filter(Boolean))];
-    words.append(el("h2", "", name), el("div", "more", `${list.length === 1 ? "Once" : `${list.length} times`}, ${spread(mine)}${off ? ". Hidden" : ""}`)); acts.setAttribute("role", "group"); acts.setAttribute("aria-label", `Are “${name}” alerts useful?`);
+  const open = data.joined.filter(j => !j.hidden); say(open.length ? `${many(open.length, "alert")}, of ${many(new Set(open.map(nameIs)).size, "kind")}.` : "Every alert on this day is hidden.", false, "Tell SceneLog which kinds help you. The ones that do not can be hidden.");
+  $("list").replaceChildren(...byKind(rows).map(kind => {  // one box for each kind, however often it went off
+    const box = el("section", "kind"), top = el("div", "top"), words = el("div"), acts = el("div", "acts"), more = el("div"), name = nameIs(kind[0]), off = kind[0].hidden, list = kind.flatMap(j => j.alerts);
+    const parts = rowsOf(kind), mine = parts.flatMap(p => p.lines);
+    words.append(el("h2", "", name), el("div", "more", `${many(kind.length, "alert")}${parts[0].words ? "" : `, went off ${rang(kind)}`}${off ? ". Hidden" : ""}`)); acts.setAttribute("role", "group"); acts.setAttribute("aria-label", `Are “${name}” alerts useful?`);
     const mute = on => async () => { try { const done = new Set(); for (const a of list) if (!done.has(a.like)) { done.add(a.like); await ask("/api/mute", { alert:a.id, hide:on }); } } catch (x) { return say(x.message, true); } await load(); };
     const draw = () => {
       for (const [n, v] of [[0, true], [1, false]]) acts.children[n].setAttribute("aria-pressed", String(list.every(a => a.useful === v)));
       more.replaceChildren(); if (me.manager && (off || list.every(a => a.useful === false))) more.append(button(off ? "Show these again" : `Hide “${name}” alerts from now on`, mute(!off), "quiet"));  // hiding is a manager's own choice, never done by itself
     };
-    for (const [word, v] of [["Useful", true], ["Not useful", false]]) acts.append(button(word, async () => {
-      const before = list.map(a => a.useful); for (const a of list) a.useful = v; draw();
-      try { for (const [i, a] of list.entries()) if (before[i] !== v) { await ask("/api/click", { alert:a.id, useful:v }); before[i] = v; } } catch (x) { list.forEach((a, i) => { a.useful = before[i]; }); draw(); say(x.message, true); }
-    }));
-    draw(); top.append(words, acts); box.append(top, chips(mine), more);
-    box.addEventListener("click", ev => { if (ev.target.closest(".chip")) { judged = new Map(list.map(a => [a.entry_id, a])); again = draw; judging(); } }); return box;
+    for (const [word, v] of [["Useful", true], ["Not useful", false]]) acts.append(button(word, async () => { const wrong = await answer(kind, v, draw); if (wrong) say(wrong, true); }));
+    draw(); top.append(words, acts); box.append(top); for (const p of parts) { if (p.words) box.append(el("h3", "", p.words)); box.append(chips(p.lines, mine)); } box.append(more);
+    box.addEventListener("click", ev => { if (ev.target.closest(".chip")) { judged = new Map(kind.flatMap(j => j.alerts.map(a => [a.entry_id, j]))); again = draw; judging(); } }); return box;
   }));
   if (hidden) { const end = el("div", "end"); end.append(button(showHidden ? "Leave out hidden alerts" : `Show ${many(hidden, "hidden alert")}`, () => { showHidden = !showHidden; alerts(); }, "quiet")); $("list").append(end); }
 }
@@ -717,7 +738,7 @@ function report() {
   const csv = el("a", "plain", "Save as spreadsheet");
   csv.href = `/api/day.csv?camera=${encodeURIComponent(data.camera)}&date=${encodeURIComponent(data.date)}`; csv.setAttribute("download", ""); $("top").replaceChildren(csv, button("Print or save as PDF", () => printPage(), "main"));
   const lines = data.places.filter(p => p.type === "line"), areas = data.places.filter(p => p.type === "area");
-  const came = rows.filter(e => e.kind !== "crossing" && (e.kind === "stay" || e.arrival_seen)), stayed = rows.filter(e => e.kind !== "crossing" && whole(e)).map(e => e.end_s - e.start_s).sort((a, b) => a - b), rang = data.alerts.filter(a => !a.hidden).length;
+  const came = rows.filter(e => e.kind !== "crossing" && (e.kind === "stay" || e.arrival_seen)), stayed = rows.filter(e => e.kind !== "crossing" && whole(e)).map(e => e.end_s - e.start_s).sort((a, b) => a - b), rang = data.joined.filter(j => !j.hidden).length;
   const figures = el("div", "figures"), figure = (n, word) => { const d = el("div", "figure"); d.append(el("b", "", n), el("span", "", word)); figures.append(d); };
   if (lines.length) { figure(rows.filter(e => e.direction === "in").length, "went in"); figure(rows.filter(e => e.direction === "out").length, "went out"); }
   if (areas.length) { figure(came.length, "arrived or stopped"); figure(stayed.length ? long(stayed[Math.floor((stayed.length - 1) / 2)]) : "–", "typical stay"); }
@@ -734,9 +755,9 @@ function report() {
   const waits = stays.filter(e => e.arrival_seen !== 0 || e.leaving_seen !== 0).sort((a, b) => (b.end_s - b.start_s) - (a.end_s - a.start_s)).slice(0, 5);
   if (waits.length || still) box.append(el("h3", "", "Longest stays"));
   if (waits.length) box.append(table(["Place", "From", "Until", "Stayed"], waits.map(e => [e.place, e.arrival_seen === 0 ? `before ${at(e.start_s, true)}` : at(e.start_s, true), e.leaving_seen === 0 ? `after ${at(e.end_s, true)}` : at(e.end_s, true), `${whole(e) ? "" : "at least "}${long(e.end_s - e.start_s)}`]), [3]));
-  if (still) box.append(el("p", "note", `${still} ${waits.length ? "more " : ""}${still === 1 ? "was" : "were"} there and never seen moving, such as a parked vehicle.`));
-  const shown = data.alerts.filter(a => !a.hidden), hid = data.alerts.length - shown.length;
-  if (data.alerts.length) { const n = {}; for (const a of shown) (n[a.name] ||= []).push(a); box.append(el("h3", "", "Alerts"), table(["Alert", "Times", "Marked useful", "Marked not useful"], Object.entries(n).map(([k, v]) => [k, v.length, v.filter(a => a.useful === true).length, v.filter(a => a.useful === false).length]), [1, 2, 3])); if (hid) box.append(el("p", "note", `${many(hid, "alert")} of a kind that was hidden ${hid === 1 ? "is" : "are"} not counted here.`)); }
+  if (still) box.append(el("p", "note", `${still} ${waits.length ? "more " : ""}${still === 1 ? "was" : "were"} there and not seen coming or going.`));
+  const shown = data.joined.filter(j => !j.hidden), hid = data.joined.length - shown.length;
+  if (data.joined.length) { box.append(el("h3", "", "Alerts"), table(["Kind", "Alerts", "Marked useful", "Marked not useful"], byKind(shown).map(k => [nameIs(k[0]), k.length, k.filter(j => answerTo(j) === true).length, k.filter(j => answerTo(j) === false).length]), [1, 2, 3])); if (hid) box.append(el("p", "note", `${many(hid, "alert")} of a kind that was hidden ${hid === 1 ? "is" : "are"} not counted here.`)); }
   const gaps = unwatched(Math.min(...data.covered.map(c => c[0])), Math.max(...data.covered.map(c => c[1]))), fixed = data.entries.filter(e => e.corrected_by || e.by_person).length;
   box.append(el("h3", "", "How far to trust this"));
   box.append(el("p", "note", `The video covers ${spans().join(" and ")}. ${gaps.length ? `Not watched in between: ${gaps.join(", ")}.` : "There are no gaps in between."} ${fixed ? `${many(fixed, "event")} corrected, added or removed by a person.` : "No event has been checked by a person yet."}`));
@@ -761,7 +782,7 @@ async function home() {
     const open = async date => { $("camera").replaceChildren(...cams.filter(c => c.days.length).map(c => new Option(c.name, c.name))); $("camera").value = c.name; fillDays(date); data = null; tab = "diary"; show(); };
     if (c.picture) { const i = el("img"); i.alt = ""; i.onerror = blank; i.src = `/media/${c.picture}/start.jpg?home=${c.days.length}`; face.append(i); } else blank();
     if (c.days.length) { face.type = "button"; face.setAttribute("aria-label", `Open the diary of ${c.name}`); face.onclick = () => open(newestDay(c)); }
-    const head = el("div"), day = c.newest, rang = day ? day.entries.reduce((n, e) => n + e.alert, 0) : 0;
+    const head = el("div"), day = c.newest, rang = day ? day.alerts : 0;
     head.append(el("h2", "", c.name), el("p", "sum", day ? sums(day.entries) : `Watches ${c.places.map(p => p.name).join(" and ")}`)); if (day) head.append(el("p", "more", `${nice(day.date)}${c.days.length > 1 ? `, the newest of ${many(c.days.length, "day")}` : ""}`));
     if (rang) head.lastChild.append(el("span", "key"), many(rang, "alert"));
     body.append(head); if (day?.covered.length) body.append(strip(day.covered, day.entries));
@@ -913,7 +934,7 @@ async function load() {  // the last camera or day picked wins, and nothing of t
   $("list").replaceChildren(); $("strip").replaceChildren(); stepper(); say("Opening…");
   try {
     const got = await ask(`/api/day?camera=${encodeURIComponent($("camera").value)}&date=${encodeURIComponent($("date").value)}`);
-    if (mine === turn) { data = got; if (READS.includes(tab)) show(); if (watch && tab === "diary") watchDay(); }
+    if (mine === turn) { data = joinUp(got); if (READS.includes(tab)) show(); if (watch && tab === "diary") watchDay(); }
   } catch (e) { if (mine === turn) say(e.message, true); }
 }
 
@@ -1232,12 +1253,13 @@ function doorway(first) {
 let current = null, moment = 0, judged = new Map(), again = () => {};
 const clipOf = (e, end) => `/media/${e.id}/${end ? "end" : "start"}.mp4?v=${named(e)}`;
 function judging() {  // a clip opened from the alerts, or shown for one, can be answered by itself
-  const one = tab === "alerts" && current ? judged.get(current.id) : null, list = film ? (film.clips[film.at]?.moments || []).flatMap(m => m.alerts.map(a => [a, m])) : one ? [[one]] : [];
-  $("judge").hidden = !list.length; $("judge").replaceChildren(...list.map(([a, m]) => {  // more than one: each pair of buttons says which alert it is about
-    const twice = list.filter(x => x[0].name === a.name).length > 1, name = a.name + (twice ? `, ${at(m.end ? m.e.end_s : m.e.start_s, true)}` : ""), box = el("span", "acts"), two = [button("Useful"), button("Not useful")];
-    box.setAttribute("role", "group"); box.setAttribute("aria-label", `Was this alert useful? ${name}`); if (list.length > 1) box.append(el("span", "more", name)); box.append(...two);
-    const mark = () => two.forEach((b, i) => b.setAttribute("aria-pressed", String(a.useful === !i))); mark();
-    two.forEach((b, i) => { b.onclick = async () => { const before = a.useful, redo = film ? () => {} : again; if (film) film.answered = true; a.useful = !i; mark(); redo(); try { await ask("/api/click", { alert:a.id, useful:!i }); } catch (x) { a.useful = before; mark(); redo(); $("cap").textContent = x.message; } }; });
+  const one = tab === "alerts" && current ? judged.get(current.id) : null, mine = film ? (film.clips[film.at]?.moments || []).flatMap(m => m.alerts.map(a => [data.joined.find(j => j.alerts.includes(a)), m])) : one ? [[one]] : [];
+  const list = mine.filter(([j], i) => mine.findIndex(x => x[0] === j) === i);  // two moments of one joined alert: one answer
+  $("judge").hidden = !list.length; $("judge").replaceChildren(...list.map(([j, m]) => {  // more than one: each pair of buttons says which alert it is about
+    const twice = list.filter(x => nameIs(x[0]) === nameIs(j)).length > 1, all = j.alerts.length > 1, name = nameIs(j) + (all ? `, ${j.from_start ? "all " : ""}${often(j)}` : "") + (twice ? `, ${at(m.end ? m.e.end_s : m.e.start_s, true)}` : ""), box = el("span", "acts"), two = [button("Useful"), button("Not useful")];
+    box.setAttribute("role", "group"); box.setAttribute("aria-label", `Was this alert useful? ${name}`); if (list.length > 1 || all) box.append(el("span", "more", name)); box.append(...two);
+    const mark = () => two.forEach((b, i) => b.setAttribute("aria-pressed", String(answerTo(j) === !i))); mark();
+    two.forEach((b, i) => { b.onclick = async () => { const redo = film ? () => {} : again; if (film) film.answered = true; const wrong = await answer([j], !i, () => { mark(); redo(); }); if (wrong) $("cap").textContent = wrong; }; });
     return box;
   }));
 }
@@ -1305,10 +1327,11 @@ function ending() {  // what was seen, and what was not
   const cross = data.entries.filter(e => !e.removed && e.kind === "crossing"), still = data.entries.filter(e => !e.removed && never(e)), noun = n => things(cross, n).replace(/^\d+ /, "");
   const of = (n, all, one, more) => n === all ? all === 1 ? `the only ${one}` : `all ${all} ${more}` : all === 1 ? `0 of 1 ${one}` : `${n || "none"} of the ${all} ${more}`;
   const parts = [c.moves && of(ones("visit"), c.moves, "coming or going", "comings and goings"), c.crossings && of(ones("crossing"), c.crossings, `${noun(1)} going in or out`, `${noun(c.crossings)} going in or out`), c.stops && of(ones("stay"), c.stops, "stop", "stops")].filter(Boolean);
-  const more = c.alerts - got.flatMap(m => m.alerts).length, gone = film.missing.size, gaps = unwatched(Math.min(...data.covered.map(x => x[0])), Math.max(...data.covered.map(x => x[1])));
+  const played = new Set(got.flatMap(m => m.alerts)), rang = data.joined.filter(j => !j.hidden), heard = rang.filter(j => j.alerts.some(a => played.has(a))), more = rang.length - heard.length, rest = heard.flatMap(j => j.alerts).filter(a => !played.has(a)).length, gone = film.missing.size, gaps = unwatched(Math.min(...data.covered.map(x => x[0])), Math.max(...data.covered.map(x => x[1])));
   const said = [parts.length && `You saw ${and(parts)} ${c.by_hand ? "in the diary" : "that SceneLog wrote down"}${data.live ? " so far" : ""}.`,
-    c.still && `${things(still, c.still)} ${c.still === 1 ? "was" : "were"} there ${c.all_along ? `all along${data.live ? " so far" : ""}` : "without being seen coming or going"}.`,
-    more > 0 && `${more} ${more < c.alerts ? "more " : ""}${more === 1 ? "alert is" : "alerts are"} in the diary.`,
+    c.still && `${things(still, c.still)} ${c.still === 1 ? "was" : "were"} there ${c.all_along ? `the whole time${data.live ? " so far" : ""}` : "and not seen coming or going"}.`,
+    more > 0 && `${more} ${heard.length ? "more " : ""}${more === 1 ? "alert is" : "alerts are"} in the diary.`,
+    rest > 0 && `The ${heard.length === 1 ? "alert" : "alerts"} you saw went off ${many(rest, "more time")}.`,
     gone && `${many(gone, "clip")} could not be shown.`,
     gaps.length && `Not watched: ${gaps.slice(0, 3).join(", ")}${gaps.length > 3 ? `, and ${many(gaps.length - 3, "more time", "more times")}` : ""}.`,
     `SceneLog can miss some, so no clip does not mean that nothing happened.${data.film.missed ? ` ${CHECKED}` : ""}`].filter(Boolean);

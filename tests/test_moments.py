@@ -1,21 +1,21 @@
 import pytest
 
-from scenelog.moments import MOST_S, film, groups_of, span_of, spread
+from scenelog.moments import MOST_S, film, joined, span_of, spread
 
 FILE = {"start_s": 0.0, "end_s": 36000.0}
 
 
 def line(i, kind, start, end=None, came=None, left=None, **more):
     return {"id": i, "kind": kind, "start_s": float(start), "end_s": None if end is None else float(end), "arrival_seen": came, "leaving_seen": left,
-            "removed": False, "all_day": False, "by_person": False, "corrected_by": None, **more}
+            "removed": False, "all_day": False, "by_person": False, "corrected_by": None, "from_start": False, "recording_id": 1, **more}
 
 
 def visit(i, start, end, came=True, left=True, **more):
     return line(i, "visit", start, end, came, left, **more)
 
 
-def alert(i, entry, s, rule="busy", useful=None, hidden=False):
-    return {"id": i, "entry_id": entry, "rule": rule, "s": float(s), "useful": useful, "hidden": hidden}
+def alert(i, entry, s, rule="busy", useful=None, hidden=False, name=None):
+    return {"id": i, "entry_id": entry, "rule": rule, "name": name or rule, "s": float(s), "useful": useful, "hidden": hidden}
 
 
 def show(entries, alerts=(), file=FILE, without=(), until=None):
@@ -63,15 +63,63 @@ def test_an_alert_that_does_not_help_is_no_reason(off):
     assert shown(f) == [(2, "came")] and rung(f) == {2: []}  # the coming itself still is one
 
 
-def test_one_clip_for_each_burst_of_one_kind_of_alert():
-    rows = [line(i, "crossing", s) for i, s in enumerate((100, 390, 680, 1000))]  # each gap but the last is under 5 minutes
+def test_one_clip_for_each_joined_alert():
+    rows = [line(i, "crossing", s) for i, s in enumerate((100, 390, 680, 900))]  # each is less than 5 minutes after the one before
     f = show(rows, [alert(i, i, e["start_s"]) for i, e in enumerate(rows)])
-    assert shown(f) == [(0, "came"), (3, "came")]
+    assert shown(f) == [(0, "came"), (2, "came")] and f["counts"]["alerts"] == 2
+
+
+def groups(alerts, entries):
+    return [j["alerts"] for j in joined(alerts, entries)]
+
+
+def test_alerts_join_within_five_minutes_of_the_first_one():
+    rows = [line(i, "crossing", 0) for i in range(6)]
+    assert groups([alert(1, 1, 1000), alert(2, 2, 1300)], rows) == [[1, 2]]
+    assert groups([alert(1, 1, 1000), alert(2, 2, 1301)], rows) == [[1], [2]]
+    every4 = [alert(i, i, 1000 + 240 * i) for i in range(6)]
+    assert groups(every4, rows) == [[0, 1], [2, 3], [4, 5]]  # a car every 4 minutes is not one alert until morning
+    assert groups([alert(1, 1, 1000), alert(2, 1, 1000, "late")], rows) == [[1], [2]]  # another rule is another alert
+
+
+def test_vehicles_that_were_already_there_are_one_alert_of_their_own():
+    there = [visit(i, 5, 9000, came=False, left=False, from_start=True) for i in (1, 2, 3)]
+    later, arrived = visit(4, 730, 9000, came=False, left=False), visit(5, 200, 9000, left=False)
+    got = joined([alert(1, 1, 1805), alert(2, 2, 1805), alert(3, 3, 2300), alert(4, 4, 1806), alert(5, 5, 2107)], [*there, later, arrived])
+    assert [(j["alerts"], j["from_start"], j["id"]) for j in got] == [([1, 2, 3], True, 1), ([4], False, 4), ([5], False, 5)]
+    second = visit(9, 20000, 21000, came=False, left=False, from_start=True, recording_id=2)  # it may have come between the two videos
+    assert groups([alert(1, 1, 1805), alert(9, 9, 21800)], [*there, second]) == [[1], [9]]
+
+
+def test_hidden_and_shown_alerts_are_never_joined():
+    rows = [line(i, "crossing", 100) for i in (1, 2, 3)]
+    got = joined([alert(1, 1, 100), alert(2, 2, 110, hidden=True), alert(3, 3, 120)], rows)
+    assert [(j["alerts"], j["hidden"]) for j in got] == [([1, 3], False), ([2], True)]
+
+
+def test_one_rule_that_came_to_mean_another_place_is_not_joined():
+    lines = [line(1, "crossing", 100), line(2, "crossing", 200, recording_id=2)]
+    alerts = [alert(1, 1, 100, "hours_1", name="Gate used at night"), alert(2, 2, 200, "hours_1", name="Back door used at night")]
+    assert groups(alerts, lines) == [[1], [2]]
+
+
+def test_a_removed_line_is_taken_out_before_joining():
+    rows = [line(1, "crossing", 100), line(2, "crossing", 390), line(3, "crossing", 450)]
+    rang = [alert(1, 1, 100), alert(2, 2, 390), alert(3, 3, 450)]
+    assert groups(rang, rows) == [[1, 2], [3]]
+    rows[0]["removed"] = True
+    assert groups(rang, rows) == [[2, 3]]
+
+
+def test_one_that_joins_after_not_useful_is_shown():
+    rows = [line(i, "crossing", 100 * i) for i in (1, 2, 3)]
+    judged = [alert(1, 1, 100, useful=False), alert(2, 2, 200, useful=False)]
+    assert shown(show(rows, judged)) == []
+    f = show(rows, [*judged, alert(3, 3, 300)])
+    assert shown(f) == [(3, "came")] and f["counts"]["alerts"] == 1  # the one nobody has judged is the one to see
 
 
 def test_the_kinds_of_alert_take_turns():
-    many = [alert(i, i, 1000 * i) for i in range(1, 6)]
-    assert [g[0]["rule"] for g in groups_of([*many, alert(9, 9, 9000, "late")])][:2] == ["busy", "late"]
     rows = [line(i, "crossing", 400 * i) for i in range(1, 60)]
     f = show(rows, [*(alert(i, i, 400 * i) for i in range(1, 59)), alert(59, 59, 23600, "late")])
     assert 59 in rung(f) and f["seconds"] <= MOST_S

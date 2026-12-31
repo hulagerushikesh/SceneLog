@@ -63,7 +63,7 @@ def test_a_watched_day_grows_in_the_diary_and_stop_saves_the_rest(live):
     until(lambda: w.state(cam).get("state") == "watching" and store.diary("Yard", "2026-12-30"))
     (a,) = store.diary("Yard", "2026-12-30")
     (alert,) = store.alerts("Yard", "2026-12-30")
-    store.click(alert["id"], True, "someone")
+    store.click([alert["id"]], True, "someone")
     store.watch(cam, False)
     until(lambda: store.diary("Yard", "2026-12-30")[0]["end_s"] == 32700.0)
     (b,) = store.diary("Yard", "2026-12-30")

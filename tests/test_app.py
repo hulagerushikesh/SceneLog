@@ -303,6 +303,55 @@ def test_a_click_and_a_correction_are_kept(app):
     assert (d["entries"][0]["end_s"], d["entries"][0]["original"], d["entries"][0]["leaving_seen"]) == (37020.0, {"end_s": 37000.0}, 1)
 
 
+def more_alerts(tmp_path, times, rule="long"):
+    """The day gets a second recording with a vehicle arriving at each of these times, and an alert at once."""
+    s = Store(tmp_path / "scenelog.db")
+    s.save_entries(s.recording(1, "2026-12-24", 39700.0, 43300.0, [{"name": "b", "start_s": 39700.0, "end_s": 43300.0}]), [
+        {"place": "bay", "kind": "visit", "what": "vehicle", "start_s": t, "end_s": 43000.0, "arrival_seen": True, "leaving_seen": False,
+         "alerts": [{"rule": rule, "name": "Stayed long", "s": t}]} for t in times])
+    s.close()
+
+
+def test_repeated_alerts_are_one_everywhere(app, tmp_path):
+    more_alerts(tmp_path, [40000.0, 40100.0, 40300.0, 40301.0])
+    d = app("GET", DAY)[1]
+    assert [j["alerts"] for j in d["joined"]] == [[1], [2, 3, 4], [5]] and [j["id"] for j in d["joined"]] == [1, 2, 5]
+    assert sorted(i for j in d["joined"] for i in j["alerts"]) == [a["id"] for a in d["alerts"]]  # nothing lost
+    assert d["film"]["counts"]["alerts"] == app("GET", "/api/cameras")[1][0]["newest"]["alerts"] == 3  # the end card and Home
+    head, *rows = app("GET", "/api/day.csv?camera=Yard&date=2026-12-24")[1].decode("utf-8-sig").splitlines()
+    assert head.endswith(",alert number") and [r.split(",")[-1] for r in rows] == ["1", "2", "2", "2", "3"]
+
+
+def test_a_line_in_two_alerts_has_both_numbers_and_a_hidden_one_has_none(app, tmp_path):
+    more_alerts(tmp_path, [40000.0], "other")
+    s = Store(tmp_path / "scenelog.db")
+    with s.db:
+        s.db.execute("INSERT INTO alerts (entry_id, rule, name, s) VALUES (2, 'long', 'Too long', 41000.0)")
+    s.close()
+    last = lambda: [r.split(",")[-1] for r in app("GET", "/api/day.csv?camera=Yard&date=2026-12-24")[1].decode("utf-8-sig").splitlines()[1:]]  # noqa: E731
+    assert last() == ["1", "2; 3"]
+    app("POST", "/api/mute", {"alert": 1, "hide": True}, **MINE)
+    assert last() == ["", "1"] and app("GET", "/api/cameras")[1][0]["newest"]["alerts"] == 1
+
+
+def test_already_there_means_not_seen_arriving_and_there_within_a_minute(tmp_path):
+    s = Store(tmp_path / "scenelog.db")
+    s.save_entries(s.recording(s.camera("Yard", {"places": []}), "2026-12-24", 36000.0, 39600.0, []), [
+        {"place": "bay", "kind": "visit", "what": "vehicle", "start_s": 36000.0 + t, "end_s": 39000.0, "arrival_seen": came, "leaving_seen": False}
+        for t, came in ((22, False), (30, True), (60, False), (61, False))])
+    assert [e["from_start"] for e in day(s, "Yard", "2026-12-24")["entries"]] == [True, False, True, False]
+    s.close()
+
+
+def test_one_answer_is_saved_on_every_alert_or_on_none(app, tmp_path):
+    more_alerts(tmp_path, [40000.0, 40100.0])
+    useful = lambda: [a["useful"] for a in app("GET", DAY)[1]["alerts"]]  # noqa: E731
+    assert app("POST", "/api/click", {"alerts": [2, 99], "useful": False}, **MINE)[0].status == 404 and useful() == [None] * 3
+    assert app("POST", "/api/click", {"alerts": [], "useful": False}, **MINE)[0].status == 404
+    assert app("POST", "/api/click", {"alerts": 2, "useful": False}, **MINE)[0].status == 400
+    assert app("POST", "/api/click", {"alerts": [2, 3], "useful": False}, **MINE)[0].status == 200 and useful() == [None, False, False]
+
+
 def test_a_removed_line_takes_its_alert_along_and_can_be_put_back(app):
     e = app("GET", DAY)[1]["entries"][0]
     app("POST", "/api/fix", {"entry": e["id"], "changes": {"removed": True, "end_s": 37100.0}}, **MINE)
@@ -390,7 +439,7 @@ def test_the_spreadsheet_has_the_corrected_day(app):
     r, data = app("GET", "/api/day.csv?camera=Yard&date=2026-12-24")
     head, row = data.decode("utf-8-sig").splitlines()
     assert "scenelog-Yard-2026-12-24.csv" in r.headers["Content-Disposition"] and head.startswith("date,camera")
-    assert row == "2026-12-24,Yard,bay,vehicle,,visit,,10:01:40,10:17:40,16.0,yes,yes,Stayed long,corrected,,10:16:40"
+    assert row == "2026-12-24,Yard,bay,vehicle,,visit,,10:01:40,10:17:40,16.0,yes,yes,Stayed long,corrected,,10:16:40,1"
 
 
 def test_nothing_opens_without_signing_in(app):

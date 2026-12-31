@@ -9,8 +9,8 @@ It is the first piece of work done by [the team of five](TEAM.md).
 ## How the moments are chosen
 
 1. Every arrival and departure that was seen.
-2. One moment for each burst of the same kind of alert (each within 5 minutes of the one
-   before). The kinds take turns, so one noisy kind cannot fill the film.
+2. One moment for each alert, repeated ones joined ([see below](#fewer-repeated-alerts)). The
+   kinds take turns, so one noisy kind cannot fill the film.
 3. Stops of 30 seconds or more, the longest first.
 
 Ordinary crossings of a gate are not shown. A vehicle that was there all along is never a
@@ -28,10 +28,10 @@ matters when something changed.
 
 | Day | Video | Clips | Seconds | What the last card says |
 |---|---|---|---|---|
-| Main gate, 15 March | 60 min | 6 | 42 | 6 of the 49 vehicles; 11 more alerts |
+| Main gate, 15 March | 60 min | 7 | 49 | 7 of the 49 vehicles; the alerts went off 10 more times |
 | Drop-off plaza, 15 March | 30 min | 8 | 56 | 8 of the 20 stops |
-| Loading bay, 13 March | 45 min | 6 | 39 | all 7 comings and goings; 7 there all along |
-| Loading bay, 11 March | 45 min | 8 | 46 | all 8 comings and goings; 7 never seen coming or going |
+| Loading bay, 13 March | 45 min | 6 | 39 | all 7 comings and goings; 7 there the whole time; 1 more alert |
+| Loading bay, 11 March | 45 min | 8 | 46 | all 8 comings and goings; 7 not seen coming or going; 2 alerts |
 
 The professor's first pass mark, fixed before the building, was: on both loading bay days the
 film has every vehicle that was seen coming or going, none of the parked ones, and is under
@@ -51,8 +51,8 @@ work: clips from slow cameras (5 to 8 pictures a second) played too fast.
   be more.** If not, the last card is reworded and five new people are asked.
 - **A whole day under 3 minutes.** The longest recording here is about an hour. A long day
   stays short only because of the 150-second limit, so a busy day leaves a lot out.
-- **"90% of the real alerts kept".** At the gate 7 of 18 alerts are played; the rest are one
-  press away in the diary. Whether that counts as kept must be decided before the alerts test.
+- **"90% of the real alerts kept".** Not tested yet. What counts as kept was fixed on
+  31 December, before any test video was opened, in [the plan](TREE_PLAN.md#how-the-alerts-test-is-counted).
 - **A slow camera whose video file was moved:** a clip made before today may still play too
   fast.
 - A real live camera, another browser than Chrome, a real phone and a screen reader.
@@ -111,9 +111,36 @@ When the video itself has been deleted, a clip kept of that vehicle alone is sti
 the ones the page describes, the page leaves out the sentence and the numbers. A kept clip of two vehicles
 is not used for one of them, because its corners could be on the other.
 
-## Next, in this order
+## Fewer repeated alerts
 
-1. Count vehicles that never moved as one alert, not seven.
-2. Say "Red car, in" under the small pictures of the gate, not only a time.
-3. Plainer words for vehicles that were already there when the video began.
-4. Correct a time by pointing at the moment in the clip, not by typing it.
+**Also built on 31 December 2026.** Alerts that repeat each other are shown as one, on every
+screen. Every saved alert stays in the diary, with its own picture and time on the Alerts page.
+
+- Alerts of the same rule are one when they come within 5 minutes of the **first** of them. Not
+  of the one before: a car every 4 minutes would make one alert until morning, and a stranger
+  would be "vehicle 14" in it.
+- Vehicles that were already there when the video began are one alert of their own. That means:
+  not seen arriving, and first seen within a minute of the beginning. A vehicle first seen later
+  is never put with them, because its arrival may have been missed.
+- When the drawing of a camera was changed during the day, alerts of the old and the new place stay
+  apart, also when they follow each other closely.
+- Useful or not useful is one answer for the whole alert. When another vehicle joins it later,
+  it has no answer again.
+
+| Day | Alerts before | Now |
+|---|---|---|
+| Main gate, 15 March | 18 | **7** |
+| Drop-off plaza, 15 March | 1 | **1** |
+| Loading bay, 13 March | 8 | **2** |
+| Loading bay, 11 March | 7 | **2** |
+
+**Known and left as it is:** each video that is added by itself has its own beginning. Twelve
+five-minute videos with the same three parked cars can give twelve alerts, if the time limit is
+shorter than one video.
+
+**Joining makes the count smaller. It does not make any alert more right.** An alert that was
+wrong before is still wrong, inside a joined one or not.
+
+## Next
+
+1. Correct a time by pointing at the moment in the clip, not by typing it.

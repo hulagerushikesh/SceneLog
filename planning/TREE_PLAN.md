@@ -156,7 +156,7 @@ fixed before the alerts are trusted.
 | **Tue 29** | Search: "white van after 3" ([built](SEARCH.md)), then "longest", "last", "longer than 10 minutes" | Try it on localhost, 20 minutes |
 | **Wed 30** | Fix what confused the owner. Prepare a new Mac download | Check it on localhost, then yes or no to publishing |
 | **Thu 31** | "Today in 2 minutes": [built as "Watch the day"](WATCH_DAY.md), with [a team of five](TEAM.md). Results [camera by camera](../docs/BY_CAMERA.md) | Watch one day on localhost |
-| **Fri 1 Jan** | Show which vehicle a clip is about (done 31 December); fewer repeated alerts; plainer words | |
+| **Fri 1 Jan** | Show which vehicle a clip is about; fewer repeated alerts; plainer words (all done 31 December) | |
 | **Sat 2** | Prepare the new Mac download, tried on localhost | Yes or no to publishing, then share it with 2 or 3 friends |
 | **Mon 4** | A notice on the Mac when an alert comes from a live camera | Three 15-minute talks, if possible: society, shop, warehouse |
 | **Tue 5** | A button that saves an alert's clip, to send to somebody | |
@@ -188,6 +188,21 @@ fixed before the alerts are trusted.
 | **Thu 4** | Test it once | |
 | **Fri 5** | Bring the login back, simpler | Try it, 20 minutes |
 | **Sat 6** | **SceneLog 0.2** | Yes to publishing; choose the next use case |
+
+### How the alerts test is counted
+
+For the week of 11 January. Fixed on 31 December 2026, before any test video is opened. The bars do not change: at
+most 3 false alerts a day for each camera, 90% of the real ones kept, clips under 3 minutes.
+
+> Alerts are judged one vehicle line at a time, before joining or hiding. Each one whose
+> statement is untrue in the video is one false alert, even inside a joined alert. A real alert
+> counts as kept only if its own picture and time show on the alert without pressing; one press
+> away is reported separately and is not kept; only in the diary is lost. The number of joined
+> alerts, the hours of video, and real events that raised no alert are reported beside it.
+
+- Recordings of 30 to 70 minutes cannot support a claim about a whole day.
+- **An open question for a person who works at a bay:** is "parked over 30 minutes" worth an
+  alert for a vehicle that was already there?
 
 **Sending alerts to somebody else.** First a notice on your own Mac and a clip
 you can send yourself. Sending on its own, by message or email, means a picture

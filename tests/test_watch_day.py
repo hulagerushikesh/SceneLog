@@ -30,9 +30,10 @@ const and = l => l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and $
 const at = String, title = e => `car ${e.id}`, never = e => e.kind === "visit" && !e.arrival_seen && !e.leaving_seen, whole = () => true, length = () => 60, long = String;
 const checked = [], checkCorners = url => { checked.push(url); };
 const clipOf = e => `clip${e.id}`, mend = () => {}, judging = () => {}, unwatched = () => [];
-const day = (n, more = {}) => ({ live:false, covered:[[0, 9]], alerts:[], entries:Array.from({ length:n }, (_, id) => ({ id, kind:"crossing", start_s:id })),
+const day = (n, more = {}) => ({ live:false, covered:[[0, 9]], alerts:[], joined:[], entries:Array.from({ length:n }, (_, id) => ({ id, kind:"crossing", start_s:id })),
   film:{ missed:false, clips:Array.from({ length:n }, (_, i) => ({ entry:i, end:false, from:1, to:8, moments:[{ entry:i, end:false, at:4, alerts:[] }] })),
     counts:{ moves:0, crossings:n, stops:0, still:0, alerts:0 } }, ...more });
+const nameIs = j => j.alerts[0].name;
 const card = () => $("over").kids.map(k => k.text());
 let data;
 """
@@ -94,8 +95,22 @@ def test_a_clip_that_was_missing_and_then_played_is_not_counted_as_missing():
 
 def test_two_alerts_on_one_line_are_both_named_and_counted():
     said, card = play("""data = day(1); data.alerts = [{ id:1, name:"Busy gate" }, { id:2, name:"After hours" }, { id:3, name:"Busy gate" }];
-        data.film.clips[0].moments[0].alerts = [1, 2]; data.film.counts.alerts = 3; watchDay(); out.push($("cap").text()); loads(); plays(8); out.push(card());""")
+        data.film.clips[0].moments[0].alerts = [1, 2]; data.joined = data.alerts.map(a => ({ alerts:[a] })); watchDay(); out.push($("cap").text()); loads(); plays(8); out.push(card());""")
     assert "Alerts: Busy gate and After hours" in said and "1 more alert is in the diary." in card
+
+
+def test_the_last_card_counts_joined_alerts_and_how_often_they_went_off():
+    both, one, none = play("""const run = (groups, moments) => { data = day(1); data.alerts = groups.flat().map(id => ({ id, name:"Busy gate" }));
+            data.joined = groups.map((g, i) => ({ hidden:i === 3, alerts:g.map(id => data.alerts.find(a => a.id === id)) })); data.film.clips[0].moments[0].alerts = moments; watchDay(); loads(); plays(8); return card().join(" "); };
+        out.push(run([[1, 2, 3], [4, 5], [6], [7]], [1, 4]), run([[1, 2], [3], [4]], [2]), run([[1, 2, 3]], []));""")
+    assert "1 more alert is in the diary. The alerts you saw went off 3 more times." in both  # and nothing about the hidden one
+    assert "2 more alerts are in the diary. The alert you saw went off 1 more time." in one
+    assert "1 alert is in the diary." in none and "went off" not in none
+
+
+def test_vehicles_that_stayed_are_only_said_to_be_there_the_whole_time_when_they_were():
+    whole, not_sure = play("""for (const all_along of [true, false]) { data = day(1); data.entries.push({ id:8, kind:"visit" }); Object.assign(data.film.counts, { still:1, all_along }); watchDay(); loads(); plays(8); out.push(card().join(" ")); }""")
+    assert "1 vehicle was there the whole time." in whole and "1 vehicle was there and not seen coming or going." in not_sure
 
 
 def test_the_check_on_vehicles_is_only_said_where_it_applies():

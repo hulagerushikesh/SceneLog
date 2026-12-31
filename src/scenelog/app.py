@@ -41,7 +41,7 @@ from . import access
 from .access import Door
 from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
 from .looks import colour_of
-from .moments import AFTER_S, BEFORE_S, FRESH_S, film, span_of
+from .moments import AFTER_S, BEFORE_S, FRESH_S, film, joined, span_of
 from .names import Namer
 from .runner import Runner, already_read
 from .search import find
@@ -57,6 +57,7 @@ MEDIA = re.compile(r"^/media/(\d+)/(start|end)\.(jpg|near\.jpg|mp4)$")
 SHOWN = re.compile(r"([0-9]{1,15})-(start|end)")  # a moment named in the address of a clip that shows several
 MOST_SHOWN, MOST_NAMED = 4, 50
 MAX_BODY = 64 * 1024
+THERE_S = 60  # not seen arriving and first noticed this soon: it was there when the video began
 ROOM_LEFT = 2_000_000_000  # bytes of disk a new video must leave free
 CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 
@@ -225,18 +226,18 @@ def day(store: Store, camera: str, date: str) -> dict:
         clips |= clips_of(e, rec["sources"])
         source = next((s for r in recs for s in r["sources"] if s["start_s"] <= e["start_s"] <= s["end_s"] + 1), None)
         entries.append({k: e[k] for k in ("id", "place", "kind", "what", "direction", "start_s", "end_s", "arrival_seen",
-                                          "leaving_seen", "by_person", "corrected_by", "original", "removed")}
+                                          "leaving_seen", "by_person", "corrected_by", "original", "removed", "recording_id")}
                        | {"by": e["corrected_by"] or e["detail"].get("added_by"), "word": e["detail"].get("dir_word"),
                           "sort": (e["detail"].get("look") or {}).get("kind") if e["what"] != "person" else None,
                           "colour": colour_of(e["detail"].get("look")) if e["what"] != "person" else None, "alerts": by_entry.get(e["id"], []),
-                          "from_start": e["start_s"] <= rec["start_s"] + 15, 
+                          "from_start": e["kind"] == "visit" and not e["arrival_seen"] and e["start_s"] <= rec["start_s"] + THERE_S,
                           "all_day": e["start_s"] <= first + 15 and (rec["end_s"] if e["end_s"] is None else e["end_s"]) >= last - 15,
                           "picture": bool(source and source.get("video") and source.get("dets") and e["detail"].get("box"))})
     gone = {e["id"] for e in entries if e["removed"]}
     alerts = [a for a in alerts if a["entry_id"] not in gone]
     places = next((c["scene"].get("places", []) for c in store.cameras() if c["name"] == camera), [])
     live, newest = is_live(store, camera, date), max((s["end_s"] for r in recs for s in r["sources"]), default=0)
-    return {"camera": camera, "date": date, "live": live, "entries": entries, "alerts": alerts,
+    return {"camera": camera, "date": date, "live": live, "entries": entries, "alerts": alerts, "joined": joined(alerts, entries),
             "film": film(entries, alerts, clips, newest - FRESH_S if live else None)
             | {"video": any(s.get("video") for r in recs for s in r["sources"]), "missed": missed_some(places, entries)},
             "places": [{"name": p["name"], "type": p["type"]} for p in places],
@@ -410,15 +411,20 @@ def spreadsheet(store: Store, camera: str, date: str) -> bytes:
     f = io.StringIO()
     w = csv.writer(f)
     w.writerow(["date", "camera", "place", "what", "colour", "event", "direction", "from", "until", "minutes", "arrival seen",
-                "leaving seen", "alerts", "changed by a person", "SceneLog wrote from", "SceneLog wrote until"])
-    for e in (e for e in day(store, camera, date)["entries"] if not e["removed"]):
+                "leaving seen", "alerts", "changed by a person", "SceneLog wrote from", "SceneLog wrote until", "alert number"])
+    d = day(store, camera, date)
+    number = {i: n for n, j in enumerate((j for j in d["joined"] if not j["hidden"]), 1) for i in j["alerts"]}  # of the alerts as the page shows them
+    numbers: dict[int, list] = {}
+    for a in (a for a in d["alerts"] if a["id"] in number):  # in the order of the names
+        numbers.setdefault(a["entry_id"], []).append(str(number[a["id"]]))
+    for e in (e for e in d["entries"] if not e["removed"]):
         cross = e["kind"] == "crossing"
         minutes = "" if cross or e["end_s"] is None else round((e["end_s"] - e["start_s"]) / 60, 1)
         w.writerow([safe(v) for v in (
             date, camera, e["place"], e["sort"] or e["what"] or "vehicle", e["colour"] or "", e["kind"], e["direction"] or "", clock(e["start_s"]),
             "" if cross else clock(e["end_s"]), minutes, seen[e["arrival_seen"]], seen[e["leaving_seen"]],
             "; ".join(e["alerts"]), "added" if e["by_person"] else "corrected" if e["corrected_by"] else "",
-            clock(e["original"].get("start_s")), clock(e["original"].get("end_s")))])
+            clock(e["original"].get("start_s")), clock(e["original"].get("end_s")), "; ".join(numbers.get(e["id"], [])))])
     return b"\xef\xbb\xbf" + f.getvalue().encode()  # the mark makes Excel read names in any script
 
 
@@ -486,7 +492,7 @@ def newest_day(store: Store, camera: dict) -> dict:
     d = day(store, camera["name"], max(d["date"] for d in camera["days"]))
     entries = [e for e in d["entries"] if not e["removed"]]
     return {"picture": next((e["id"] for e in entries if e["picture"]), None),
-            "newest": {"date": d["date"], "covered": d["covered"], "clips": len(d["film"]["clips"]), "entries": [
+            "newest": {"date": d["date"], "covered": d["covered"], "clips": len(d["film"]["clips"]), "alerts": d["film"]["counts"]["alerts"], "entries": [
                 {k: e[k] for k in ("kind", "what", "sort", "colour", "direction", "word", "place", "start_s", "end_s", "arrival_seen", "leaving_seen")}
                 | {"alert": len(e["alerts"])} for e in entries]}}
 
@@ -694,12 +700,16 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             elif self.path == "/api/notice":
                 store.set_setting("notice", notice_of(body))
             elif self.path == "/api/click":
-                a = next((a for a in store.alerts() if a["id"] == body["alert"]), None)
-                if a is None:
+                ids = set(body["alerts"]) if "alerts" in body else {body["alert"]}
+                marked = [a for a in store.alerts() if a["id"] in ids]
+                if not ids or len(marked) < len(ids):  # all of a joined alert, or nothing
                     raise Problem(404, "That alert is no longer in the diary; reload the page")
-                store.click(int(body["alert"]), bool(body["useful"]), me)
+                if len({a["camera"] for a in marked}) > 1:
+                    raise Problem(400, "These alerts are not of one camera")
+                store.click([a["id"] for a in marked], bool(body["useful"]), me)
+                a, more = marked[0], len(marked) - 1
                 note(store, me, f"Marked an alert {'useful' if body['useful'] else 'not useful'}",
-                     f"{a['camera']}, {a['date']}, {a['name']} at {clock(a['s'])}", again=True)
+                     f"{a['camera']}, {a['date']}, {a['name']} at {clock(a['s'])}{f' and {more} more' if more else ''}", again=True)
             elif self.path == "/api/find":  # changes nothing; what was typed is not written in the list of who did what
                 return self._json(find(store, str(body["text"])[:200], body["camera"], body["date"]))
             elif self.path == "/api/mute":  # hide alerts like this one from now on, or show them again

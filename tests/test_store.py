@@ -46,7 +46,7 @@ def test_running_again_keeps_corrections_and_clicks(store):
     alert = {"rule": "long", "name": "Stayed long", "s": 36700.0}
     i, j = store.save_entries(r, [visit(36100.0, 37000.0, alerts=[alert]), visit(38000.0, 38100.0)])
     store.correct(i, "end_s", 37020.0, "owner")
-    store.click(store.alerts()[0]["id"], False, "owner")
+    store.click([store.alerts()[0]["id"]], False, "owner")
     store.save_entries(r, [visit(36102.0, 37001.0, alerts=[alert]), visit(38500.0, 38600.0)])
     d = store.diary()
     assert [(e["start_s"], e["end_s"]) for e in d] == [(36102.0, 37020.0), (38500.0, 38600.0)]
