@@ -95,8 +95,8 @@ kind and to a time ("trucks after 3 pm"). Colour stays out until it passes a
 new test. Lines already in the diary are named too, about 2 seconds each, while no
 video is being read. The close-up shows the clearest moment.
 
-This works on localhost. The public Mac download does not have the newer detector file
-(115 MB) yet, so its diary keeps saying "vehicle". The next one, built on 31 December 2026, has it.
+This works on localhost. The Mac download of 31 December 2026 has the newer detector file (115 MB) too. The one before
+it does not, so its diary keeps saying "vehicle".
 
 **First try at a better colour rule, on practice pictures only:** with all six
 cameras as practice and each camera judged by a rule that never saw it, 147 of 183

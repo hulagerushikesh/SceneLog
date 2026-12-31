@@ -44,11 +44,11 @@ source wherever the app is offered.
 | **Next version:** no login, new screens, example video | **Done** (2026-12-27), with the owner's yes. Built and tried on practice copies on one Mac; it replaced the first file on the same page. The page's tag still marks the first version's code; this version's code is commit `50188be` |
 | Example video may go public | **Done**, with the same yes. MEVA, CC BY 4.0, credited in the app and in its Licences folder. Heads are blurred in the file, checked by eye on 6 pictures only; people far away are tiny and some are not blurred |
 
-## The next Mac download (built 31 December 2026, not public)
+## The second Mac download (public since 31 December 2026)
 
 Search, "Watch the day", white corners, joined alerts, and the second detector (RF-DETR small), which
 names kinds of vehicles and reads places where only vehicles are looked for. In About SceneLog it says
-**0.1 (2)**; the public one says 0.1 (0.1).
+**0.1 (2)**; the first one says 0.1 (0.1).
 
 | Check | Status |
 |---|---|
@@ -61,8 +61,8 @@ names kinds of vehicles and reads places where only vehicles are looked for. In 
 | Not tried | A second Mac, and a live camera in this build |
 | Files on GitHub as a draft, seen only by the owner | **Done**, with the owner's yes (31 December) |
 | The owner downloads the draft, updates and opens it | **Done** (31 December): it opened, and the diary was whole |
-| Owner's yes to make it public | Waiting |
+| Owner's yes to make it public | **Done** (31 December). It has its own page, `v0.1-early-2`, above the older version |
 
 docs/START.md has the new size and times: about 290 MB, about two minutes for the example (1 min 41 s here),
 and about 20 minutes for an hour of video (21 were measured where only vehicles are looked for, 16 where people
-are too). It is pushed together with the download going public, not before.
+are too).
