@@ -41,7 +41,7 @@ from . import access
 from .access import Door
 from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
 from .looks import colour_of
-from .moments import AFTER_S, BEFORE_S, FRESH_S, film, joined, span_of
+from .moments import AFTER_S, BEFORE_S, FRESH_S, began, film, from_start, joined, span_of
 from .names import Namer
 from .runner import Runner, already_read
 from .search import find
@@ -57,7 +57,6 @@ MEDIA = re.compile(r"^/media/(\d+)/(start|end)\.(jpg|near\.jpg|mp4)$")
 SHOWN = re.compile(r"([0-9]{1,15})-(start|end)")  # a moment named in the address of a clip that shows several
 MOST_SHOWN, MOST_NAMED = 4, 50
 MAX_BODY = 64 * 1024
-THERE_S = 60  # not seen arriving and first noticed this soon: it was there when the video began
 ROOM_LEFT = 2_000_000_000  # bytes of disk a new video must leave free
 CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 
@@ -225,12 +224,13 @@ def day(store: Store, camera: str, date: str) -> dict:
         rec = runs[e["recording_id"]]
         clips |= clips_of(e, rec["sources"])
         source = next((s for r in recs for s in r["sources"] if s["start_s"] <= e["start_s"] <= s["end_s"] + 1), None)
+        begin = began(rec, e["start_s"])
         entries.append({k: e[k] for k in ("id", "place", "kind", "what", "direction", "start_s", "end_s", "arrival_seen",
                                           "leaving_seen", "by_person", "corrected_by", "original", "removed", "recording_id")}
                        | {"by": e["corrected_by"] or e["detail"].get("added_by"), "word": e["detail"].get("dir_word"),
                           "sort": (e["detail"].get("look") or {}).get("kind") if e["what"] != "person" else None,
                           "colour": colour_of(e["detail"].get("look")) if e["what"] != "person" else None, "alerts": by_entry.get(e["id"], []),
-                          "from_start": e["kind"] == "visit" and not e["arrival_seen"] and e["start_s"] <= rec["start_s"] + THERE_S,
+                          "from_start": from_start(e, begin), "began": begin,
                           "all_day": e["start_s"] <= first + 15 and (rec["end_s"] if e["end_s"] is None else e["end_s"]) >= last - 15,
                           "picture": bool(source and source.get("video") and source.get("dets") and e["detail"].get("box"))})
     gone = {e["id"] for e in entries if e["removed"]}
@@ -833,10 +833,11 @@ class AppServer(ThreadingHTTPServer):
 
 def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
                 script: Path | None = None, live_script: Path | None = None, login: bool = True,
-                example: Path | None = None, closer: Path | None = None) -> AppServer:
+                example: Path | None = None, closer: Path | None = None, tell=None) -> AppServer:
     """``script`` reads videos (``scripts/phone_run.py``) and ``live_script`` watches a live camera
     (``scripts/live_camera.py``); without them the app only shows the diary. ``closer``
-    is the detector that tells cars, trucks, buses and motorbikes apart. The server's ``page`` is
+    is the detector that tells cars, trucks, buses and motorbikes apart. ``tell`` is called with
+    each new alert of a live camera (``scenelog.tell``). The server's ``page`` is
     the address to open; without a login it holds the key."""
     store_path = Path(store_path)
     store_path.parent.mkdir(parents=True, exist_ok=True)
@@ -851,7 +852,7 @@ def make_server(store_path: Path, port: int = 8780, detector: str | None = None,
     pictures = Pictures(folders.pictures, detector)
     setup = Setup(folders.videos, store_path.with_suffix(".views"), pictures.folder, detector, folders.work)
     runner = Runner(store_path, folders.work, script) if script else None
-    watcher = Watcher(store_path, folders.work, live_script, detector) if live_script and detector else None
+    watcher = Watcher(store_path, folders.work, live_script, detector, tell) if live_script and detector else None
     cleaner = Cleaner(store_path, folders, pictures.lock)
     namer = Namer(store_path, closer) if closer and Path(closer).exists() else None
     for d in (folders.videos, folders.pictures, folders.work, store_path.with_suffix(".views")):

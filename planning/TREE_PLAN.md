@@ -158,7 +158,7 @@ fixed before the alerts are trusted.
 | **Thu 31** | "Today in 2 minutes": [built as "Watch the day"](WATCH_DAY.md), with [a team of five](TEAM.md). Results [camera by camera](../docs/BY_CAMERA.md) | Watch one day on localhost |
 | **Fri 1 Jan** | Show which vehicle a clip is about; fewer repeated alerts; plainer words (all done 31 December) | |
 | **Sat 2** | Prepare the new Mac download, tried on localhost (done and public 31 December) | Yes or no to publishing, then share it with 2 or 3 friends |
-| **Mon 4** | A notice on the Mac when an alert comes from a live camera | Three 15-minute talks, if possible: society, shop, warehouse |
+| **Mon 4** | A notice on the Mac when an alert comes from a live camera (built 31 December, tried with a pretend camera; the notice itself not yet seen on a Mac) | Three 15-minute talks, if possible: society, shop, warehouse |
 | **Tue 5** | A button that saves an alert's clip, to send to somebody | |
 | **Wed 6** | Fix what the owner and friends found | Second try, 20 minutes |
 | **Thu 7** | Final checks; nothing about finding vehicles changes after this. The owner's own car video, if there is one: count by hand, then run once | The video, only if easy |
@@ -208,6 +208,15 @@ most 3 false alerts a day for each camera, 90% of the real ones kept, clips unde
 you can send yourself. Sending on its own, by message or email, means a picture
 leaves the computer through another company, so that is a separate decision for
 the owner.
+
+**The notice on the Mac, built 31 December 2026.** The rules: one notice for each
+alert as the Alerts page shows it (the same alert again within 5 minutes is not
+a new one); nothing for hidden kinds, removed lines, or what went off more than
+10 minutes ago; vehicles that were already there give one notice together, and
+none after midnight when each had its notice the evening before. It comes when
+the diary is next written, so up to about 20 seconds late, and only while
+SceneLog is open and the Mac is awake. Pressing it opens the clip, or says that
+the clip is ready in about a minute.
 
 ## Not in these six weeks
 

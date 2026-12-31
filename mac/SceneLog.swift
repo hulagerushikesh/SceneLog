@@ -9,6 +9,7 @@
 
 import AppKit
 import UniformTypeIdentifiers
+import UserNotifications
 import WebKit
 
 @main
@@ -22,7 +23,7 @@ enum Start {
 }
 
 @MainActor
-final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply {
+final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply, UNUserNotificationCenterDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
     private var server: Process?
@@ -41,6 +42,9 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     }
 
     // MARK: opening and closing
+
+    // Before the launch is over, or the press on a notice that opened SceneLog is lost.
+    func applicationWillFinishLaunching(_ n: Notification) { UNUserNotificationCenter.current().delegate = self }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         makeMenu()
@@ -140,10 +144,22 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
     private var alreadyOpen = false, said = ""
 
     private func heard(_ text: String) {
-        if text.contains("open already") { alreadyOpen = true; return }
-        if page != nil { return }
-        said += text  // the address, with the key that opens the page; it can arrive in two pieces
-        guard let at = said.range(of: #"http://localhost:\d+/\S*(?=\s)"#, options: .regularExpression), let url = URL(string: String(said[at])) else { return }
+        said += text  // a line can arrive in pieces
+        while let end = said.firstIndex(of: "\n") {
+            let line = String(said[..<end])
+            said.removeSubrange(...end)
+            understand(line)
+        }
+    }
+
+    private func understand(_ line: String) {
+        if line.hasPrefix("{") {
+            if let all = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any], let n = all["notice"] as? [String: Any] { give(n) }
+            return
+        }
+        if line.contains("open already") { alreadyOpen = true; return }
+        // the address, with the key that opens the page
+        guard page == nil, let at = line.range(of: #"http://localhost:\d+/\S*"#, options: .regularExpression), let url = URL(string: String(line[at])) else { return }
         page = url
         web.load(URLRequest(url: url))
     }
@@ -166,6 +182,58 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         NSApp.terminate(nil)
     }
 
+    // MARK: notices
+
+    private var there = false  // the page has loaded and can be asked for things
+    private var pressed: [String: Any]?  // a notice that was pressed before the page was there
+
+    private func give(_ notice: [String: Any]) {
+        guard let title = notice["title"] as? String, let text = notice["text"] as? String else { return }
+        let c = UNMutableNotificationContent()
+        c.title = title
+        c.subtitle = practice ? "Practice copy, not your diary" : ""
+        c.body = text
+        c.sound = .default
+        c.threadIdentifier = notice["camera"] as? String ?? ""
+        c.userInfo = ["notice": notice, "store": store.path]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+    }
+
+    /// on, off, or ask when macOS has not asked the person yet
+    private func notices() async -> String {
+        let s = await UNUserNotificationCenter.current().notificationSettings()
+        if s.authorizationStatus == .notDetermined { return "ask" }
+        return s.authorizationStatus == .authorized && (s.alertSetting == .enabled || s.notificationCenterSetting == .enabled) ? "on" : "off"
+    }
+
+    // Also while SceneLog is in front: the alert may be of another page than the one being read.
+    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+
+    nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+        let info = r.notification.request.content.userInfo
+        guard let data = try? JSONSerialization.data(withJSONObject: info["notice"] ?? [:]) else { return }
+        await open(data, of: info["store"] as? String)
+    }
+
+    private func open(_ data: Data, of diary: String?) {
+        window?.makeKeyAndOrderFront(nil)  // a press can also be what opens SceneLog
+        NSApp.activate()
+        guard diary == store.path, let n = try? JSONSerialization.jsonObject(with: data) as? [String: Any], n["alert"] != nil else { return }
+        pressed = n
+        showPressed()
+    }
+
+    private func showPressed() {
+        guard there, let n = pressed else { return }
+        pressed = nil
+        web.callAsyncJavaScript("await fromNotice(n)", arguments: ["n": n], in: nil, in: .page)
+    }
+
+    func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
+        there = page != nil && w.url?.port == page?.port  // not the "Opening SceneLog" before it
+        showPressed()
+    }
+
     // MARK: what a browser would do
 
     func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
@@ -176,7 +244,10 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
 
     func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
 
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { if let page { w.load(URLRequest(url: page)) } }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+        there = false
+        if let page { w.load(URLRequest(url: page)) }
+    }
 
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename: String) async -> URL? {
         let panel = NSSavePanel()
@@ -194,11 +265,22 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
         return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
     }
 
-    // The page asks to print. The answer comes when the print window is closed, so the page can tidy up.
+    // What the page asks of the window. After printing, the answer comes when the print window is closed, so the page can tidy up.
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) async -> (Any?, String?) {
-        guard m.body as? String == "print" else { return (nil, "unknown") }
-        await printPage()
-        return (true, nil)
+        switch m.body as? String {
+        case "print":
+            await printPage()
+            return (true, nil)
+        case "notices": break
+        case "ask for notices":
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        case "try a notice":
+            give(["title": "This is how an alert looks", "text": "Press a notice to see the clip of its alert."])
+        case "open notice settings":
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(Bundle.main.bundleIdentifier ?? "")")!)
+        default: return (nil, "unknown")
+        }
+        return (await notices(), nil)
     }
 
     private var printed: CheckedContinuation<Void, Never>?

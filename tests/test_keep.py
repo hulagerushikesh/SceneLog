@@ -145,10 +145,13 @@ def test_removing_a_camera_leaves_others_and_your_own_files(place, tmp_path):
     s.camera("Yard", {"places": [], "home_view": str(views / "yard.npy")})
     r = s.recording(s.camera("Gate", {"places": []}), "2026-12-24", 0.0, 60.0, [{"name": "a", "start_s": 0.0, "end_s": 60.0}])
     s.save_entries(r, [{"place": "gate", "kind": "crossing", "start_s": 5.0, "end_s": 5.0}])
+    ids = {c["name"]: c["id"] for c in map(dict, s.db.execute("SELECT id, name FROM cameras"))}
+    s.set_setting("told", [{"camera": i} for i in ids.values()])
     keep.forget_camera(s, f, views, "Yard")
     assert not own.exists() and other.exists() and not (views / "yard.npy").exists() and not list(f.work.iterdir())
     assert [p.name for p in f.pictures.iterdir()] == ["setup_IMG_1_123_60.jpg"]
     assert [c["name"] for c in s.cameras()] == ["Gate"] and [e["camera"] for e in s.diary()] == ["Gate"]
+    assert s.setting("told") == [{"camera": ids["Gate"]}]  # nor what was told about it
 
 
 def test_a_camera_being_read_or_watched_is_not_removed(place, tmp_path):

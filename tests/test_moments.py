@@ -199,3 +199,11 @@ def test_two_video_files_that_meet_do_not_share_a_clip():
 def test_a_moment_just_past_the_end_of_its_video_file_is_not_shown():
     f = show([line(1, "crossing", 600.5)], [alert(1, 1, 600.5)], file={"start_s": 0.0, "end_s": 600.0})
     assert f["clips"] == [] and f["counts"]["alerts"] == 1
+
+
+def test_a_camera_that_was_away_begins_again():
+    from scenelog.moments import began
+    parts = [{"start_s": a, "end_s": b} for a, b in ((100, 160), (160, 220), (225, 300), (400, 500))]
+    assert [began({"start_s": 100, "sources": parts}, s) for s in (130, 290, 450, 50)] == [100, 100, 400, 100]
+    there = [visit(i, s, 9000, came=False, left=False, from_start=True, began=b) for i, s, b in ((1, 100, 100), (2, 401, 400))]
+    assert len(joined([alert(1, 1, 2000), alert(2, 2, 2100)], there)) == 2

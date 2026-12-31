@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import time
 
@@ -70,6 +71,28 @@ def test_a_watched_day_grows_in_the_diary_and_stop_saves_the_rest(live):
     assert a["id"] == b["id"] and len(store.recordings("Yard", "2026-12-30")) == 1
     assert store.alerts("Yard", "2026-12-30")[0]["id"] == alert["id"]  # the click still belongs to it
     until(lambda: w.state(cam) == {})
+
+
+def test_a_new_alert_is_told_once_though_the_day_is_written_again(live, monkeypatch):
+    store, cam, w, _ = live
+    monkeypatch.setattr("scenelog.tell.dt.datetime", type("Then", (dt.datetime,), {"now": classmethod(lambda c: c(2026, 12, 30, 9, 5))}))
+    told = []
+    w.tell = told.append
+    store.set_live(cam, "rtsp://x/ok")
+    store.watch(cam, True)
+    until(lambda: told)
+    store.watch(cam, False)
+    until(lambda: store.diary("Yard", "2026-12-30")[0]["end_s"] == 32700.0)
+    assert [(n["camera"], n["title"], n["text"], n["s"]) for n in told] == [("Yard", "In bay over 1 minutes", "Yard, 9:02 am", 32560.0)]
+
+
+def test_a_notice_that_fails_does_not_cost_the_diary(live, monkeypatch):
+    store, cam, w, _ = live
+    monkeypatch.setattr("scenelog.watcher.news", lambda *a: 1 / 0)
+    w.tell = print
+    store.set_live(cam, "rtsp://x/ok")
+    store.watch(cam, True)
+    until(lambda: store.alerts("Yard", "2026-12-30") and w.state(cam).get("state") == "watching")
 
 
 def test_a_lost_camera_says_why_and_since_when(live):

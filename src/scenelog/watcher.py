@@ -19,6 +19,7 @@ from pathlib import Path
 
 from .remember import remember_live
 from .store import Store
+from .tell import news
 
 LOOK_S = 1.0
 AGAIN_S = 10.0  # after a crash
@@ -26,7 +27,9 @@ QUIET_S = 60.0  # nothing said for this long means it hangs
 
 
 class Watcher:
-    def __init__(self, store_path: Path, work: Path, script: Path, detector: str):
+    def __init__(self, store_path: Path, work: Path, script: Path, detector: str, tell=None):
+        """``tell`` is called with every new alert worth a notice."""
+        self.tell = tell
         self.store_path, self.work, self.script, self.detector = Path(store_path), Path(work), Path(script), str(detector)
         self._proc: subprocess.Popen | None = None
         self._now: dict = {}  # the camera being watched, as it was when this began
@@ -119,10 +122,19 @@ class Watcher:
             store = Store(self.store_path)
             try:
                 remember_live(store, folder, cam["camera_id"], cam["scene"])
+                for n in self._news(store, folder, cam) if self.tell else ():
+                    self.tell(n)
             finally:
                 store.close()
         except Exception as e:  # noqa: BLE001 - it is all in the folder too; the next refresh writes it again
             print(f"The live diary could not be saved this time: {type(e).__name__}", file=sys.stderr)
+
+    def _news(self, store: Store, folder: Path, cam: dict) -> list[dict]:
+        try:
+            return news(store, cam["camera_id"], cam["camera"], json.loads((folder / "all_events.json").read_text())["date"])
+        except Exception as e:  # noqa: BLE001 - the alert is in the diary, and the next refresh tries again
+            print(f"No notice could be given this time: {type(e).__name__}", file=sys.stderr)
+            return []
 
     def _end(self) -> None:
         p, self._proc = self._proc, None

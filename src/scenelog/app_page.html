@@ -388,6 +388,8 @@ document.documentElement.classList.toggle("native", !!shell);
 const printPage = async cls => { if (cls) document.body.classList.add(cls);
   try { if (shell) await shell.postMessage("print"); else window.print(); } finally { if (cls) document.body.classList.remove(cls); } };
 let cams = [], data = null, tab = "home", me = null;
+let notices = null;  // whether this Mac shows SceneLog's notices: on, off, or not asked yet. Only known in SceneLog's own window
+const askMac = async (what = "notices") => { if (shell) try { notices = await shell.postMessage(what); } catch (e) { notices = null; } };
 
 async function ask(url, body) {
   let r;
@@ -459,7 +461,7 @@ let order = [];  // the events on the page, for going from one clip to the next
 const byHand = e => e.by_person || e.corrected_by ? e.removed ? `Removed by ${by(e)}` : e.by_person ? `Added by ${by(e)}` : `Corrected by ${by(e)}${was(e)}` : "";
 const watchIt = (e, among) => { if (among) order = among.filter(x => x.picture); play(e, onlyLeft(e)); if (!e.picture) mend(true); };
 function chip(e, among) {  // one close-up, with its time and, at a gate, what it was and which way it went
-  const li = el("li"), b = el("button", e.removed ? "chip gone" : "chip"), near = photo(e, onlyLeft(e), true), hand = byHand(e); b.type = "button";
+  const li = el("li"), b = el("button", e.removed ? "chip gone" : "chip"), near = photo(e, onlyLeft(e), true), hand = byHand(e); b.type = "button"; b.setAttribute("data-line", e.id);
   if (e.alerts.length) near.classList.add("a");
   b.append(near, el("b", "", at(shownAt(e)))); if (hand) b.append(el("span", "sr", hand), " ✎"); if (e.kind === "crossing") b.append(el("span", "did", `${nameOf(e)}, ${e.word || e.direction}`));
   b.title = [title(e), at(shownAt(e), true), ...e.alerts.map(a => `Alert: ${a}`), hand].filter(Boolean).join(" · "); b.setAttribute("aria-label", `Play: ${b.title}`);
@@ -769,7 +771,7 @@ async function home() {
   let jobs = [], live = [], read = [];
   try {  // a video may have been finished while another page was open
     const all = await ask("/api/jobs"); jobs = all.filter(j => j.state !== "done"); read = all.filter(j => j.state === "done");
-    live = await ask("/api/live"); cams = await ask("/api/cameras");
+    live = await ask("/api/live"); cams = await ask("/api/cameras"); if (live.some(l => l.watching)) await askMac();
   } catch (e) { return say(e.message, true); }
   if (tab !== "home") return;
   const box = $("list"), cards = el("div", "cards"); say("");
@@ -822,7 +824,7 @@ async function redraw(j) {  // a video already read: only the diary is made agai
 }
 // ---- a live camera ----
 function watching(l, box = el("div", "job")) {
-  const said = JSON.stringify([l.watching, l.state, l.since, l.why, l.video, l.behind > 10]); if (box.dataset.said === said) return box;
+  const said = JSON.stringify([l.watching, l.state, l.since, l.why, l.video, l.behind > 10, notices]); if (box.dataset.said === said) return box;
   const held = box.contains(document.activeElement) ? document.activeElement.textContent : null;
   const lost = l.state === "lost" || l.state === "failed";
   const text = !l.watching ? "Not being watched now." : l.state === "watching" ? `Watching now, since ${l.since}.${l.behind > 10 ? ` It is ${long(l.behind)} behind.` : ""}`
@@ -836,7 +838,12 @@ function watching(l, box = el("div", "job")) {
   if (l.watching) put("Stop watching", does("stop")); else put("Start watching", does("start"));
   put("Change the drawing", async () => { const p = await ask("/api/live/look", { camera:l.camera }); draw.live = true; beginLive(p, l.camera); });
   if (!l.watching) put("Forget its address", does("forget"));
-  box.append(row); return box;
+  box.append(row); if (l.watching && notices && cams.find(c => c.name === l.camera)?.rules.length) box.append(noticing(held)); return box;
+}
+function noticing(held) {  // whether an alert is also shown outside this window, and how to change that
+  const [text, word, what] = { ask:["This Mac can also show a notice when there is an alert.", "Turn on notices", "ask for notices"], on:["This Mac shows a notice when there is an alert.", "Try a notice", "try a notice"],
+    off:["Notices for SceneLog are switched off on this Mac, so alerts are only shown here.", "Open System Settings", "open notice settings"] }[notices];
+  const p = el("p", "more", text), b = button(word, async () => { await askMac(what); if (tab === "home" && what === "ask for notices") home(); }, "quiet"); p.append(" ", b); if (word === held) setTimeout(() => b.focus()); return p;
 }
 // ---- videos being read ----
 const BUSY = ["waiting", "running", "resting"]; let looking = 0;
@@ -858,7 +865,7 @@ function reading(j, box = el("div", "job")) {
 }
 async function look() {  // refresh what is being read, without redrawing the page
   if (tab !== "home") return;
-  let jobs, live; try { jobs = await ask("/api/jobs"); live = await ask("/api/live"); } catch (e) { return say(e.message, true); }
+  let jobs, live; try { jobs = await ask("/api/jobs"); live = await ask("/api/live"); if (live.some(l => l.watching)) await askMac(); } catch (e) { return say(e.message, true); }
   if (tab !== "home") return;
   const seenLive = [...document.querySelectorAll("[data-live]")].map(b => [b, live.find(l => l.camera === b.dataset.live)]);
   if (seenLive.some(([b, l]) => !l || JSON.parse(b.dataset.said)[0] !== l.watching)) return home();
@@ -879,6 +886,20 @@ function choices(keep, done) {  // cameras that have a diary to show; the newest
   if (done && read.some(c => c.name === done.camera)) { $("camera").value = done.camera; fillDays(done.started.slice(0, 10)); return true; }
   const kept = read.some(c => c.name === keep); $("camera").value = kept ? keep : newest(read).name;
   fillDays(kept ? $("date").value : undefined); return true;
+}
+let clipSoon = 0, pressed = null;  // a notice that was pressed before the page was ready for it
+async function fromNotice(n) {  // called by the Mac window: the alert's day, with its clip
+  if (!me) { pressed = n; return; }
+  if ($("dlg").open) $("dlg").close();
+  try { cams = await ask("/api/cameras"); } catch (e) { return say(e.message, true); }
+  if (!cams.find(c => c.name === n.camera)?.days.some(d => d.date === n.date)) { show("home"); return say("The alert of that notice is no longer in the diary."); }
+  tab = "alerts"; choices(n.camera); fillDays(n.date); await load(); if (tab !== "alerts" || !data || data.camera !== n.camera || data.date !== n.date) return;
+  const near = data.alerts.filter(a => a.name === n.title && Math.abs(a.s - n.s) <= 300).sort((a, b) => (b.id === n.alert) - (a.id === n.alert) || Math.abs(a.s - n.s) - Math.abs(b.s - n.s))[0];  // a line written anew has another number, and an old number can be given to another alert
+  const tile = near && document.querySelector(`#list .chip[data-line="${near.entry_id}"]`); if (!tile) return say("The alert of that notice is no longer in the diary, or its kind is hidden.");
+  tile.scrollIntoView({ block:"center" });
+  if (near.e.picture || !fresh(near.s)) { say(""); return tile.click(); }
+  say("This has just happened. Its clip opens here in about a minute.");  // unless the person goes on to something else meanwhile
+  const shown = data; clearTimeout(clipSoon); clipSoon = setTimeout(() => { if (data === shown && tab === "alerts" && !$("dlg").open) fromNotice(n); }, 10000);
 }
 const READS = ["diary", "alerts", "report"];
 async function go(name) {  // a diary can grow while another page is open, so it is asked for again
@@ -1441,7 +1462,7 @@ async function enter() {
   if (!who.name) return who.login ? doorway(who.first) : shut();
   me = who; $("door").hidden = true; $("inside").hidden = false; document.querySelector("aside").hidden = false; $("app").classList.add("in");
   try { cams = await ask("/api/cameras"); } catch (e) { return say(e.message, true); }
-  choices(); show("home");
+  choices(); show("home"); if (pressed) fromNotice(pressed); pressed = null;
 }
 enter();
 </script>

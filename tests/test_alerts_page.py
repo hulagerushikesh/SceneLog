@@ -104,3 +104,49 @@ def test_the_words_for_what_was_and_was_not_seen():
 def test_the_old_words_are_gone_from_the_page():
     shown = re.sub(r"//.*", "", PAGE.read_text())
     assert not re.search(r"all along|[Aa]lready here|still here|was here|never moved|never seen moving|noticed", shown)
+
+
+NOTICE = """
+const dlg = { open:false, close() { this.open = false; } }; page["dlg"] = dlg;
+let me = {}, cams = [], pressed = null, clicked = [], asked = 0; const shell = { async postMessage(what) { asked++; if (what === "ask for notices") return "on"; return "ask"; } }, home = () => says.push("home"), show = t => { tab = t; };
+const choices = () => {}, fillDays = () => {}, document = { querySelector:q => { const id = +q.match(/data-line="(\\d+)"/)[1]; return shownLines.includes(id) ? { scrollIntoView() {}, click() { clicked.push(id); } } : null; } };
+let shownLines = [1, 2], notices = null; const fresh = s => data.live && s > lastSeen() - 90; let load = async () => { data = day([car(1, 57100), car(2, 60000)], [group([1]), group([2])]); data.camera = "Gate"; data.date = "2026-12-31"; };
+"""
+
+
+def notice(steps):
+    page = PAGE.read_text()
+    code = page[page.index("let clipSoon = 0"):page.index("const READS")].replace("let clipSoon = 0, pressed = null;", "let clipSoon = 0;") + page[page.index("const askMac"):page.index("\n", page.index("const askMac"))]
+    code += page[page.index("function noticing"):page.index("// ---- videos being read")]
+    return run(NOTICE + code + steps)
+
+
+def test_a_pressed_notice_opens_the_clip_of_its_alert():
+    def n(alert, s, title="Late"):
+        return json.dumps({"camera": "Gate", "date": "2026-12-31", "alert": alert, "title": title, "s": s})
+    out = notice(f"""cams = [{{ name:"Gate", days:[{{ date:"2026-12-31" }}] }}]; const ask = async () => cams;
+        me = null; await fromNotice({n(1, 57100)}); out.push([clicked.length, pressed.alert]); me = {{}};
+        dlg.open = true; await fromNotice({n(2, 60000)}); out.push([...clicked], dlg.open, tab);
+        await fromNotice({n(99, 57090)}); out.push([...clicked]);
+        await fromNotice({n(99, 57090, "Other")}); shownLines = []; await fromNotice({n(1, 57100)}); out.push([...clicked], says.filter(x => /no longer/.test(x[0])).length);
+        cams = []; await fromNotice({n(1, 57100)}); out.push(tab, says.filter(x => /no longer/.test(x[0])).length);""")
+    assert out[0] == [0, 1]  # kept until the page is ready
+    assert out[1:4] == [[2], False, "alerts"]
+    assert out[4] == [2, 1]  # the line was written anew and has another number
+    assert out[5:7] == [[2, 1], 2] and out[7:] == ["home", 3]
+
+
+def test_a_notice_waits_for_a_clip_that_is_still_being_made_and_never_opens_another_alert():
+    out = notice("""cams = [{ name:"Gate", days:[{ date:"2026-12-31" }] }]; const ask = async () => cams, timers = [], setTimeout = f => timers.push(f), clearTimeout = () => {};
+        let ready = false; load = async () => { data = day([car(1, 8950, { picture:ready })], [group([1])]); data.live = true; data.camera = "Gate"; data.date = "2026-12-31"; };
+        const n = { camera:"Gate", date:"2026-12-31", alert:1, title:"Late", s:8950 };
+        await fromNotice(n); out.push([...clicked], says[says.length - 1][0], timers.length);
+        ready = true; await timers[0](); await new Promise(r => setImmediate(r)); out.push([...clicked]);
+        await fromNotice({ ...n, title:"At night" }); out.push([...clicked]);""")
+    assert out[0] == [] and "in about a minute" in out[1] and out[2] == 1 and out[3] == [1] and out[4] == [1]
+
+
+def test_the_live_camera_says_whether_this_mac_shows_notices():
+    out = notice("""tab = "home"; await askMac(); const p = noticing(); out.push(p.text()); await p.kids[1].onclick(); out.push(notices, says, noticing().text()); notices = "off"; out.push(noticing().text());""")
+    assert out[0].endswith("Turn on notices") and out[1:3] == ["on", ["home"]] and out[3].endswith("Try a notice")
+    assert "switched off" in out[4] and out[4].endswith("Open System Settings")

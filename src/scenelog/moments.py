@@ -20,6 +20,7 @@ BEFORE_S, AFTER_S = 4.0, 6.0  # a clip runs from this long before its moment to 
 MOST_S = 150.0  # the film is never longer than this
 TOGETHER_S = 4.0  # moments this close share one clip
 GROUP_S = 300.0  # alerts of one rule, each this close to the first of them, are shown as one
+THERE_S = 60  # not seen arriving and first noticed this soon: it was there when the video began
 STOP_S = 30.0  # the diary folds shorter stops away
 FRESH_S = 90.0  # a live camera's newest clips are not ready yet
 PARTS = {"crossing": (3.0, 4.0), "start": (1.0, 6.0), "end": (4.0, 1.0)}  # what is played before and after a moment
@@ -33,6 +34,21 @@ def span_of(s: float, source: dict) -> tuple[float, float]:
 def never(e: dict) -> bool:
     """There, but seen neither coming nor going."""
     return e["kind"] == "visit" and not e["arrival_seen"] and not e["leaving_seen"]
+
+
+def began(recording: dict, s: float) -> float:
+    """When the unbroken video around the moment ``s`` began: a camera that was away for a while begins again."""
+    start = end = None
+    for x in sorted((x for x in recording["sources"] if x["start_s"] <= s), key=lambda x: x["start_s"]):
+        if end is None or x["start_s"] - end > THERE_S:
+            start = x["start_s"]
+        end = x["end_s"] if end is None else max(end, x["end_s"])
+    return recording["start_s"] if start is None else start
+
+
+def from_start(e: dict, begin_s: float) -> bool:
+    """There already when its video (``began``) began."""
+    return e["kind"] == "visit" and not e["arrival_seen"] and e["start_s"] <= begin_s + THERE_S
 
 
 def spread(rows: list) -> list:
@@ -96,7 +112,7 @@ def joined(alerts: list[dict], entries: list[dict]) -> list[dict]:
     newest: dict[tuple, dict] = {}
     for a in sorted((a for a in alerts if a["entry_id"] in lines), key=lambda a: (a["s"], a["id"])):
         e = lines[a["entry_id"]]
-        key = a["rule"], a["name"], a["hidden"], e["recording_id"] if e["from_start"] else None
+        key = a["rule"], a["name"], a["hidden"], (e["recording_id"], e.get("began")) if e["from_start"] else None
         one = newest.get(key)
         if one is None or (not e["from_start"] and a["s"] - one["s"] > GROUP_S):
             one = newest[key] = {"id": a["id"], "s": a["s"], "rule": a["rule"], "name": a["name"], "hidden": a["hidden"], "from_start": e["from_start"], "alerts": []}

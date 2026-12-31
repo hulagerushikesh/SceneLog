@@ -172,6 +172,7 @@ def forget_camera(store: Store, folders: Folders, views: Path, name: str) -> Non
     if view := _own_file(json.loads(cam["scene"]).get("home_view"), views):
         view.unlink()
     store.set_setting("muted", [m for m in store.muted() if m["camera"] != name])
+    store.set_setting("told", [t for t in store.setting("told", []) if t["camera"] != cam["id"]])
     with store.db:
         store.db.execute("DELETE FROM cameras WHERE id = ?", (cam["id"],))  # its recordings, lines and clicks go with it
 

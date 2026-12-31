@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import os
 import signal
 import sys
@@ -66,6 +67,14 @@ def stop_with_the_window() -> None:
     os.kill(os.getpid(), signal.SIGTERM)
 
 
+def tell_the_window(notice: dict) -> None:
+    """One line for the Mac app, which makes a notice of it."""
+    try:
+        print(json.dumps({"notice": notice}), flush=True)
+    except OSError:  # the window is gone; the alert is in the diary
+        pass
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--store", default=str(ROOT / "outputs/scenelog.db"))
@@ -79,7 +88,8 @@ def main() -> int:
         return new_password(Path(args.store))
     try:
         server = make_server(Path(args.store), args.port, str(DETECTOR), ROOT / "scripts/phone_run.py",
-                             ROOT / "scripts/live_camera.py", login=args.login, example=ROOT / "example", closer=detector_file(ROOT, CLOSER))
+                             ROOT / "scripts/live_camera.py", login=args.login, example=ROOT / "example", closer=detector_file(ROOT, CLOSER),
+                             tell=tell_the_window if args.window else None)
     except OSError:
         lock = Path(args.store).with_suffix(".lock")
         page = (lock.read_text() if lock.exists() else "") or f"http://localhost:{args.port}/"
