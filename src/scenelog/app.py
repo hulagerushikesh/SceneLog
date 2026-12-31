@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import csv
 import fcntl
+import hashlib
 import hmac
 import io
 import json
@@ -40,7 +41,7 @@ from . import access
 from .access import Door
 from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
 from .looks import colour_of
-from .moments import FRESH_S, film, span_of
+from .moments import AFTER_S, BEFORE_S, FRESH_S, film, span_of
 from .names import Namer
 from .runner import Runner, already_read
 from .search import find
@@ -48,10 +49,13 @@ from .setup import VIDEO, SetupProblem, facts_of, picture, pick, scene_from, sta
 from .store import Store, source_at
 from .stream import address, one_picture
 from .watcher import Watcher
+from .which import follow
 
 PAGE = Path(__file__).with_name("app_page.html")
 HOSTS = {"localhost", "127.0.0.1", "[::1]"}
 MEDIA = re.compile(r"^/media/(\d+)/(start|end)\.(jpg|near\.jpg|mp4)$")
+SHOWN = re.compile(r"([0-9]{1,15})-(start|end)")  # a moment named in the address of a clip that shows several
+MOST_SHOWN, MOST_NAMED = 4, 50
 MAX_BODY = 64 * 1024
 ROOM_LEFT = 2_000_000_000  # bytes of disk a new video must leave free
 CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
@@ -70,6 +74,7 @@ class Pictures:
     and for everyone a fresh, enlarged search of the picture itself finds."""
 
     BLUR = "3"  # raised when blurring gets better, so pictures made before are made again
+    MARKS = 2  # raised when the marks around vehicles get better, so marked clips are made again
     LOOK_S = 0.2  # in a clip, a fresh search this often: as often as a video is read
 
     def __init__(self, folder: Path, detector_path: str | None = None):
@@ -109,7 +114,8 @@ class Pictures:
 
     def get(self, where, kind: str) -> tuple[bytes, dict]:
         """The picture or clip of a moment, and the moment. ``where`` is asked once it is our turn,
-        so a video deleted meanwhile is no longer shown."""
+        so a video deleted meanwhile is no longer shown. The moment's ``as_asked`` is False when the clip
+        does not mark just what was asked for: an older one, kept after its video went."""
         with self.lock:
             m = where()
             if m is None:
@@ -119,31 +125,67 @@ class Pictures:
     def _make(self, m: dict, kind: str) -> Path:
         import cv2
 
-        from .media import AFTER_S, BEFORE_S, CLIP_FPS, near_path, write_clip, write_thumb
+        from .media import CLIP_FPS, near_path, write_clip, write_thumb
 
         # named by what is shown, not by the line's number, which can change on a re-run
         box = "-".join(str(int(v)) for v in m["box"])
-        if kind == "mp4" and 0 < cv2.VideoCapture(m["video"]).get(cv2.CAP_PROP_FPS) < CLIP_FPS - 0.5:  # clips of so slow a video once ran too fast: none of those is used
-            box += f"-{CLIP_FPS}"
-        path = self.folder / f"{Path(m['video']).stem}_{int(m['t'] * 100)}_{box}.{'mp4' if kind == 'mp4' else 'jpg'}"
+        clip, marks = kind == "mp4", m.get("marks") if kind == "mp4" else None
+        there = Path(m["video"]).exists()
+        name = lambda b: self.folder / f"{Path(m['video']).stem}_{int(m['t'] * 100)}_{b}.{'mp4' if clip else 'jpg'}"  # noqa: E731 - keep.py deletes by this pattern
+
+        def marked(marks: list[dict]) -> Path:  # digits only, for the same reason
+            shown = [self.MARKS, *([round(x["t"], 2), *map(int, x["box"]), x["number"]] for x in marks)]
+            return name(f"{box}-{int(hashlib.sha256(json.dumps(shown).encode()).hexdigest()[:12], 16)}")
+
+        if marks:
+            path = marked(marks)
+        elif clip and 0 < cv2.VideoCapture(m["video"]).get(cv2.CAP_PROP_FPS) < CLIP_FPS - 0.5:  # clips of so slow a video once ran too fast: none of those is used
+            path = name(f"{box}-{CLIP_FPS}")
+        else:
+            path = name(box)
+        if clip and not there and not path.exists():  # an older clip of this moment is better than none, but not one whose corners may be on another vehicle
+            kept = [marked([m | {"number": ""}]), name(f"{box}-{CLIP_FPS}"), name(box)]
+            path, m["as_asked"] = next((p for p in kept if p.exists()), path), False
         want = near_path(path) if kind == "near.jpg" else path
         if not want.exists():
-            if not Path(m["video"]).exists():
+            if not there:
                 raise Problem(404, "The video file is no longer where it was")
             people = self._people(m["dets"])
             cap = cv2.VideoCapture(m["video"])
+            size = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
             try:
-                if kind != "mp4":
+                if not clip:
                     if not write_thumb(cap, m["t"], m["box"], people, path):
                         raise Problem(404, "This moment cannot be read from the video")
                 else:
                     part = path.with_name(path.stem + ".part.mp4")
                     write_clip(cap, cap.get(cv2.CAP_PROP_FPS) or 30.0, m["t"] - BEFORE_S, m["t"] + AFTER_S,
-                               people, m["shapes"], part)
+                               people, m["shapes"], part, [(follow(self._saved[1], x["t"], x["box"], size), x["number"]) for x in marks or []])
                     part.replace(path)
             finally:
                 cap.release()
         return want
+
+
+def clip_moment(store: Store, entry_id: int, end: bool, named: str = "") -> dict | None:
+    """The moment whose clip is asked for, with ``marks``: the vehicles to show in it, each {t, box, number}.
+
+    ``named``: the moments this clip stands for, as "80-start,81-start". Whatever is not a moment of the same
+    camera and video inside this clip, or was removed, is left out (``as_asked`` is False then). The rest gets
+    numbers by time, then by line, so the same moments always make the same clip. A person is never marked."""
+    m = store.moment(entry_id, end)
+    if m is None:
+        return None
+    asked = {(int(n[1]), n[2] == "end") for part in named.split(",")[:MOST_NAMED] if (n := SHOWN.fullmatch(part))}
+    found = {(i, last): store.moment(i, last) for i, last in asked}
+    here = [(x["t"], i, x) for (i, _), x in found.items() if x and x["video"] == m["video"] and x["camera"] == m["camera"]
+            and not x["removed"] and not x["person"] and m["t"] - BEFORE_S <= x["t"] <= m["t"] + AFTER_S]
+    lines: dict[int, dict] = {}  # one mark for each line, also when it both comes and goes in this clip
+    for _, i, x in sorted(here, key=lambda h: h[:2]):
+        lines.setdefault(i, x)
+    shown = list(lines.values())[:MOST_SHOWN] or [m]
+    marks = [x | {"number": str(i) if len(shown) > 1 else ""} for i, x in enumerate(shown, 1)]
+    return m | {"as_asked": len(lines) == len({i for i, _ in asked}), "marks": [{k: x[k] for k in ("t", "box", "number")} for x in marks if not x["person"]]}
 
 
 def is_live(store: Store, camera: str, date: str) -> bool:
@@ -594,19 +636,23 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                                   {"Content-Disposition": f'attachment; filename="scenelog-{name}.csv"'})
             m = MEDIA.match(url.path)
             if m:
-                data, moment = pictures.get(lambda: store.moment(int(m[1]), end=m[2] == "end", near=m[3] == "near.jpg"), m[3])
+                i, end = int(m[1]), m[2] == "end"
+                data, moment = pictures.get(lambda: clip_moment(store, i, end, q.get("show", "")) if m[3] == "mp4"
+                                            else store.moment(i, end, near=m[3] == "near.jpg"), m[3])
                 if m[3] == "mp4" and self.command != "HEAD":  # HEAD only makes the clip ready: nothing is sent, so nobody watched it
                     note(store, self.person["name"], "Played a clip", moment["about"])
-                return self._bytes(data, "video/mp4" if m[3] == "mp4" else "image/jpeg")
+                if m[3] != "mp4":
+                    return self._bytes(data, "image/jpeg")
+                return self._bytes(data, "video/mp4", {"X-Marks": "as asked" if moment.get("as_asked", True) else "other"})
             raise Problem(404, "There is no such page")
 
-        def _bytes(self, data: bytes, kind: str):
+        def _bytes(self, data: bytes, kind: str, extra: dict | None = None):
             """Not kept by the browser, so nothing is left behind after signing out."""
             want = re.match(r"bytes=(\d+)-(\d*)$", self.headers.get("Range", ""))  # browsers ask for video in parts
             if not want or int(want[1]) >= len(data):
-                return self._send(200, data, kind, {"Accept-Ranges": "bytes"})
+                return self._send(200, data, kind, {"Accept-Ranges": "bytes", **(extra or {})})
             a, b = int(want[1]), min(int(want[2] or len(data) - 1), len(data) - 1)
-            self._send(206, data[a:b + 1], kind, {"Accept-Ranges": "bytes", "Content-Range": f"bytes {a}-{b}/{len(data)}"})
+            self._send(206, data[a:b + 1], kind, {"Accept-Ranges": "bytes", "Content-Range": f"bytes {a}-{b}/{len(data)}", **(extra or {})})
 
         def _post(self, store: Store):
             if self.headers.get("X-SceneLog") != "1":

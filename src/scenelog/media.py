@@ -18,8 +18,11 @@ from PIL import Image
 from .moments import AFTER_S, BEFORE_S  # noqa: F401 - how far a clip runs around its moment
 from .privacy import blur_heads
 from .redact import boxes_from_tracks
+from .which import shown
 
 CLIP_FPS, CLIP_W = 10, 960
+MARK_OUT, MARK_MIN, MARK_LEAST = 6, 40, 16  # corners in a clip: this far outside the vehicle, this wide at least, none when less than this shows
+WHITE, BLACK, NUMBER = 3, 7, 32  # how thick the corners and their edge are, and the side of the square with the number
 THUMB_W, MIN_W, ASPECT = 480, 560, 1.6
 NEAR_W, NEAR_MIN_W = 256, 96  # the close-up: only the vehicle or person itself
 # a Mac writes H.264 by itself, so the app needs no encoder of its own (the usual one is under the GPL)
@@ -54,9 +57,40 @@ def _people(tracks, frame_bgr: np.ndarray, t: float):
     return tracks(frame_bgr, t) if callable(tracks) else boxes_from_tracks(tracks, t)
 
 
-def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: Path) -> None:
+def corners(box, w: int, h: int) -> tuple[int, int, int, int] | None:
+    """Where the corners around ``box`` go in a clip of ``w`` x ``h``: all inside it; None when too little of the vehicle shows."""
+    x1, y1, x2, y2 = max(0.0, box[0]), max(0.0, box[1]), min(float(w), box[2]), min(float(h), box[3])
+    if min(x2 - x1, y2 - y1) < MARK_LEAST:
+        return None
+    edge = BLACK // 2 + 1
+    x1, y1, x2, y2 = max(edge, x1 - MARK_OUT), max(edge, y1 - MARK_OUT), min(w - 1 - edge, x2 + MARK_OUT), min(h - 1 - edge, y2 + MARK_OUT)
+    if x2 - x1 < MARK_MIN:
+        x1 = min(max(edge, (x1 + x2 - MARK_MIN) / 2), w - 1 - edge - MARK_MIN)
+        x2 = x1 + MARK_MIN
+    return round(x1), round(y1), round(x2), round(y2)
+
+
+def draw_mark(img: np.ndarray, box, number: str = "") -> None:
+    """Four white corners with a black edge around ``box``, so they show on light and on dark; ``number`` in a black square."""
+    at = corners(box, img.shape[1], img.shape[0])
+    if at is None:
+        return
+    x1, y1, x2, y2 = at
+    arm = max(8, min(30, (x2 - x1) // 4, (y2 - y1) // 3))
+    lines = [np.array([[x, y + dy * arm], [x, y], [x + dx * arm, y]], np.int32) for x, dx in ((x1, 1), (x2, -1)) for y, dy in ((y1, 1), (y2, -1))]
+    for colour, thick in ((0, BLACK), (255, WHITE)):
+        cv2.polylines(img, lines, False, (colour,) * 3, thick)
+    if number:  # above the corner, or inside it at the top of the picture
+        top = y1 - NUMBER if y1 >= NUMBER else y1
+        cv2.rectangle(img, (x1, top), (x1 + NUMBER, top + NUMBER), (0, 0, 0), -1)
+        (tw, th), _ = cv2.getTextSize(number, cv2.FONT_HERSHEY_SIMPLEX, 0.9, 2)
+        cv2.putText(img, number, (x1 + (NUMBER - tw) // 2, top + (NUMBER + th) // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
+
+
+def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: Path, marks=()) -> None:
     """``shapes``: lines (2 points) and areas (3+ points) to draw on the clip.
     ``tracks``: people's tracks, or a function (picture, time) -> boxes of people.
+    ``marks``: the vehicles to show, each as (where it is over time, number or ""), see ``which``.
     The clip plays in real time: a video with fewer pictures a second than the clip has its pictures repeated."""
     w_out = CLIP_W
     h_out = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) * w_out / cap.get(cv2.CAP_PROP_FRAME_WIDTH) / 2) * 2)
@@ -79,7 +113,11 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: 
         frame = blurred(frame, _people(tracks, frame, t))
         for p in polys:
             cv2.polylines(frame, [p], len(p) > 2, (40, 40, 230), 3)
-        small = cv2.resize(frame, (w_out, h_out), interpolation=cv2.INTER_AREA).tobytes()
+        small = cv2.resize(frame, (w_out, h_out), interpolation=cv2.INTER_AREA)
+        scale = np.array([w_out / frame.shape[1], h_out / frame.shape[0]] * 2)
+        for box, number in shown(marks, t):
+            draw_mark(small, box * scale, number)
+        small = small.tobytes()
         while t_next <= min(t1, t + 0.5 / fps_src):
             proc.stdin.write(last if last and t_next < t - 0.5 / fps_src else small)  # nothing new until this picture: the one before stays
             t_next += step

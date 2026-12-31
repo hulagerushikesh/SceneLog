@@ -57,10 +57,63 @@ work: clips from slow cameras (5 to 8 pictures a second) played too fast.
   fast.
 - A real live camera, another browser than Chrome, a real phone and a screen reader.
 
+## Which vehicle
+
+**Also built on 31 December 2026.** Every clip about a vehicle now shows which one: four white
+corners around it, moving with it. They are part of the clip itself. When one clip shows two
+vehicles, each has a number, and the same number stands before its line under the clip. When
+SceneLog is not sure, it draws nothing. The page says so: "White corners show which vehicle.
+Where there are none, SceneLog was not sure." People get no corners.
+
+The researcher tried the rules on the clips of the diary first. Half were held back until the
+rules were fixed.
+
+| | Result |
+|---|---|
+| Held-back clips with the wrong vehicle marked | **0 of 66** |
+| Held-back clips with the vehicle marked at the moment itself | 66 of 66 |
+| Pictures in which the vehicle is visible and has corners | 99% |
+| Clips of the first half that marked something that was not a vehicle | 1 of 75, a frozen smear from damaged video |
+
+Claude did the counting, on two camera views, in daylight only.
+
+The reviewer then looked at 92 more clips, outside the films: **none marked another vehicle**.
+
+To look for the weak point, the corners were also started from 3,099 other moments, on 30 used videos:
+many vehicles, most of them small and far away, often passing each other. Now and then the corners
+slid over to the other vehicle, because two that pass each other are first found as one. Two rules
+now stop that. A vehicle seen beside it in the last second is remembered, and when it goes into the box
+nothing is drawn. When the box is suddenly much larger, with another vehicle there, the corners end.
+
+| Started from 3,099 other moments | Before | After |
+|---|---|---|
+| Clear jumps to another vehicle, videos used to choose the rules (1,621 starts) | 3 | **0** |
+| Clear jumps, the other videos (1,478 starts) | 5 | **0** |
+| Less clear cases, both together | 10 | 2 |
+| Diary clips with corners at the moment itself | 141 of 141 | 141 of 141 |
+| Pictures of those clips that keep their corners | all | 99.4% |
+
+These numbers are kinder than a real test. The other videos were not fully held back: their
+cases had been seen before the rules were made, and an earlier version was tried on them. Only cases where our
+own tracking disagrees were looked at, so a jump that fools both is not counted. Claude did the counting.
+
+**Weakest point:** still vehicles passing each other. The corners may go away there, and may lie around
+both for a moment. When the detector never tells the two apart, they can still end on the wrong one. The reviewer
+started again from 2,977 other moments and found one such case: the first box held two cars at once.
+It is not a line of the diary. In the clip of two arrivals at the loading bay, the first car also loses
+its corners while it is still in the picture.
+
+**Known and left as it is:** in a video of 25 or 30 pictures a second made with ordinary tools, the
+corners run about 0.07 seconds ahead of the vehicle. On the real recordings used here they do not, so
+one fixed shift would make those worse.
+
+When the video itself has been deleted, a clip kept of that vehicle alone is still played. If its corners are not
+the ones the page describes, the page leaves out the sentence and the numbers. A kept clip of two vehicles
+is not used for one of them, because its corners could be on the other.
+
 ## Next, in this order
 
-1. Show **which** vehicle a clip is about. In a full car park "Car left" is hard to follow.
-2. Count vehicles that never moved as one alert, not seven.
-3. Say "Red car, in" under the small pictures of the gate, not only a time.
-4. Plainer words for vehicles that were already there when the video began.
-5. Correct a time by pointing at the moment in the clip, not by typing it.
+1. Count vehicles that never moved as one alert, not seven.
+2. Say "Red car, in" under the small pictures of the gate, not only a time.
+3. Plainer words for vehicles that were already there when the video began.
+4. Correct a time by pointing at the moment in the clip, not by typing it.

@@ -52,7 +52,7 @@ def share(moments: list[dict]) -> list[dict]:
     """Clips in time order: {entry, end} says which clip, ``from`` and ``to`` which seconds of it,
     ``moments`` what is seen in it. Moments close together share the clip that shows most of them."""
     groups: list[list[dict]] = []
-    for m in sorted(moments, key=lambda m: m["at"]):
+    for m in sorted(moments, key=lambda m: (m["at"], m["entry"])):
         near = bool(groups) and m["at"] - groups[-1][0]["at"] <= TOGETHER_S
         if near and _holder([*groups[-1], m]):
             groups[-1].append(m)

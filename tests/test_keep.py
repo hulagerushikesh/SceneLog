@@ -163,3 +163,17 @@ def test_a_camera_being_read_or_watched_is_not_removed(place, tmp_path):
     with pytest.raises(ValueError, match="watching"):
         keep.forget_camera(s, f, tmp_path, "Yard")
     assert own.exists() and s.diary()
+
+
+@pytest.mark.parametrize("how", ["age", "camera"])
+def test_clips_that_show_which_vehicle_go_with_their_video(place, tmp_path, how):
+    s, f, own, _ = place
+    for name in ("IMG_1_100_1-2-3-4-19816006559853.mp4", "IMG_1_100_-92-801-191-930-37706129359130.mp4", "IMG_1_2_100_1-2-3-4-219816006559853.mp4"):
+        (f.pictures / name).write_bytes(b"x")
+    if how == "age":
+        choose(s, 30, None)
+        keep.delete(s, f, NOW)
+        assert [p.name for p in f.pictures.glob("*.mp4")] == ["IMG_1_2_100_1-2-3-4-219816006559853.mp4"]  # of the younger video
+    else:
+        keep.forget_camera(s, f, tmp_path / "views", "Yard")
+        assert not list(f.pictures.glob("*.mp4"))

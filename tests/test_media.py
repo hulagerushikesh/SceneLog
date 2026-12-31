@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
-from scenelog.media import context_box, near_path, write_clip, write_thumb
+from scenelog.media import context_box, corners, draw_mark, near_path, write_clip, write_thumb
 
 
 class OneFrame:
@@ -85,3 +85,65 @@ def test_pictures_a_camera_dropped_do_not_shorten_the_clip(tmp_path):
     while (got := clip.read())[0]:
         light.append(got[1].mean() > 120)
     assert 100 <= len(light) <= 101 and 49 <= light.index(True) <= 51  # the picture before the gap stays until there is a new one
+
+
+def marked(box, w=960, h=540, number="", ground=128):
+    img = np.full((h, w, 3), ground, np.uint8)
+    draw_mark(img, box, number)
+    return img
+
+
+def test_the_corners_are_white_on_black_and_leave_the_vehicle_free():
+    for ground in (0, 128, 255):
+        img = marked((300, 200, 500, 300), ground=ground)
+        assert (img[194, 294:310] == 255).all() and (img[191, 296:310] == 0).all() and (img[197, 300:310] == 0).all()  # white, black on both sides
+        assert (img[202:298, 302:498] == ground).all() and (img[194, 380:420] == ground).all()  # nothing on it, and only corners
+
+
+@pytest.mark.parametrize("box", [(-50, 200, 60, 300), (900, -20, 1000, 60), (850, 500, 940, 560), (-50, -50, 1000, 600), (940, 200, 1000, 300), (400, 0, 430, 20)])
+def test_the_corners_stay_inside_the_picture(box):
+    x1, y1, x2, y2 = corners(box, 960, 540)
+    assert x1 >= 4 and y1 >= 4 and x2 <= 955 and y2 <= 535 and x2 - x1 >= 40
+    assert (marked(box, number="2") == 255).any()
+
+
+def test_a_small_vehicle_gets_wider_corners_and_one_that_hardly_shows_gets_none():
+    x1, _, x2, _ = corners((300, 200, 318, 216), 960, 540)
+    assert (x1, x2) == (289, 329)
+    for box in ((-90, 200, 15, 300), (300, 535, 400, 600), (300, 200, 315, 300)):
+        assert corners(box, 960, 540) is None and (marked(box) == 128).all()
+
+
+def test_each_number_is_drawn_in_a_black_square_at_the_corner():
+    for box, top in (((300, 200, 500, 300), 162), ((300, 5, 500, 300), 4)):  # above it, or inside at the top of the picture
+        square = marked(box, number="1")[top + 2:top + 30, 298:324]
+        assert 0.6 < (square == 0).mean() < 0.98 and (square > 200).any()
+    assert (marked((300, 200, 500, 300), number="1") != marked((300, 200, 500, 300), number="2")).any()
+
+
+def pictures_of(path):
+    clip, out = cv2.VideoCapture(str(path)), []
+    while (got := clip.read())[0]:
+        out.append(got[1])
+    return out
+
+
+def test_a_clip_is_only_marked_where_the_vehicle_was_seen_and_is_the_same_without_marks(tmp_path):
+    cap, path = striped(tmp_path / "in.mp4", 10), [(8.0, np.array([400.0, 200, 500, 300])), (8.6, np.array([460.0, 200, 560, 300]))]
+    for name, more in (("old", ()), ("none", ([],)), ("empty", ([([], "")],)), ("marked", ([(path, "")],))):
+        write_clip(cap, 10, 5.0, 15.0, lambda f, t: [], [], tmp_path / f"{name}.mp4", *more)
+    old, new = pictures_of(tmp_path / "old.mp4"), pictures_of(tmp_path / "marked.mp4")
+    for same in ("none", "empty"):
+        assert all((a == b).all() for a, b in zip(old, pictures_of(tmp_path / f"{same}.mp4"), strict=True))
+    seen = [i / 10 + 5 for i, (a, b) in enumerate(zip(old, new, strict=True)) if np.abs(a.astype(int) - b).max() > 100]
+    assert (min(seen), max(seen)) == (pytest.approx(7.9), pytest.approx(8.7))  # not before it appears, and not after it is gone
+    left = [np.argmax((new[i][294, 540:, 0] > 150)) for i in (30, 33, 36)]
+    assert left[0] < left[1] < left[2]
+
+
+def test_a_mark_is_drawn_after_the_heads_are_blurred(tmp_path, monkeypatch):
+    done = []
+    monkeypatch.setattr("scenelog.media.blurred", lambda frame, people: done.append("blur") or frame)
+    monkeypatch.setattr("scenelog.media.draw_mark", lambda *a: done.append("mark"))
+    write_clip(striped(tmp_path / "in.mp4", 10, 2), 10, 0.0, 0.3, lambda f, t: [], [], tmp_path / "out.mp4", [([(0.0, np.zeros(4)), (0.4, np.zeros(4))], "")])
+    assert done == ["blur", "mark"] * (len(done) // 2) and done

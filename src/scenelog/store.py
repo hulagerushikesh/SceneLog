@@ -315,10 +315,11 @@ class Store:
                 self.db.execute("UPDATE entries SET detail = ? WHERE id = ?", (json.dumps(detail | {"look": look}), entry_id))
 
     def moment(self, entry_id: int, end: bool = False, near: bool = False) -> dict | None:
-        """Where to look for a line's first (or last) moment: {video, dets, t, box, shapes, about},
-        ``t`` in seconds into that video; None when its video is not known or no longer kept.
+        """Where to look for a line's first (or last) moment: {video, dets, t, box, shapes, about, person,
+        camera, removed}, ``t`` in seconds into that video; None when its video is not known or no longer kept.
         ``near`` asks for the moment nearby at which the vehicle is seen best, where that is known."""
-        r = self.db.execute("SELECT e.start_s, e.end_s, e.detail, e.place, r.date, r.sources, c.scene, c.name FROM entries e "
+        r = self.db.execute("SELECT e.start_s, e.end_s, e.detail, e.place, e.what, r.date, r.sources, c.scene, c.name, "
+                            "(SELECT value FROM corrections WHERE entry_id = e.id AND field = 'removed' ORDER BY id DESC LIMIT 1) AS removed FROM entries e "
                             "JOIN recordings r ON r.id = e.recording_id JOIN cameras c ON c.id = r.camera_id "
                             "WHERE e.id = ?", (entry_id,)).fetchone()
         if r is None or (end and r["end_s"] is None):
@@ -333,7 +334,8 @@ class Store:
         if near and not end and (best := (detail.get("look") or {}).get("near")):
             t, box = best["clip_s"], best["box"]
         return {"video": src["video"], "dets": src.get("dets"), "t": t, "box": box,
-                "shapes": [x for x in shapes if x], "about": f"{r['name']}, {r['date']}, {r['place']} at {at}"}
+                "shapes": [x for x in shapes if x], "about": f"{r['name']}, {r['date']}, {r['place']} at {at}",
+                "person": r["what"] == "person", "camera": r["name"], "removed": r["removed"] == "true"}
 
     def diary(self, camera: str | None = None, date: str | None = None, from_s: float | None = None,
               to_s: float | None = None, with_removed: bool = False) -> list[dict]:

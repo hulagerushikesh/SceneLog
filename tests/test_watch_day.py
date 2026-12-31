@@ -12,7 +12,7 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node
 STAND_INS = r"""
 const node = () => ({ hidden:true, style:{}, classList:{ add() {}, remove() {} }, attrs:{}, kids:[], heard:{}, textContent:"", disabled:false,
   setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k] ?? null; }, removeAttribute(k) { delete this.attrs[k]; },
-  append(...x) { this.kids.push(...x); }, replaceChildren(...x) { this.kids = x; }, focus() {}, showModal() {}, scrollIntoView() {},
+  append(...x) { this.kids.push(...x); }, prepend(...x) { this.kids.unshift(...x); }, replaceChildren(...x) { this.kids = x; }, focus() {}, showModal() {}, scrollIntoView() {},
   addEventListener(n, f) { (this.heard[n] ??= []).push(f); }, fire(n) { for (const f of this.heard[n] || []) f(); },
   text() { return [this.textContent, ...this.kids.map(k => k.text())].filter(Boolean).join(" "); } });
 const page = {}, $ = id => page[id] ??= node(), el = (t, c, text) => Object.assign(node(), { textContent:text ?? "" }), button = (w, f) => Object.assign(el("", "", w), { onclick:f });
@@ -28,6 +28,7 @@ const loads = () => { v.readyState = 1; v.fire("loadedmetadata"); v.readyState =
 const plays = to => { while (v.time < to) { v.time = Math.min(to, v.time + .25); v.fire("timeupdate"); } };
 const and = l => l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`, many = (n, one, more) => `${n} ${n === 1 ? one : more || one + "s"}`, things = (l, n) => many(n, "vehicle");
 const at = String, title = e => `car ${e.id}`, never = e => e.kind === "visit" && !e.arrival_seen && !e.leaving_seen, whole = () => true, length = () => 60, long = String;
+const checked = [], checkCorners = url => { checked.push(url); };
 const clipOf = e => `clip${e.id}`, mend = () => {}, judging = () => {}, unwatched = () => [];
 const day = (n, more = {}) => ({ live:false, covered:[[0, 9]], alerts:[], entries:Array.from({ length:n }, (_, id) => ({ id, kind:"crossing", start_s:id })),
   film:{ missed:false, clips:Array.from({ length:n }, (_, i) => ({ entry:i, end:false, from:1, to:8, moments:[{ entry:i, end:false, at:4, alerts:[] }] })),
@@ -100,3 +101,51 @@ def test_two_alerts_on_one_line_are_both_named_and_counted():
 def test_the_check_on_vehicles_is_only_said_where_it_applies():
     without, said = play("""for (const missed of [false, true]) { data = day(1); data.film.missed = missed; watchDay(); loads(); plays(8); out.push(card().join(" ")); }""")
     assert "In our own checks" not in without and "1 in 4 stops and departures of vehicles." in said
+
+
+TWO = """data = day(3); data.film.clips = [{ entry:1, end:false, from:0, to:8, moments:[{ entry:0, end:true, at:1, alerts:[] }, { entry:1, end:false, at:4, alerts:[] }] },
+    { entry:2, end:false, from:0, to:8, moments:[{ entry:2, end:false, at:4, alerts:[] }] }]; const numbers = () => $("cap").kids.map(k => k.kids.filter(x => typeof x.textContent === "number").map(x => x.textContent)).flat();\n"""
+
+
+def test_a_clip_with_two_vehicles_is_played_and_asked_ahead_with_the_same_address():
+    first, second, numbers, one = play(TWO + """watchDay(); out.push([...asked]); const n = numbers(); reel(1); $("before").onclick(); film.ready.clear(); prepare(0); out.push([asked[0], ahead[0]], n); reel(1); out.push(numbers());""")
+    assert first == ["clip1&show=0-end,1-start"] and second == [first[0]] * 2
+    assert numbers == [1, 2] and one == []  # a clip about one vehicle needs no number
+
+
+def test_only_vehicles_are_named_in_the_address_and_numbered():
+    address, numbers, said, alone, silent = play(TWO + """data.entries[0].what = "person"; watchDay(); out.push(asked[0], numbers(), !$("corners").hidden);
+        data.entries[1].what = "person"; reel(0); out.push(asked.at(-1), $("corners").hidden);""")
+    assert (address, numbers, said) == ("clip1&show=1-start", [], True) and (alone, silent) == ("clip1", True)
+
+
+def test_the_numbers_go_by_the_time_scenelog_wrote_then_by_line():
+    address, numbers, corrected, tied = play(TWO + """const [a, b] = data.film.clips[0].moments; a.end = false; data.entries[1].start_s = 5; data.entries[0].start_s = 5; data.film.clips[0].moments = [b, a];
+        watchDay(); out.push(asked[0], numbers()); $("dlg").close = () => {}; data.entries[0].start_s = 3; data.entries[0].original = { start_s:9 }; watchDay(); out.push(asked[1], numbers());""")
+    assert (address, numbers) == ("clip1&show=0-start,1-start", [2, 1]) and (corrected, tied) == ("clip1&show=1-start,0-start", [1, 2])
+
+
+def test_the_words_and_numbers_go_when_the_clip_played_shows_other_corners():
+    page = PAGE.read_text()
+    check = page[page.index("async function checkCorners"):page.index("// ---- watch the day")]
+    r = subprocess.run(["node", "-e", """const run = async (says, playing) => { let gone = 0; const parts = { corners:{ hidden:false }, vid:{ getAttribute:() => playing } }, $ = id => parts[id], document = { querySelectorAll:() => [{ remove:() => gone++ }] };
+        const fetch = async () => { if (!says) throw new Error("away"); return { headers:{ get:() => says } }; };
+        """ + check + """await checkCorners("a"); return [parts.corners.hidden, gone]; };
+        (async () => console.log(JSON.stringify([await run("other", "a"), await run("as asked", "a"), await run("other", "b"), await run("", "a")])))();"""], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [[True, 1], [False, 0], [False, 0], [False, 0]]  # not when another clip plays by now
+
+
+def test_every_clip_with_corners_is_checked_once():
+    (checked,) = play(TWO + """data.entries[2].what = "person"; watchDay(); reel(1); reel(0); out.push(checked);""")
+    assert checked == ["clip1&show=0-end,1-start"] * 2  # and the clip about a person is not
+
+
+def test_the_same_vehicle_coming_and_going_in_one_clip_has_one_mark():
+    address, numbers = play(TWO + """data.film.clips[0].moments[0] = { entry:1, end:true, at:1, alerts:[] }; watchDay(); out.push(asked[0], numbers());""")
+    assert address == "clip1&show=1-end" and numbers == []
+
+
+def test_the_words_about_the_corners_are_not_on_the_last_card():
+    during, after = play("""data = day(1); watchDay(); out.push($("corners").hidden); loads(); plays(8); out.push($("corners").hidden);""")
+    assert (during, after) == (False, True)

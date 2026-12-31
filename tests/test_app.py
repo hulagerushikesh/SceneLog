@@ -1,6 +1,7 @@
 import http.client
 import io
 import json
+import re
 import shutil
 import subprocess
 import threading
@@ -10,7 +11,7 @@ import numpy as np
 import pytest
 
 from scenelog import access
-from scenelog.app import PAGE, Pictures, day, make_server, missed_some
+from scenelog.app import PAGE, Pictures, Problem, clip_moment, day, make_server, missed_some
 from scenelog.keep import _pictures_of
 from scenelog.store import Store
 
@@ -103,7 +104,7 @@ def test_the_check_on_vehicles_is_not_said_of_people():
 
 def test_a_clip_of_a_slow_video_gets_a_name_of_its_own(tmp_path, monkeypatch):
     made = []
-    monkeypatch.setattr("scenelog.media.write_clip", lambda cap, fps, t0, t1, people, shapes, out: (made.append(fps), out.write_bytes(b"new")))
+    monkeypatch.setattr("scenelog.media.write_clip", lambda cap, fps, t0, t1, people, shapes, out, marks: (made.append(fps), out.write_bytes(b"new")))
     monkeypatch.setattr("scenelog.app.Pictures._people", lambda self, dets: None)
     p = Pictures(tmp_path / "pictures")
     for fps in (5, 10, 25):
@@ -116,6 +117,118 @@ def test_a_clip_of_a_slow_video_gets_a_name_of_its_own(tmp_path, monkeypatch):
         assert p.get(lambda m=m: m, "mp4")[0] == p.get(lambda m=m: m, "mp4")[0] == (b"new" if fps == 5 else b"kept")
         assert len(_pictures_of(m["video"], p.folder)) == (2 if fps == 5 else 1)  # and it is still deleted with its video
     assert made == [5]
+
+
+@pytest.fixture
+def bay(tmp_path):
+    """Three vehicles and a person within one clip, and a vehicle in the next video."""
+    s = Store(tmp_path / "bay.db")
+    files = [{"name": n, "start_s": a, "end_s": a + 100.0, "video": str(tmp_path / f"{n}.mp4"), "dets": "x"} for n, a in (("one", 100.0), ("two", 201.0))]
+    rec = s.recording(s.camera("Bay", {"places": []}), "2026-12-24", 100.0, 301.0, files)
+    s.save_entries(rec, [{"place": "bay", "kind": "visit", "what": what, "start_s": start, "end_s": end, "arrival_seen": True, "leaving_seen": True,
+                          "detail": {"box": [i, 2, 3, 4], "end_box": [i, 9, 9, 9]}}
+                         for i, (start, end, what) in enumerate((
+                             (150.0, 153.0, "vehicle"), (152.0, 190.0, "vehicle"), (153.0, None, "person"), (156.5, None, "vehicle"), (202.0, None, "vehicle")), 1)])
+    yield s
+    s.close()
+
+
+def drawn(store, line, named="", end=False):
+    return [(x["t"], x["box"][0], x["number"]) for x in clip_moment(store, line, end, named)["marks"]]
+
+
+def test_a_clip_marks_the_vehicle_it_is_about(bay):
+    assert drawn(bay, 1) == [(50.0, 1, "")] and drawn(bay, 1, end=True) == [(53.0, 1, "")]
+    assert drawn(bay, 3) == []  # a person is not marked
+    bay.correct(1, "start_s", 170.0, "Asha")
+    assert drawn(bay, 1) == [(50.0, 1, "")]  # the time SceneLog wrote, like the clip itself
+    mine = bay.add_by_hand(1, "Asha", "bay", "visit", 150.0, what="vehicle")
+    assert clip_moment(bay, mine, False) is None and clip_moment(bay, 999, False) is None
+
+
+def test_a_clip_for_two_moments_marks_both_with_the_numbers_of_the_caption(bay):
+    assert drawn(bay, 2, "1-start,2-start") == [(50.0, 1, "1"), (52.0, 2, "2")]
+    assert drawn(bay, 2, "2-start,1-start") == drawn(bay, 2, "1-end,2-start,x,999-start,1-start,3-start,2-start") == drawn(bay, 2, "1-start,2-start")  # one set of moments, one clip
+    assert drawn(bay, 1, "1-start,1-end,2-start") == [(50.0, 1, "1"), (52.0, 2, "2")]  # one vehicle, one number
+    assert drawn(bay, 3, "1-start") == [(50.0, 1, "")]  # a person's clip in which one vehicle comes as well
+    assert drawn(bay, 1, "3-start") == [(50.0, 1, "")] and drawn(bay, 3, "3-start") == []  # with nothing left it is the clip of its own line
+
+
+@pytest.mark.parametrize("odd", ["", ",", "x", "1", "1-begin", "-1-start", "1-start.mp4", "../1-start", "999-start", "5-start", "2-end", "4-end", "9" * 400 + "-start", "٣-start"])
+def test_what_does_not_belong_in_the_clip_is_ignored(bay, odd):
+    assert drawn(bay, 1, odd) == [(50.0, 1, "")]
+    assert drawn(bay, 1, f"{odd},1-start,2-start") == [(50.0, 1, "1"), (52.0, 2, "2")]  # and takes no number
+    assert clip_moment(bay, 1, False, "1-start,2-start")["as_asked"] and not clip_moment(bay, 1, False, "1-start,999-start")["as_asked"]
+
+
+def test_at_most_four_vehicles_are_marked_and_two_at_once_go_by_their_line(bay):
+    rec = bay.db.execute("SELECT id FROM recordings").fetchone()[0]
+    bay.save_entries(rec, [{"place": "bay", "kind": "visit", "what": "vehicle", "start_s": s, "detail": {"box": [i, 2, 3, 4]}}
+                           for i, s in enumerate((150.0, 151.0, 151.0, 152.0, 153.0, 154.0), 1)])
+    ids = [e["id"] for e in bay.diary()]
+    assert drawn(bay, ids[0], ",".join(f"{i}-start" for i in reversed(ids))) == [(50.0, 1, "1"), (51.0, 2, "2"), (51.0, 3, "3"), (52.0, 4, "4")]
+
+
+def test_a_line_of_another_camera_and_a_removed_line_get_no_corners(bay):
+    files = json.loads(bay.db.execute("SELECT sources FROM recordings").fetchone()[0])
+    other = bay.recording(bay.camera("Gate", {"places": []}), "2026-12-24", 100.0, 301.0, files)  # a second camera made from the same video
+    bay.save_entries(other, [{"place": "in", "kind": "crossing", "what": "vehicle", "start_s": 151.0, "detail": {"box": [7, 2, 3, 4]}}])
+    (gate,) = [e["id"] for e in bay.diary("Gate")]
+    assert drawn(bay, 1, f"1-start,{gate}-start") == [(50.0, 1, "")] and drawn(bay, gate) == [(51.0, 7, "")]
+    bay.correct(2, "removed", True, "Asha")
+    assert drawn(bay, 1, "1-start,2-start") == [(50.0, 1, "")]
+    bay.undo(2)
+    assert len(drawn(bay, 1, "1-start,2-start")) == 2
+
+
+def test_marked_clips_have_names_of_their_own_that_are_deleted_with_their_video(tmp_path, monkeypatch):
+    made = []
+    monkeypatch.setattr("scenelog.media.write_clip", lambda cap, fps, t0, t1, people, shapes, out, marks: (made.append([n for _, n in marks]), out.write_bytes(b"new")))
+    monkeypatch.setattr("scenelog.app.Pictures._people", lambda self, dets: None)
+    monkeypatch.setattr("scenelog.app.follow", lambda *a: [])
+    p, video = Pictures(tmp_path / "pictures"), tmp_path / "v_1.mp4"
+    video.write_bytes(b"")
+    one, two = {"t": 1.0, "box": [-1.5, 2, 3, 4], "number": ""}, {"t": 2.0, "box": [5, 6, 7, 8], "number": "2"}
+    m = {"video": str(video), "dets": "x", "t": 1.0, "box": [-1.5, 2, 3, 4], "shapes": []}
+    asked = [m | {"marks": k, "as_asked": True} for k in ([], [one], [one | {"number": "1"}, two], [two | {"number": "1"}, one | {"number": "2"}])]
+    old = p.folder / "v_1_100_-1-2-3-4.mp4"
+    old.write_bytes(b"old")
+    assert [p.get(lambda a=a: a, "mp4")[0] for a in asked * 2] == [b"old", b"new", b"new", b"new"] * 2
+    assert made == [[""], ["1", "2"], ["1", "2"]] and old.read_bytes() == b"old"
+    assert len(_pictures_of(str(video), p.folder)) == len(list(p.folder.glob("*.mp4"))) == 4
+
+
+def test_when_the_video_is_gone_only_a_kept_clip_of_this_vehicle_alone_is_played(tmp_path, monkeypatch):
+    monkeypatch.setattr("scenelog.media.write_clip", lambda cap, fps, t0, t1, people, shapes, out, marks: out.write_bytes(repr([n for _, n in marks]).encode()))
+    monkeypatch.setattr("scenelog.app.Pictures._people", lambda self, dets: None)
+    monkeypatch.setattr("scenelog.app.follow", lambda *a: [])
+    p, video = Pictures(tmp_path / "pictures"), tmp_path / "v_1.mp4"
+    video.write_bytes(b"")
+    m = {"video": str(video), "dets": "x", "t": 1.0, "box": [1, 2, 3, 4], "shapes": []}
+    one, two = {"t": 1.0, "box": [1, 2, 3, 4], "number": ""}, {"t": 2.0, "box": [5, 6, 7, 8], "number": "2"}
+
+    def played(*marks):
+        clip, moment = p.get(lambda: m | {"marks": list(marks), "as_asked": True}, "mp4")
+        return clip, moment["as_asked"]
+
+    shared, single = (one | {"number": "1"}, two), (one,)
+    assert played(*shared) == (b"['1', '2']", True) and played(*single) == (b"['']", True)
+    plain, slow = p.folder / "v_1_100_1-2-3-4.mp4", p.folder / "v_1_100_1-2-3-4-10.mp4"
+    plain.write_bytes(b"old")
+    slow.write_bytes(b"old and slow")
+    (p.folder / "v_1_100_1-2-3-4-77.part.mp4").write_bytes(b"half a clip")
+    (p.folder / "v_1_100_1-2-3-44.mp4").write_bytes(b"another vehicle")
+    video.unlink()
+    assert played(*shared) == (b"['1', '2']", True) and played(*single) == (b"['']", True)  # what was made stays there to be played
+    asked = (one | {"number": "1"}, two | {"box": [9, 9, 9, 9]})  # never made
+    seen = []
+    for _ in range(3):
+        seen.append(played(*asked))
+        next(f for f in p.folder.glob("*.mp4") if f.read_bytes() == seen[-1][0]).unlink()
+    assert seen == [(b"['']", False), (b"old and slow", False), (b"old", False)]
+    assert played(*shared)[1]  # the clip of both is still there, but its corners may be on the other one
+    with pytest.raises(Problem, match="no longer"):
+        played(*asked)
 
 
 def test_a_day_still_going_on_leaves_out_what_is_too_fresh(app, tmp_path, monkeypatch):
@@ -158,6 +271,8 @@ def test_making_the_next_clip_ready_sends_nothing_and_is_not_noted(app, tmp_path
 
     r, body = app("HEAD", clip)
     assert (r.status, body, made, played()) == (200, b"", ["mp4"], [])
+    assert r.headers["X-Marks"] == "as asked" and app("HEAD", clip + "?show=999-start")[0].headers["X-Marks"] == "other"  # for the words under the clip
+    del made[1:]
     r, body = app("GET", clip)
     assert (r.status, body, len(played())) == (200, b"0123456789", 1)
 
@@ -214,6 +329,11 @@ def test_the_page_script_has_no_mistake_that_stops_it(tmp_path):
     script.write_text(page[page.rindex("<script>") + 8:page.rindex("</script>")])
     r = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_no_two_parts_of_the_page_share_a_name():
+    ids = re.findall(r' id="([^"]+)"', PAGE.read_text())  # the script finds a part by its name, and gets the first one
+    assert sorted(ids) == sorted(set(ids))
 
 
 def test_a_search_in_words_gives_the_filters(app):

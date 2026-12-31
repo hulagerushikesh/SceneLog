@@ -207,6 +207,7 @@
   #wait { position:absolute; inset:0; display:grid; place-items:center; color:#dfe6ea; padding:24px; text-align:center; }
   .bar { display:flex; gap:12px 16px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:16px 20px; } #cap { margin-right:auto; font-weight:600; font-size:18px; } .bar .acts { margin-left:auto; }
   .steps { display:flex; align-items:center; margin-left:-8px; }
+  #corners { margin:0; padding:10px 20px 0; line-height:1.4; } .num { display:inline-grid; place-items:center; width:22px; height:22px; margin-right:8px; background:#000; color:#fff; font-size:15px; line-height:1; box-shadow:0 0 0 1px var(--edge); }  /* as drawn in the clip */
   .reel-on #cap { display:grid; flex:1 1 260px; line-height:1.4; } #cap .flag { display:block; } #cap .more { font-weight:400; } #over { padding:32px 24px 8px; outline:0; } #over h2 { margin:0 0 12px; font-size:26px; line-height:1.3; letter-spacing:-.015em; } #over p { margin:0 0 8px; max-width:60ch; } #over .row { margin-top:20px; }
   .watch { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 24px; } .watch p { margin:0; color:var(--ink-2); } .watch .main svg { fill:currentColor; stroke:none; }
   #fix { padding:0 20px 20px; } #fix p { margin:12px 0 0; } #fix p:empty { display:none; } #fix > .row:last-child { margin-top:16px; }
@@ -349,6 +350,7 @@
 </div>
 <dialog id="dlg" aria-labelledby="cap">
   <div class="screen" id="screen"><video id="vid" controls playsinline muted preload="auto"></video><div id="wait">Getting the clip ready…</div></div>
+  <p class="more" id="corners" hidden>White corners show which vehicle. Where there are none, SceneLog was not sure.</p>
   <div id="over" tabindex="-1" hidden></div>
   <div class="bar"><div class="steps" id="steps"><button class="round" type="button" id="before" aria-label="The event before"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button><button class="round" type="button" id="after" aria-label="The next event"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button></div><span id="cap"></span><div class="acts">
     <button class="plain" id="pause" type="button" hidden>Pause</button>
@@ -1240,7 +1242,7 @@ function judging() {  // a clip opened from the alerts, or shown for one, can be
   }));
 }
 function play(e, end) {
-  current = e; moment = end ? e.end_s : e.start_s; $("screen").hidden = !e.picture; $("mend").hidden = false; if (!$("dlg").open) mend(false);
+  current = e; moment = end ? e.end_s : e.start_s; $("screen").hidden = !e.picture; $("corners").hidden = !e.picture || e.what === "person"; $("mend").hidden = false; if (!$("dlg").open) mend(false);
   const v = $("vid"), url = clipOf(e, end);
   $("wait").hidden = false; $("wait").textContent = "Getting the clip ready…"; if (e.picture) v.src = url;
   $("cap").textContent = `${title(e)} · ${at(end ? e.end_s : e.start_s, true)}`;
@@ -1248,7 +1250,11 @@ function play(e, end) {
   $("first").textContent = e.arrival_seen ? "Arriving" : "First seen"; $("last").textContent = e.leaving_seen ? "Leaving" : "Last seen";
   $("first").setAttribute("aria-pressed", String(!end)); $("last").setAttribute("aria-pressed", String(!!end));
   const i = order.indexOf(e), go = (id, x) => { $(id).disabled = !x; $(id).onclick = () => { mend(false); play(x, onlyLeft(x)); }; }; $("steps").hidden = i < 0 || order.length < 2; go("before", order[i - 1]); go("after", i < 0 ? null : order[i + 1]);
-  judging(); if (!$("dlg").open) $("dlg").showModal(); if (e.picture) v.play().catch(() => {});
+  judging(); if (!$("dlg").open) $("dlg").showModal(); if (e.picture) v.play().catch(() => {}); if (!$("corners").hidden) checkCorners(url);
+}
+async function checkCorners(url) {  // when the video itself is gone, an older clip may be played: without corners, or with others than are named here
+  try { if ((await fetch(url, { method:"HEAD" })).headers.get("X-Marks") !== "other" || $("vid").getAttribute("src") !== url) return; } catch (x) { return; }
+  $("corners").hidden = true; for (const n of document.querySelectorAll("#cap .num")) n.remove();
 }
 // ---- watch the day: its few moments that matter, one clip after another (chosen in scenelog/moments.py) ----
 const CHECKED = "In our own checks it missed about 1 in 4 stops and departures of vehicles.";  // for places where vehicles stop; put the newest check's number here
@@ -1267,23 +1273,32 @@ function halt() {  // Pause or Play
   hold(!film.paused); clearTimeout(film.timer);
   if (film.failed) { if (!film.paused) onward(); } else if (film.paused) $("vid").pause(); else if ($("vid").getAttribute("src")) start();
 }
+const wrote = m => { const f = m.end ? "end_s" : "start_s"; return m.e.original?.[f] ?? m.e[f]; };  // the time SceneLog wrote: a clip goes by that one
+const marks = c => c.moments.filter(m => m.e.what !== "person").sort((a, b) => wrote(a) - wrote(b) || a.entry - b.entry).filter((m, i, l) => l.findIndex(x => x.e === m.e) === i).slice(0, 4);  // one for each vehicle with corners in this clip, in the order in which app.py numbers them
+const marked = c => marks(c).map(m => m.e);
+const holds = c => c.moments.find(m => m.entry === c.entry && m.end === c.end).e;  // the line whose clip it is
+function reelOf(c) {  // the address of a clip in the film; playing it and asking ahead must use the same one, or it is made twice
+  const shown = marks(c).map(m => `${m.entry}-${m.end ? "end" : "start"}`);
+  return clipOf(holds(c), c.end) + (c.moments.length > 1 && shown.length ? `&show=${shown.join(",")}` : "");
+}
 function reel(i, wait = 0) {  // show clip number i; after the last one comes the end card
   const v = $("vid"), n = film.clips.length, c = film.clips[i], over = !c; clearTimeout(film.timer); clearTimeout(film.asking); Object.assign(film, { at:i, since:NaN, failed:false });
-  $("screen").hidden = $("cap").hidden = $("pause").hidden = over; $("over").hidden = !over; $("steps").hidden = false;
+  const which = over ? [] : marked(c); $("screen").hidden = $("cap").hidden = $("pause").hidden = over; $("corners").hidden = !which.length; $("over").hidden = !over; $("steps").hidden = false;
   for (const [id, to, ok] of [["before", i - 1, i > 0], ["after", i + 1, !over]]) { $(id).disabled = !ok; $(id).onclick = () => { film.row = 0; reel(to, 300); }; }
   if (over) { current = null; judging(); v.pause(); v.removeAttribute("src"); v.load(); return ending(); }
-  const e = c.moments.find(m => m.entry === c.entry && m.end === c.end).e; current = e; moment = c.end ? e.end_s : e.start_s;
+  const e = holds(c); current = e; moment = c.end ? e.end_s : e.start_s;
   $("cap").replaceChildren(el("span", "more", `${i + 1} of ${n}`), ...c.moments.map(m => {
     const x = m.e, one = x.kind === "visit" ? { ...x, arrival_seen:!m.end, leaving_seen:m.end } : x, d = el("span", "", `${title(one)} · ${at(m.end ? x.end_s : x.start_s, true)}`);  // a visit seen both ways has two clips: say which this is
+    if (which.length > 1 && which.includes(x)) d.prepend(el("b", "num", which.indexOf(x) + 1));
     if (m.alerts.length) d.append(el("span", "flag", `${m.alerts.length > 1 ? "Alerts" : "Alert"}: ${and(m.alerts.map(a => a.name))}${x.kind === "visit" ? `, stayed ${whole(x) ? "" : "at least "}${long(length(x))}` : ""}`)); return d;
   }));
   $("wait").hidden = false; $("wait").textContent = film.ready.has(i) ? "" : "Getting the clip ready. The first time takes about 10 seconds.";
-  const show = () => { v.src = clipOf(e, c.end); if (!film.paused) start(); }; hold(film.paused); judging();
+  const show = () => { v.src = reelOf(c); if (!film.paused) start(); if (which.length) checkCorners(v.getAttribute("src")); }; hold(film.paused); judging();
   if (wait) { v.removeAttribute("src"); v.load(); film.asking = setTimeout(show, wait); } else show();  // someone going past several clips asks only for the one they stop at
 }
 async function prepare(i) {  // have the next clip made while this one plays; nothing is sent, so nobody is said to have played it
   const f = film, c = f.clips[i]; if (!c || f.ready.has(i)) return;
-  try { if ((await fetch(clipOf(c.moments.find(m => m.entry === c.entry && m.end === c.end).e, c.end), { method:"HEAD", signal:f.stop.signal })).ok) f.ready.add(i); } catch (x) {}  // it is asked for again when its turn comes
+  try { if ((await fetch(reelOf(c), { method:"HEAD", signal:f.stop.signal })).ok) f.ready.add(i); } catch (x) {}  // it is asked for again when its turn comes
 }
 function ending() {  // what was seen, and what was not
   const c = data.film.counts, all = film.clips.flatMap(x => x.moments), got = all.filter(m => film.seen.has(m)), box = $("over"), ones = k => got.filter(m => m.e.kind === k).length;
@@ -1330,7 +1345,7 @@ function mend(open) {
   $("fx-gone").hidden = e.removed; $("fx-back").hidden = !e.corrected_by;
 }
 function addLine() {
-  current = null; $("screen").hidden = $("steps").hidden = true; $("first").style.display = $("last").style.display = "none"; $("mend").hidden = $("judge").hidden = true;
+  current = null; $("screen").hidden = $("corners").hidden = $("steps").hidden = true; $("first").style.display = $("last").style.display = "none"; $("mend").hidden = $("judge").hidden = true;
   $("cap").textContent = "Add something SceneLog missed"; $("fix").hidden = false; $("fx-trouble").textContent = ""; $("fx-place").hidden = $("fx-what").hidden = false;
   fx("fx-place").replaceChildren(...data.places.map(p => new Option(p.name, p.name))); fx("fx-place").onchange = () => fixFields(data.places.find(p => p.name === fx("fx-place").value).type);
   fx("fx-place").onchange(); fx("fx-start").value = fx("fx-end").value = ""; $("fx-note").textContent = "Leave the time it left empty if it was still there."; $("fx-gone").hidden = $("fx-back").hidden = true;
@@ -1353,7 +1368,7 @@ $("fix").onsubmit = ev => {
 $("mend").onclick = () => mend($("fix").hidden);
 $("fx-gone").onclick = () => keep("/api/fix", { entry:current.id, changes:{ removed:true } }); $("fx-back").onclick = () => keep("/api/undo", { entry:current.id });
 $("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; });
-$("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("wait").hidden = false; $("wait").textContent = fresh(moment) ? "This has just happened. The clip is ready in a minute." : "This clip could not be made. The video file may have moved."; } });
+$("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("corners").hidden = true; $("wait").hidden = false; $("wait").textContent = fresh(moment) ? "This has just happened. The clip is ready in a minute." : "This clip could not be made. The video file may have moved."; } });
 $("first").onclick = () => play(current, false); $("last").onclick = () => play(current, true);
 $("close").onclick = () => $("dlg").close();
 document.addEventListener("keydown", ev => {  // on the whole page: a press beside the buttons leaves the window without a focus
