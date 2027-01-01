@@ -160,7 +160,7 @@ fixed before the alerts are trusted.
 | **Sat 2** | Prepare the new Mac download, tried on localhost (done and public 31 December) | Yes or no to publishing, then share it with 2 or 3 friends |
 | **Mon 4** | A notice on the Mac when an alert comes from a live camera (built 31 December, tried on the owner's Mac with a pretend camera: shown, pressed, the clip opened) | Three 15-minute talks, if possible: society, shop, warehouse |
 | **Tue 5** | A button that saves an alert's clip, to send to somebody (built 31 December, on localhost only; tried on a practice diary in a browser and in the Mac window's own code: saved, cancelled, broken off, video gone. Not yet tried: a person choosing the folder, a real live camera, sending the file) | |
-| **Wed 6** | Fix what the owner and friends found | Second try, 20 minutes |
+| **Wed 6** | Fix what the owner and friends found. Done early, 1 January: [correcting a time by pointing at it, and when an alert went off](WATCH_DAY.md) | Second try, 20 minutes |
 | **Thu 7** | Final checks; nothing about finding vehicles changes after this. The owner's own car video, if there is one: count by hand, then run once | The video, only if easy |
 | **Fri 8** | The vehicle test, once, with everything frozen ([rules fixed 29 December](VEHICLE_TEST.md)) | |
 | **Sat 9** | **SceneLog 0.1** | Yes to publishing |
@@ -170,7 +170,7 @@ fixed before the alerts are trusted.
 | **Thu 14** | The same | |
 | **Fri 15** | Test the alerts once | Try it, 20 minutes |
 | **Sat 16** | Sort what people wrote, fix the most common | Ask one place to lend a camera for a day |
-| **Mon 18** | Read files the way shop and society recorders save them | |
+| **Mon 18** | Read files the way shop and society recorders save them ([built 1 January](RECORDER_FILES.md), no real recorder file tried yet) | A file from a real recorder, if somebody gives one |
 | **Tue 19** | Real camera: connect, a night without crashing | |
 | **Wed 20** | Evening, rain and headlights: measure | |
 | **Thu 21** | Fix the worst of it | |
@@ -200,6 +200,12 @@ most 3 false alerts a day for each camera, 90% of the real ones kept, clips unde
 > away is reported separately and is not kept; only in the diary is lost. The number of joined
 > alerts, the hours of video, and real events that raised no alert are reported beside it.
 
+- **Made clear on 1 January 2027, before any test video is opened; the bars stay.** "Its own picture and
+  time" means, without pressing: a picture of the vehicle the alert is about, and the time the
+  alert went off, named as such. The time it was first seen does not count instead. Stays are
+  measured from entering to leaving the area; one within 30 seconds of the limit is also listed
+  as borderline. Kept out of all real events is always printed beside it. A
+  [practice count](../docs/ALERTS_PRACTICE.md) the same day gave 21 of 33, a miss by this reading.
 - Recordings of 30 to 70 minutes cannot support a claim about a whole day.
 - **An open question for a person who works at a bay:** is "parked over 30 minutes" worth an
   alert for a vehicle that was already there?

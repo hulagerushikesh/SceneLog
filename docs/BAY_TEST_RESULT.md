@@ -19,12 +19,13 @@ visits cannot show the 80% / 90% targets are met.
 | Complete visits found, arrival and departure each within 20 s | 80% | **2 of 2** (11:30:50–11:52:17 and 11:33:36–11:58:31, both to the second of the reference) |
 | Logged visits that are real vehicles (none made up, none doubled) | 90% | **13 of 13** |
 | Time stayed within 30 s | 90% | **2 of 2** (off by 0.2 s and 1.4 s) |
-| Already-there / still-there vehicles shown that way with the right time | yes | **partly**: 5 of 13 log lines carry a wrong time (below) |
+| Already-there / still-there vehicles shown that way with the right time | yes | **partly**: 4 of 13 log lines carry a wrong time (below; first counted as 5) |
 | Speed and memory | not slower than the gate log, under 4 GB | **yes**: 174–280 s of work per 5-minute clip, about 0.25 GB |
 
 The scorer's own strict count (it pairs by time only) says 9 of 13 log lines
 right and 3 of 5 partial visits right. Checking each line by its position in
-the picture, the builder counts **8 of 13 log lines fully right**. The 5 wrong:
+the picture, the builder counts **9 of 13 log lines fully right** (corrected on 1 January
+2027; first counted as 8). The 4 wrong, and one that was wrongly called wrong:
 
 1. The maroon SUV left at 11:16:40 (SceneLog had that), but a car driving past
    the same frame-edge point 90 s later was joined onto it, so the log says
@@ -37,10 +38,12 @@ the picture, the builder counts **8 of 13 log lines fully right**. The 5 wrong:
    again.
 4. A car in the bottom-left corner, parked the whole time, is logged as arriving
    at 11:15:23: it was first detected 22 s in, past the 15 s allowance.
-5. A car half out of the picture at the right edge, parked the whole time, is
-   logged as arriving at 11:27:01, when it was first detected.
+5. *Corrected 1 January 2027: this line was right.* It was written here that the car
+   half out of the picture at the right edge was parked the whole time. The video shows a
+   silver car driving in at 11:27:01, as SceneLog logged; a different car stood there at
+   the start. The verdict stays: 2 complete visits are not enough evidence.
 
-Items 3–5 are about vehicles cut by the frame edge or the video edge; item 1 is
+Items 3 and 4 are about vehicles cut by the frame edge or the video edge; item 1 is
 a fixable rule. None of these touched the two complete visits.
 
 ## Tuning (2018-03-13, before the test)

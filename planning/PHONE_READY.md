@@ -44,6 +44,9 @@ with the clock on each, for counting visits by eye before anything runs.
 
 ## What was checked (2026-12-23)
 
+- *Corrected 1 January 2027: 9 of 13 before and **11 of 13** after, not 8 and 12.* The silver car at the
+  right edge did arrive at 11:27:01, so the old line was right and the new rule's "arrival not seen"
+  is wrong. Nothing is tuned on this one case.
 - **Old bay test video, re-scored with the new rule** (a check, not a clean
   test): log lines fully right went from 8 of 13 to **12 of 13** (checked by
   position in the picture). Both complete visits are still right to within
