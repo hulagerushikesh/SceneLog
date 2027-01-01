@@ -38,7 +38,7 @@ from make_video_tool import VERSION as FFMPEG  # noqa: E402
 from scenelog.files import CLOSER, CLOSER_SHA256, DETECTOR, DETECTOR_SHA256, detector_file, is_detector  # noqa: E402
 
 VERSION = "0.1"
-BUILD = "2"  # one more for every file that people can download; shown in About SceneLog
+BUILD = "3"  # one more for every file that people can download; shown in About SceneLog
 MACOS = "15.0"
 FOR_TESTS = {"pytest", "pluggy", "iniconfig", "pygments"}  # in requirements.txt, but not needed to run the app
 SCRIPTS = ("app.py", "phone_run.py", "live_camera.py", "gate_side.py", "scene_run.py")

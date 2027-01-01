@@ -63,6 +63,25 @@ names kinds of vehicles and reads places where only vehicles are looked for. In 
 | The owner downloads the draft, updates and opens it | **Done** (31 December): it opened, and the diary was whole |
 | Owner's yes to make it public | **Done** (31 December). It has its own page, `v0.1-early-2`, above the older version |
 
-docs/START.md has the new size and times: about 290 MB, about two minutes for the example (1 min 41 s here),
+## The third Mac download (built 1 January 2027, not public)
+
+Files of CCTV recorders and several at once, a time corrected by pointing at it, alerts that say when they went
+off, "Save clip", and a notice on the Mac for a live camera's alert. In About SceneLog it says **0.1 (3)**. 286 MB.
+
+| Check | Status |
+|---|---|
+| Tried on localhost first | **Done** by Claude on practice copies. The owner has not seen today's screens yet |
+| Works with nothing borrowed from the builder's Mac | **Done** on an empty account folder: three recorder files added together gave one recording, six vehicles with one line each, five alerts shown as one, and a clip that plays |
+| Update from the public version keeps the diary | **Done** on a copy of the owner's: the same 95 lines and 34 alerts, nothing in the file changed |
+| The window opens | **Done** for a few seconds on a practice copy; the diary screen was looked at in the same engine |
+| The app stays unchanged by being used, and names no folder of this Mac | **Done** |
+| The file people download holds the same app | **Done** |
+| Not tried | A file from a real recorder, choosing files and saving a clip by hand in this build, a real live camera, a second Mac |
+| The owner updates and opens it | Waiting |
+| Owner's yes to put it on GitHub | Waiting. Then the words "from the next Mac download on" in START.md and PRIVACY.md have to go |
+
+## Size and times in the start guide
+
+docs/START.md has the size and times of the second download: about 290 MB, about two minutes for the example (1 min 41 s here),
 and about 20 minutes for an hour of video (21 were measured where only vehicles are looked for, 16 where people
 are too).

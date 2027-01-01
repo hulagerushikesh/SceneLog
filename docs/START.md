@@ -45,7 +45,8 @@ first page reads a short video that comes with the app, in about two minutes.
    see what happened then.
 
 **Drew it wrong?** On **Home**, press **Change the drawing**. The video is not
-read a second time, so the new diary is there in under a minute.
+read a second time, so the new diary is there in under a minute. With several
+files of one camera it takes about half a minute for each.
 
 **Closing:** the red button only hides the window. **SceneLog, Quit SceneLog** in
 the menu at the top stops it. A video that was being read carries on next time.
