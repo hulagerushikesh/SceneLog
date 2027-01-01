@@ -289,9 +289,10 @@ final class SceneLog: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKU
 
     func webView(_ w: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
         let panel = NSOpenPanel()
-        panel.message = "Choose a video"
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.message = panel.allowsMultipleSelection ? "Choose a video, or several from the same camera" : "Choose a video"
         panel.prompt = "Choose"
-        panel.allowedContentTypes = [.movie, .video, .avi] + [UTType(filenameExtension: "mkv")].compactMap { $0 }
+        panel.allowedContentTypes = [.movie, .video, .avi] + ["mkv", "dav", "ts", "mpg", "asf"].compactMap { UTType(filenameExtension: $0) }
         return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
     }
 

@@ -17,16 +17,25 @@ import threading
 import time
 from pathlib import Path
 
-from .remember import remember_run
+from .remember import remember_files, remember_run
 from .store import Store
 
 LOOK_S = 1.0  # how often to look for a new video in line
+FOLLOWS_S = 10.0  # a file that begins this soon after another ended follows on; after a longer break another vehicle may be there
+OVERLAP_S = 60.0  # a recorder lets a file run this far into the next one
+IN_LINE = ("waiting", "running", "resting", "paused")
 
 
 def _mark(video: str) -> str:
     """Tells a video file from another one put in its place under the same name."""
     st = Path(video).stat()
     return f"{st.st_size} {st.st_mtime_ns}"
+
+
+def _long(s: float) -> str:
+    """As the page says it: 40 seconds, 7 min, 2 h 5 min."""
+    m = round(s / 60)
+    return f"{s:.0f} seconds" if s < 90 else f"{m} min" if s < 5400 else f"{m // 60} h {m % 60} min"
 
 
 def already_read(store: Store, work: Path, video: str) -> dict | None:
@@ -47,6 +56,7 @@ class Runner:
         self._proc: subprocess.Popen | None = None
         self._job: int | None = None
         self._lock = threading.Lock()
+        self._writing = threading.Lock()  # one recording's lines are written at a time
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, daemon=True)
 
@@ -78,8 +88,26 @@ class Runner:
         """Take a video out of the line, with what was already read of it. The video file stays."""
         with self._lock:
             if self._job != job_id:
+                gone = next((j for j in store.jobs() if j["id"] == job_id), None)
                 store.remove_job(job_id)
                 shutil.rmtree(self.work / f"video-{int(job_id)}", ignore_errors=True)
+                if gone:
+                    self._without(store, gone)
+
+    def _failed(self, store: Store, job: dict, note: str) -> None:
+        store.update_job(job["id"], state="failed", note=note)
+        self._without(store, job)
+
+    def _without(self, store: Store, gone: dict) -> None:
+        """The files read beside one that failed or was taken out need not wait for it any more: write their lines."""
+        held = self._holding(store, gone["camera"], {gone["video"]})
+        beside = {s.get("video") for r in held if len(r["sources"]) > 1 for s in r["sources"]}
+        last = next((j for j in store.jobs() if j["state"] == "done" and j["camera"] == gone["camera"] and j["video"] in beside), None)
+        try:
+            if last:
+                self._remember(store, last, self.work / f"video-{last['id']}")
+        except Exception as e:  # noqa: BLE001 - the reason is kept for the person to see
+            store.update_job(last["id"], state="failed", note=f"The diary could not be written: {e}")
 
     def _end_process(self) -> None:
         p = self._proc
@@ -102,7 +130,7 @@ class Runner:
                         self._read(store, job)
                     except Exception as e:  # noqa: BLE001 - one bad video must not stop the ones after it
                         self._job = None
-                        store.update_job(job["id"], state="failed", note=f"Reading could not start: {e}")
+                        self._failed(store, job, f"Reading could not start: {e}")
             finally:
                 store.close()
 
@@ -144,12 +172,13 @@ class Runner:
                 return
             if code != 0:
                 store.update_job(job["id"], state="failed", note="Reading stopped with an error. Carry on to try again.")
-                return
+        if code != 0:
+            return self._without(store, job)
         try:
-            self._remember(store, job, out)
-            store.update_job(job["id"], state="done", note=None)
+            run = self._remember(store, job, out)
+            store.update_job(job["id"], state="done", note=f"The file stops after {_long(run['seconds'])}, before its end" if run.get("stops_early") else None)
         except Exception as e:  # noqa: BLE001 - the reason is kept for the person to see
-            store.update_job(job["id"], state="failed", note=f"The diary could not be written: {e}")
+            self._failed(store, job, f"The diary could not be written: {e}")
 
     def _progress(self, store: Store, job_id: int, text: str) -> None:
         try:
@@ -166,17 +195,96 @@ class Runner:
             until = dt.datetime.fromtimestamp(time.time() + d["rest_minutes"] * 60)
             store.update_job(job_id, state="resting", note=until.strftime("%H:%M"))
 
-    def _remember(self, store: Store, job: dict, out: Path) -> None:
+    def _reading(self, job: dict) -> dict:
+        """What a finished reading left: its day, its source and its length."""
+        out = self.work / f"video-{job['id']}"
         run = json.loads((out / "run.json").read_text())
         t = dt.datetime.fromisoformat(job["started"])
         a = t.hour * 3600 + t.minute * 60 + t.second + t.microsecond / 1e6
-        source = {"start_s": a, "end_s": a + run["seconds"], "paused": run["paused"], "video": job["video"],
-                  "dets": str((out / "dets.npz").resolve())}
-        for r in store.db.execute("SELECT r.id, r.date, r.start_s, r.sources FROM recordings r JOIN cameras c ON c.id = r.camera_id "
-                                  "WHERE c.name = ?", (job["camera"],)).fetchall():
-            same = [s for s in json.loads(r["sources"]) if isinstance(s, dict) and s.get("video") == job["video"]]
-            if same and (r["date"], r["start_s"]) != (t.date().isoformat(), a):
-                store.forget_recording(r["id"])  # the same video with its start time put right: not a second day
-        drawing = next(c["scene"] for c in store.cameras() if c["name"] == job["camera"])
-        remember_run(store, out, job["scene"], job["camera"], sources=[source])
-        store.camera(job["camera"], drawing)  # it may have been drawn again while this video was read
+        return {"job": job, "out": out, "run": run, "date": t.date().isoformat(),
+                "source": {"start_s": a, "end_s": a + run["seconds"], "paused": run["paused"], "video": job["video"],
+                           "dets": str((out / "dets.npz").resolve())}}
+
+    def _following(self, store: Store, job: dict) -> list[list[dict]]:
+        """The newest readings of this camera's videos, those that follow each other together: on one day, with one drawing,
+        without a longer break. Files read before SceneLog kept their events stand by themselves."""
+        drawn = lambda r: {k: v for k, v in r["job"]["scene"].items() if k not in ("home_view", "camera")}  # noqa: E731
+        newest: dict[str, dict] = {job["video"]: job}
+        for j in store.jobs():
+            if j["camera"] == job["camera"] and j["state"] == "done":
+                newest.setdefault(j["video"], j)
+        found = [self._reading(j) for j in newest.values() if j is job or (self.work / f"video-{j['id']}" / "run.json").exists()]
+        out: list[list[dict]] = []
+        for r in sorted(found, key=lambda r: (r["date"], r["source"]["start_s"])):
+            last = out[-1][-1] if out else None
+            if last and last["date"] == r["date"] and drawn(last) == drawn(r) \
+                    and -OVERLAP_S <= r["source"]["start_s"] - max(x["source"]["end_s"] for x in out[-1]) <= FOLLOWS_S \
+                    and all((x["out"] / "events.json").exists() for x in (last, r)):
+                out[-1].append(r)
+            else:
+                out.append([r])
+        return out
+
+    def _holding(self, store: Store, camera: str, videos: set[str]) -> list[dict]:
+        """The camera's recordings that one of these videos is part of."""
+        rows = store.db.execute("SELECT r.id, r.date, r.start_s, r.sources FROM recordings r JOIN cameras c ON c.id = r.camera_id "
+                                "WHERE c.name = ?", (camera,)).fetchall()
+        rows = [dict(r) | {"sources": [s for s in json.loads(r["sources"]) if isinstance(s, dict)]} for r in rows]
+        return [r for r in rows if any(s.get("video") in videos for s in r["sources"])]
+
+    def _remember(self, store: Store, job: dict, out: Path) -> dict:
+        """Write the lines of a finished reading: a file by itself, or together with the files it follows on from."""
+        with self._writing:
+            mine = self._reading(job)
+            groups = self._following(store, job)
+            video = lambda g: {r["job"]["video"] for r in g}  # noqa: E731
+            group = next(g for g in groups if job["video"] in video(g))
+            now, held = [group], []
+            while True:  # what was written together with these may have to be written anew, and so on
+                old, held = held, self._holding(store, job["camera"], set().union(*map(video, now)))
+                before = {s["video"] for r in held for s in r["sources"] if s.get("video")}
+                now = [g for g in groups if g is group or video(g) & before]
+                if len(held) == len(old):
+                    break
+            if (before - video(group)) & {j["video"] for j in store.jobs() if j["camera"] == job["camera"] and j["state"] in IN_LINE}:
+                return mine["run"]  # files of one recording are being read again: its lines are written anew when all are there
+            self._not_over_deleted(store, job["camera"], now)
+            drawing = next(c["scene"] for c in store.cameras() if c["name"] == job["camera"])
+            if len(now) == len(group) == 1:
+                for r in held:
+                    if (r["date"], r["start_s"]) != (mine["date"], mine["source"]["start_s"]):
+                        store.forget_recording(r["id"])  # the same video with its start time put right: not a second day
+                remember_run(store, out, job["scene"], job["camera"], sources=[mine["source"]])
+            else:
+                kept = set()
+                for i, g in enumerate(now):  # first every line goes to its new recording, with what people did to it
+                    sources = [r["source"] for r in g]
+                    a, b = sources[0]["start_s"], max(s["end_s"] for s in sources)
+                    kept.add(rec := store.recording(job["camera_id"], g[0]["date"], a, b, sources))
+                    store.take_over(rec, [r["id"] for r in held if r["date"] == g[0]["date"]], a,
+                                    min([b + 1, *(x[0]["source"]["start_s"] for x in now[i + 1:] if x[0]["date"] == g[0]["date"])]))
+                for g in now:
+                    self._write(store, g)
+                for r in held:
+                    if r["id"] not in kept:
+                        store.forget_recording(r["id"])
+            store.camera(job["camera"], drawing)  # it may have been drawn again while this video was read
+            return mine["run"]
+
+    def _write(self, store: Store, group: list[dict]) -> None:
+        job, sources = group[-1]["job"], [r["source"] for r in group]
+        if len(group) == 1:
+            remember_run(store, group[0]["out"], job["scene"], job["camera"], sources=sources)
+            return
+        kept = [json.loads((r["out"] / "events.json").read_text()) for r in group]
+        files = [{"source": {"name": k["clip"]} | s, "events": k["events"]} for k, s in zip(kept, sources, strict=True)]
+        remember_files(store, files, group[0]["date"], job["scene"], job["camera"])
+
+    def _not_over_deleted(self, store: Store, camera: str, groups: list[list[dict]]) -> None:
+        """A recording of several files whose videos were deleted after the chosen days still holds their lines;
+        one of them added again must not wipe those out, or write them twice."""
+        for r in store.db.execute("SELECT r.date, r.sources FROM recordings r JOIN cameras c ON c.id = r.camera_id WHERE c.name = ?", (camera,)):
+            old = [s for s in json.loads(r["sources"]) if isinstance(s, dict)]
+            if len(old) > 1 and any(not s.get("video") and g[0]["date"] == r["date"] and s["start_s"] < x["source"]["end_s"] - OVERLAP_S
+                                    and x["source"]["start_s"] < s["end_s"] - OVERLAP_S for s in old for g in groups for x in g):
+                raise ValueError("these hours are in the diary already, with videos that were deleted since")

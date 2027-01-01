@@ -1,6 +1,6 @@
 import pytest
 
-from scenelog.moments import MOST_S, film, joined, span_of, spread
+from scenelog.moments import MOST_S, cut, film, joined, span_of, spread, whole
 
 FILE = {"start_s": 0.0, "end_s": 36000.0}
 
@@ -36,6 +36,24 @@ def test_a_visit_seen_coming_and_going_gives_two_clips_in_time_order():
     f = show([visit(2, 500, 900), visit(1, 100, 700), visit(3, 300, 400, left=False)])
     assert shown(f) == [(1, "came"), (3, "came"), (2, "came"), (1, "left"), (2, "left")]
     assert f["counts"]["moves"] == 5
+
+
+def test_a_stop_is_cut_off_by_the_edge_of_the_video_but_not_by_the_edge_of_a_file():
+    parts = [(0, 100), (100, 200), (240, 300), (400, 500)]  # the next file, one 40 seconds later, and one after a real break
+    video = {"start_s": 0.0, "end_s": 500.0, "sources": [{"start_s": float(a), "end_s": float(b)} for a, b in parts[::-1]]}
+
+    def edges(start, end, **more):
+        e = line(1, "stay", start, end, **more)
+        return tuple(cut(e, video).values()), whole(e | cut(e, video))
+
+    assert edges(50, 60) == edges(50, 99.9) == edges(100, 150) == edges(150, 199.9) == edges(240, 250) == ((False, False), True)
+    assert edges(0.2, 60) == edges(401, 450) == ((True, False), False)
+    assert edges(150, 299.8) == edges(450, 499.8) == ((False, True), False) and edges(0, 300) == ((True, True), False)
+    assert edges(3, 295) == ((False, False), True)  # it was seen to stop, and to go
+    assert edges(0, 300, original={"start_s": 5, "end_s": 300}) == edges(0, 300, by_person=True) == ((False, False), True)  # a person knows
+    for e in (visit(1, 0, 300), line(1, "crossing", 0)):
+        assert not any(cut(e, video).values())
+    assert whole(visit(1, 0, 300)) and not whole(visit(1, 0, 300, left=False)) and not whole(line(1, "crossing", 0))
 
 
 def test_removed_lines_and_lines_without_video_are_left_out():

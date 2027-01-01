@@ -30,15 +30,15 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from gate_side import VIEW_THRESHOLD, gate_tracker_config  # noqa: E402
-from scene_run import write_log  # noqa: E402
 from scenelog.files import CLOSER, detector_file  # noqa: E402
 from scenelog.newer import Newer, only_vehicles  # noqa: E402
 from scenelog.phone import parts, video_facts  # noqa: E402
-from scenelog.scene import load_scene, scene_events, stand_events  # noqa: E402
+from scenelog.scene import load_scene, scene_events, stand_events, write_log  # noqa: E402
 from scenelog.tracking import Detections, VideoInfo, closer_squares, detect_views, make_detector, track_detections  # noqa: E402
 from scenelog.view import edges, match, off_view_spans  # noqa: E402
 
 DETECTOR, NEWER = detector_file(ROOT), detector_file(ROOT, CLOSER)
+CUT_S = 5.0  # a file whose pictures stop this long before its claimed end was cut off
 
 
 def same_eyes(dets: Path, name: str) -> None:
@@ -132,6 +132,11 @@ def main() -> int:
     # whole recording, tracked in one go
     zs = [np.load(out / "dets" / f"part-{i:03d}.npz") for i in range(len(plan))]
     dets = Detections(np.concatenate([z["rows"] for z in zs]), np.concatenate([z["frame_times"] for z in zs]))
+    seconds = float(dets.frame_times.max()) + 1 / args.fps
+    if seconds < facts.duration_s - CUT_S:  # so the diary does not say the rest was watched
+        about |= {"seconds": round(seconds, 2), "minutes": round(seconds / 60, 1), "stops_early": True}
+    else:
+        seconds = facts.duration_s
     paused = []
     if ref is not None:
         paused = off_view_spans(np.concatenate([z["view_times"] for z in zs]),
@@ -144,7 +149,8 @@ def main() -> int:
     c0 = started.hour * 3600 + started.minute * 60 + started.second + started.microsecond / 1e6
     for e in events:
         e["clip"] = label
-    write_log(scene, Path(args.scene).name, date, [label], [(c0, c0 + facts.duration_s, events)], out,
+    (out / "events.json").write_text(json.dumps({"clip": label, "events": events}) + "\n")  # for when another file follows on
+    write_log(scene, Path(args.scene).name, date, [label], [(c0, c0 + seconds, events)], out,
               (facts.width, facts.height))
     (out / "run.json").write_text(json.dumps(
         {**about, "paused": [[round(a, 1), round(b, 1)] for a, b in paused], "tracks": len(tracks),

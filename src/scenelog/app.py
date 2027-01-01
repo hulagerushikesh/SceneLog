@@ -35,6 +35,7 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import combinations
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -42,11 +43,11 @@ from . import access
 from .access import Door
 from .keep import Cleaner, Folders, checked, chosen, due, forget_camera, says
 from .looks import colour_of
-from .moments import AFTER_S, BEFORE_S, FRESH_S, began, film, from_start, joined, span_of
+from .moments import AFTER_S, BEFORE_S, FRESH_S, began, cut, film, from_start, joined, span_of
 from .names import Namer
 from .runner import Runner, already_read
 from .search import find
-from .setup import VIDEO, SetupProblem, facts_of, picture, pick, scene_from, start_of, videos
+from .setup import SAME_TIME, UNREADABLE, VIDEO, SetupProblem, about, as_kept, at_once, facts_of, picture, pick, plain, scene_from, start_of, trouble_with, videos
 from .store import Store, source_at
 from .stream import address, one_picture
 from .watcher import Watcher
@@ -76,6 +77,7 @@ class Pictures:
 
     BLUR = "3"  # raised when blurring gets better, so pictures made before are made again
     MARKS = 2  # raised when the marks around vehicles get better, so marked clips are made again
+    CUT = 1  # raised when the moment in a clip or picture is found better: older ones are made again when asked for, while their video is there
     LOOK_S = 0.2  # in a clip, a fresh search this often: as often as a video is read
 
     def __init__(self, folder: Path, detector_path: str | None = None):
@@ -117,7 +119,8 @@ class Pictures:
     def get(self, where, kind: str, opening: str = "") -> tuple[bytes, dict]:
         """The picture or clip of a moment, and the moment. ``where`` is asked once it is our turn,
         so a video deleted meanwhile is no longer shown. The moment's ``as_asked`` is False when the clip
-        does not mark just what was asked for: an older one, kept after its video went.
+        does not mark just what was asked for: an older one, kept after its video went. ``older`` is there when it was
+        cut by an older rule, so that where it begins is not known.
 
         ``opening``: the page's name for one opening of a clip. The same name always gives the same clip: a live
         diary is written anew all the time, and what is saved has to be what was on the screen."""
@@ -140,13 +143,13 @@ class Pictures:
     def _make(self, m: dict, kind: str) -> Path:
         import cv2
 
-        from .media import CLIP_FPS, near_path, write_clip, write_thumb
+        from .media import CLIP_FPS, near_path
 
         # named by what is shown, not by the line's number, which can change on a re-run
         box = "-".join(str(int(v)) for v in m["box"])
         clip, marks = kind == "mp4", m.get("marks") if kind == "mp4" else None
         there = Path(m["video"]).exists()
-        name = lambda b: self.folder / f"{Path(m['video']).stem}_{int(m['t'] * 100)}_{b}.{'mp4' if clip else 'jpg'}"  # noqa: E731 - keep.py deletes by this pattern
+        name = lambda b: self.folder / f"{Path(m['video']).stem}_{int(m['t'] * 100)}_{b}--{self.CUT}.{'mp4' if clip else 'jpg'}"  # noqa: E731 - keep.py deletes by this pattern
 
         def marked(marks: list[dict]) -> Path:  # digits only, for the same reason
             shown = [self.MARKS, *([round(x["t"], 2), *map(int, x["box"]), x["number"]] for x in marks)]
@@ -158,28 +161,48 @@ class Pictures:
             path = name(f"{box}-{CLIP_FPS}")
         else:
             path = name(box)
-        if clip and not there and not path.exists():  # an older clip of this moment is better than none, but not one whose corners may be on another vehicle
+        before = lambda p: p.with_name(p.name.replace(f"--{self.CUT}.", "."))  # noqa: E731 - the same, made by an older rule
+        fits = near_path if kind == "near.jpg" else lambda p: p
+        if clip and not there and not path.exists() and not before(path).exists():  # an older clip of this moment is better than none, but not one whose corners may be on another vehicle
             kept = [marked([m | {"number": ""}]), name(f"{box}-{CLIP_FPS}"), name(box)]
-            path, m["as_asked"] = next((p for p in kept if p.exists()), path), False
-        want = near_path(path) if kind == "near.jpg" else path
-        if not want.exists():
+            path, m["as_asked"] = next((p for p in kept if p.exists() or before(p).exists()), path), False
+        want, old = fits(path), fits(before(path))
+        if want.exists():
+            return want
+        try:
             if not there:
                 raise Problem(404, "The video file is no longer where it was")
-            people = self._people(m["dets"])
-            cap = cv2.VideoCapture(m["video"])
-            size = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-            try:
-                if not clip:
-                    if not write_thumb(cap, m["t"], m["box"], people, path):
-                        raise Problem(404, "This moment cannot be read from the video")
-                else:
-                    part = path.with_name(path.stem + ".part.mp4")
-                    write_clip(cap, cap.get(cv2.CAP_PROP_FPS) or 30.0, m["t"] - BEFORE_S, m["t"] + AFTER_S,
-                               people, m["shapes"], part, [(follow(self._saved[1], x["t"], x["box"], size), x["number"]) for x in marks or []])
-                    part.replace(path)
-            finally:
-                cap.release()
+            self._write(m, path, clip, marks)
+        except Exception:
+            if not old.exists():
+                raise
+            m["older"] = True  # one that cannot be made again is better than none
+            return old
+        for p in (before(path), near_path(before(path))):
+            if p not in [shown for shown, _ in self.on_screen.values()]:
+                p.unlink(missing_ok=True)
         return want
+
+    def _write(self, m: dict, path: Path, clip: bool, marks: list[dict] | None) -> None:
+        """Make the clip, or the picture and its close-up, from the video."""
+        import cv2
+
+        from .media import write_clip, write_thumb
+
+        people = self._people(m["dets"])
+        cap = cv2.VideoCapture(m["video"])
+        size = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        try:
+            if not clip:
+                if not write_thumb(cap, m["t"], m["box"], people, path):
+                    raise Problem(404, "This moment cannot be read from the video")
+            else:
+                part = path.with_name(path.stem + ".part.mp4")
+                write_clip(cap, cap.get(cv2.CAP_PROP_FPS) or 30.0, m["t"] - BEFORE_S, m["t"] + AFTER_S,
+                           people, m["shapes"], part, [(follow(self._saved[1], x["t"], x["box"], size), x["number"]) for x in marks or []])
+                part.replace(path)
+        finally:
+            cap.release()
 
 
 def clip_moment(store: Store, entry_id: int, end: bool, named: str = "") -> dict | None:
@@ -201,6 +224,11 @@ def clip_moment(store: Store, entry_id: int, end: bool, named: str = "") -> dict
     shown = list(lines.values())[:MOST_SHOWN] or [m]
     marks = [x | {"number": str(i) if len(shown) > 1 else ""} for i, x in enumerate(shown, 1)]
     return m | {"as_asked": len(lines) == len({i for i, _ in asked}), "marks": [{k: x[k] for k in ("t", "box", "number")} for x in marks if not x["person"]]}
+
+
+def clip_start(m: dict) -> float:
+    """The second of the day of the first picture in the clip of moment ``m`` (``write_clip`` starts no earlier than the video)."""
+    return m["s"] - min(m["t"], BEFORE_S)
 
 
 def is_live(store: Store, camera: str, date: str) -> bool:
@@ -245,7 +273,7 @@ def day(store: Store, camera: str, date: str) -> dict:
                        | {"by": e["corrected_by"] or e["detail"].get("added_by"), "word": e["detail"].get("dir_word"),
                           "sort": (e["detail"].get("look") or {}).get("kind") if e["what"] != "person" else None,
                           "colour": colour_of(e["detail"].get("look")) if e["what"] != "person" else None, "alerts": by_entry.get(e["id"], []),
-                          "from_start": from_start(e, begin), "began": begin,
+                          "from_start": from_start(e, begin), "began": begin, **cut(e, rec),
                           "all_day": e["start_s"] <= first + 15 and (rec["end_s"] if e["end_s"] is None else e["end_s"]) >= last - 15,
                           "picture": bool(source and source.get("video") and source.get("dets") and e["detail"].get("box"))})
     gone = {e["id"] for e in entries if e["removed"]}
@@ -281,7 +309,7 @@ class Setup:
         The file's own date goes along, so the same video chosen twice is kept once."""
         name = re.sub(r"[/\\:\x00-\x1f]", "-", name).lstrip(". ")[-120:]
         if Path(name).suffix.lower() not in VIDEO:
-            raise Problem(400, "That is not a video SceneLog can read. Choose a file that ends in .mov or .mp4")
+            raise Problem(400, "That is not a video SceneLog can read. Choose a file that ends in .mp4, .mov, .avi or .dav")
         if size <= 0:
             raise Problem(400, "That file is empty")
         stem, suffix, changed = Path(name).stem, Path(name).suffix, int(changed_ms) * 1_000_000
@@ -290,7 +318,9 @@ class Setup:
             if not to.exists():
                 break
             if to.stat().st_size == size and abs(to.stat().st_mtime_ns - changed) < 2_000_000_000:
-                return to.name  # it is here already
+                while size > 0 and (data := read(min(size, 1 << 20))):
+                    size -= len(data)  # a browser that is not listened to until the end says the copying failed
+                return as_kept(to).name  # it is here already
         if shutil.disk_usage(self.folder).free - size < ROOM_LEFT:
             raise Problem(507, f"There is not enough free space on this Mac. This video needs {(size + ROOM_LEFT) / 1e9:.0f} GB")
         part = self.folder / f".adding-{secrets.token_hex(8)}"
@@ -304,14 +334,16 @@ class Setup:
                     f.write(data)
                     left -= len(data)
             os.utime(part, ns=(changed, changed))
+            if trouble := trouble_with(part):
+                raise Problem(400, trouble)
             try:
                 picture(part, 0)
             except Exception as e:  # noqa: BLE001 - whatever the reason, it is of no use here
-                raise Problem(400, "SceneLog cannot read this video. Try another one, or set the phone's camera to H.264 or HEVC") from e
+                raise Problem(400, UNREADABLE) from e
             os.replace(part, to)
         finally:
             part.unlink(missing_ok=True)
-        return to.name
+        return as_kept(to).name
 
     def _blurred_still(self, rgb, out: Path) -> None:
         import cv2
@@ -365,16 +397,102 @@ class Setup:
         return scene["camera"]
 
     def save(self, store: Store, body: dict) -> int:
-        """Keep the camera with its drawing and home view, and put the video in line to be read."""
+        """Keep the camera with its drawing and home view, and put its videos in line to be read, the oldest first.
+        ``more`` in ``body``: other videos of the same camera, each {video, started}. They share the drawing, each
+        has a home view of its own (the light changes over a day), and nothing is kept unless all of them are in order."""
         path = pick(self.folder, body["video"])
         facts = facts_of(path)
         size = (facts.width, facts.height)
         scene, started = scene_from(body, size), start_of(body, facts)
+        line = self._line(path, started, facts, body.get("more") or [])
+        if body.get("existing"):
+            self._new_hours(store, scene["camera"], line)
         scene = self._keep_drawing(store, body, scene, size, lambda: picture(path, float(body.get("at") or 0)))
-        before = already_read(store, self.work, str(path.resolve())) if self.work else None
-        if before:  # the same home view, so what was seen in this video can be used again
-            scene["home_view"] = before["scene"]["home_view"]
-        return store.add_job(store.camera(scene["camera"], scene), scene, str(path.resolve()), started.isoformat(sep=" "))
+        views = {path: scene["home_view"]}
+        for _, p, seconds in line:
+            before = already_read(store, self.work, str(p.resolve())) if self.work else None
+            if before:  # the same home view, so what was seen in this video can be used again
+                views[p] = before["scene"]["home_view"]
+            elif p != path:
+                try:
+                    views[p] = self._home_view(scene["camera"], size, picture(p, min(60.0, seconds / 2)))
+                except Exception as e:  # noqa: BLE001 - whatever the reason, it cannot be read
+                    raise SetupProblem(f"{p.name}: {UNREADABLE}") from e
+        scene["home_view"] = views[path]
+        cam = store.camera(scene["camera"], scene)
+        return [store.add_job(cam, scene | {"home_view": views[p]}, str(p.resolve()), t.isoformat(sep=" ")) for t, p, _ in line][0]
+
+    def _line(self, path: Path, started: dt.datetime, facts, more: list[dict]) -> list[tuple[dt.datetime, Path, float]]:
+        """(when it was filmed, where it is, seconds) of every video, the oldest first; they must be able to come from one camera."""
+        line = {path: (started, path, facts.duration_s)}
+        if facts.trouble:
+            raise SetupProblem(facts.trouble)
+        for m in more:
+            p = pick(self.folder, m["video"])
+            if p in line:  # chosen twice
+                continue
+            try:
+                f = facts_of(p)
+            except Exception as e:  # noqa: BLE001 - whatever the reason, it cannot be read
+                raise SetupProblem(f"{p.name}: {UNREADABLE}") from e
+            if f.trouble:
+                raise SetupProblem(f"{p.name}: {f.trouble}")
+            if (f.width, f.height) != (facts.width, facts.height):
+                raise SetupProblem(f"{p.name} has another picture size. Add it by itself")
+            try:
+                line[p] = (start_of(m, f), p, f.duration_s)
+            except SetupProblem as e:
+                raise SetupProblem(f"{p.name} does not say when it was filmed. Add it by itself") from e
+        out = sorted(line.values())
+        if any(at_once((a[0], a[2]), (b[0], b[2])) for a, b in combinations(out, 2)):
+            raise SetupProblem(SAME_TIME)
+        return out
+
+    def _new_hours(self, store: Store, name: str, line: list[tuple[dt.datetime, Path, float]]) -> None:
+        """Another video of hours this camera already has, read or in line, would write them down twice.
+        The same video again is fine: its drawing or its time was changed."""
+        name = next((c["name"] for c in store.cameras() if c["name"].lower() == name.lower()), name)
+        mine, labels = {str(p.resolve()) for _, p, _ in line}, tuple(f".phone.{p.stem}" for _, p, _ in line)
+        there = []
+        for r in store.db.execute("SELECT r.date, r.sources FROM recordings r JOIN cameras c ON c.id = r.camera_id WHERE c.name = ?", (name,)):
+            sources = [s for s in json.loads(r["sources"]) if isinstance(s, dict)]
+            for s in sources:  # its video may be deleted by now: then only its name tells, and a file among others cannot be written anew
+                if s["video"] not in mine if s.get("video") else len(sources) > 1 or not s.get("name", "").endswith(labels):
+                    there.append((dt.datetime.fromisoformat(r["date"]) + dt.timedelta(seconds=s["start_s"]), s["end_s"] - s["start_s"]))
+        for j in store.jobs():
+            if j["camera"] == name and j["state"] in ("waiting", "running", "resting", "paused") and j["video"] not in mine:
+                try:
+                    there.append((dt.datetime.fromisoformat(j["started"]), facts_of(Path(j["video"])).duration_s))
+                except Exception:  # noqa: BLE001 - it cannot be read either; its own line says so
+                    continue
+        for t, p, seconds in line:
+            if was := next((w for w in there if at_once((t, seconds), w)), None):
+                raise SetupProblem(f"{name} already has video from {hours(*was)}, so {p.name} cannot be added to it. "
+                                   "Check the day and time, or choose another camera")
+
+    def spare(self, store: Store) -> set[Path]:
+        """SceneLog's own copies that no reading and no recording uses. The files themselves are compared, and their names
+        as a Mac sees them; what cannot be looked at counts as used."""
+        kept = {j["video"] for j in store.jobs()}
+        for r in store.db.execute("SELECT sources FROM recordings"):
+            kept |= {s["video"] for s in json.loads(r["sources"]) if isinstance(s, dict) and s.get("video")}
+        files, names = set(), {plain(Path(v).name) for v in kept}
+        for v in kept:
+            try:
+                files.add((os.stat(v).st_dev, os.stat(v).st_ino))
+            except FileNotFoundError:
+                continue  # deleted by now
+            except OSError:
+                return set()
+        return {p for p in self.folder.iterdir() if p.is_file() and not p.is_symlink() and plain(p.name) not in names
+                and (p.stat().st_dev, p.stat().st_ino) not in files}
+
+    def remove(self, store: Store, name: str) -> None:
+        """Delete a copy that is used by nothing. Only files directly in SceneLog's own folder can be named."""
+        path = pick(self.folder, name)
+        if path not in self.spare(store):
+            raise SetupProblem("A diary or a video in line uses this copy, so it stays. To delete it, remove its camera in Settings")
+        path.unlink()
 
     def example(self, store: Store, folder: Path) -> int:
         """The video that comes with the app, with its drawing, put in line to be read like any other."""
@@ -386,12 +504,6 @@ class Setup:
 
     def _keep_drawing(self, store: Store, body: dict, scene: dict, size: tuple[int, int], still) -> dict:
         """The scene under the camera's own name, with the alerts this screen does not offer and its home view."""
-        import numpy as np
-        from PIL import Image
-
-        from .tracking import VideoInfo, detect_size
-        from .view import edges
-
         cams = {c["name"].lower(): c for c in store.cameras()}
         old = cams.get(scene["camera"].lower())
         if old:
@@ -401,12 +513,21 @@ class Setup:
             places = {p["name"] for p in scene["places"]}  # alerts the drawing screen does not offer are kept
             scene["rules"] += [r for r in old["scene"].get("rules", [])
                                if r["type"] not in ("stay_longer", "closed") and r.get("place") in places]
-        small = detect_size(VideoInfo(*size, 0.0, 0.0), 640)  # what a run looks at
-        still = Image.fromarray(still() if callable(still) else still)
-        view = self.views / f"{re.sub(r'[^a-z0-9]+', '-', scene['camera'].lower()).strip('-') or 'camera'}-{time.time_ns()}.npy"
-        np.save(view, edges(np.asarray(still.resize(small, Image.BILINEAR))))
-        scene["home_view"] = str(view.resolve())
+        scene["home_view"] = self._home_view(scene["camera"], size, still() if callable(still) else still)
         return scene
+
+    def _home_view(self, camera: str, size: tuple[int, int], still) -> str:
+        """Keep what the camera looks at in ``still``, to notice when it looks elsewhere."""
+        import numpy as np
+        from PIL import Image
+
+        from .tracking import VideoInfo, detect_size
+        from .view import edges
+
+        small = detect_size(VideoInfo(*size, 0.0, 0.0), 640)  # what a run looks at
+        view = self.views / f"{re.sub(r'[^a-z0-9]+', '-', camera.lower()).strip('-') or 'camera'}-{time.time_ns()}.npy"
+        np.save(view, edges(np.asarray(Image.fromarray(still).resize(small, Image.BILINEAR))))
+        return str(view.resolve())
 
     def show_folder(self) -> None:
         if sys.platform != "darwin":
@@ -422,6 +543,13 @@ def time_word(date: str, s: float) -> str:
     """2026-12-24-3-40-53-pm; a recording that runs past midnight has its later moments on the next day."""
     t = dt.datetime.fromisoformat(date) + dt.timedelta(seconds=int(s))
     return f"{t:%Y-%m-%d}-{t.hour % 12 or 12}-{t:%M-%S}-{'am' if t.hour < 12 else 'pm'}"
+
+
+def hours(start: dt.datetime, seconds: float) -> str:
+    """9:00 am to 10:00 am on 20 December 2026, for people."""
+    end = start + dt.timedelta(seconds=seconds)
+    hour, day = (lambda t: f"{t.hour % 12 or 12}:{t:%M} {'am' if t.hour < 12 else 'pm'}"), (lambda t: f"{t.day} {t:%B %Y}")
+    return f"{hour(start)}{'' if start.date() == end.date() else f' on {day(start)}'} to {hour(end)} on {day(end)}"
 
 
 def file_name(kind: str, *words: str) -> dict:
@@ -505,7 +633,7 @@ def add(store: Store, d: dict, who: str) -> int:
 
 OPEN = {"/", "/api/me", "/api/first", "/api/sign-in"}  # what works before signing in
 MANAGER = {"/setup/still.jpg", "/api/videos", "/api/setup", "/api/job", "/api/mute", "/api/open-folder", "/api/privacy", "/api/keep",
-           "/api/people", "/api/people/remove", "/api/notice", "/api/live/look", "/api/live/do", "/api/add-video",
+           "/api/people", "/api/people/remove", "/api/notice", "/api/live/look", "/api/live/do", "/api/add-video", "/api/remove-video",
            "/api/camera/remove", "/api/example"}
 WITH_LOGIN = {"/api/first", "/api/sign-in", "/api/sign-out", "/api/password", "/api/people", "/api/people/remove"}
 YOU = {"name": "You", "manager": True}  # whoever has SceneLog open, when there is no login
@@ -648,7 +776,8 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                     "rules": [r["name"] for r in c["scene"].get("rules", [])],
                     "drawing": {k: c["scene"].get(k) for k in ("size", "places", "rules")}} for c in store.cameras()])
             if url.path == "/api/videos":
-                return self._json({"videos": videos(setup.folder)})
+                spare = {p.name for p in setup.spare(store)}
+                return self._json({"videos": [v | {"spare": v["name"] in spare} for v in videos(setup.folder)]})
             if url.path == "/setup/still.jpg":
                 path = setup.live_still(q["live"]) if "live" in q else setup.still(q["video"], float(q.get("at", 0)))
                 return self._bytes(path.read_bytes(), "image/jpeg")
@@ -675,7 +804,9 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 if m[3] != "mp4":
                     return self._bytes(data, "image/jpeg")
                 # a saved clip is named by the time SceneLog wrote, which is what it shows
-                return self._bytes(data, "video/mp4", {"X-Marks": "as asked" if moment.get("as_asked", True) else "other"}
+                right = moment.get("as_asked", True)  # an older clip, kept after its video went, may play at another speed: no start is given
+                return self._bytes(data, "video/mp4", {"X-Marks": "as asked" if right else "other"}
+                                   | ({"X-Starts": f"{clip_start(moment):.2f}"} if right and not moment.get("older") else {})
                                    | (file_name("mp4", moment["camera"], time_word(moment["date"], moment["s"])) if "save" in q else {}))
             raise Problem(404, "There is no such page")
 
@@ -693,8 +824,8 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
             size = int(self.headers.get("Content-Length") or 0)
             if self.path == "/api/add-video":  # the file itself, straight to disk; what is done with it is noted when it is set up
                 self.close_connection = True
-                return self._json({"video": setup.take(unquote(self.headers.get("X-Name", "")), float(self.headers.get("X-Changed") or 0),
-                                                       size, self.rfile.read)})
+                name = setup.take(unquote(self.headers.get("X-Name", "")), float(self.headers.get("X-Changed") or 0), size, self.rfile.read)
+                return self._json({"video": name, "about": about(setup.folder / name)})
             if size > MAX_BODY:
                 raise Problem(413, "Too much text")
             body = json.loads(self.rfile.read(size) or b"{}")
@@ -762,12 +893,16 @@ def make_handler(store_path: Path, pictures: Pictures, setup: Setup, runner: Run
                 return self._json(setup.live_look(self._address(store, body)))
             elif self.path == "/api/live/do":
                 self._live(store, me, body)
+            elif self.path == "/api/remove-video":
+                setup.remove(store, body["video"])
+                note(store, me, "Deleted an unused copy of a video", body["video"], again=True)
             elif self.path == "/api/setup" and body.get("live"):
                 camera = setup.save_live(store, body)
                 note(store, me, "Set up a live camera", camera, again=True)
             elif self.path == "/api/setup":
                 job = setup.save(store, body)
-                note(store, me, "Added a video", f"{body['camera']}, {body['video']}", again=True)
+                more = len(body.get("more") or [])
+                note(store, me, "Added a video", f"{body['camera']}, {body['video']}{f' and {more} more' if more else ''}", again=True)
                 return self._json({"ok": True, "job": job})
             elif self.path == "/api/example":
                 if not has_example(store):

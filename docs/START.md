@@ -29,7 +29,9 @@ first page reads a short video that comes with the app, in about two minutes.
    cable, or Google Drive. **Not WhatsApp:** it makes the picture worse and
    loses the time the video was filmed.
 2. Press **Add a video**, then **Choose a video**, or drop the video on
-   the window. SceneLog makes its own copy.
+   the window. SceneLog makes its own copy. From the next Mac download on, files
+   from a CCTV recorder (.dav, .ts and others) work too, and you can choose several
+   of the same camera at once. They are read as one recording.
 3. **Say what you want to know:** what goes in and out of a gate, or what stops
    in one spot, and for how long.
 4. **Draw it.** For a gate, click its two sides. For a parking spot or loading

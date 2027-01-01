@@ -21,6 +21,7 @@ MOST_S = 150.0  # the film is never longer than this
 TOGETHER_S = 4.0  # moments this close share one clip
 GROUP_S = 300.0  # alerts of one rule, each this close to the first of them, are shown as one
 THERE_S = 60  # not seen arriving and first noticed this soon: it was there when the video began
+CUT_S = 2.0  # a stop that begins or ends this close to the edge of the video goes on beyond it
 STOP_S = 30.0  # the diary folds shorter stops away
 FRESH_S = 90.0  # a live camera's newest clips are not ready yet
 PARTS = {"crossing": (3.0, 4.0), "start": (1.0, 6.0), "end": (4.0, 1.0)}  # what is played before and after a moment
@@ -44,6 +45,33 @@ def began(recording: dict, s: float) -> float:
             start = x["start_s"]
         end = x["end_s"] if end is None else max(end, x["end_s"])
     return recording["start_s"] if start is None else start
+
+
+def ended(recording: dict, s: float) -> float:
+    """When the unbroken video around the moment ``s`` ended, as in ``began``."""
+    end = None
+    for x in sorted(recording["sources"], key=lambda x: x["start_s"]):
+        if end is not None and x["start_s"] - end > THERE_S:
+            if x["start_s"] > s:
+                break
+            end = None
+        end = x["end_s"] if end is None else max(end, x["end_s"])
+    return recording["end_s"] if end is None else end
+
+
+def cut(e: dict, recording: dict) -> dict:
+    """Whether the video began or ended in the middle of a stop, so that it lasted longer than was seen. For a visit
+    ``arrival_seen`` and ``leaving_seen`` say this; a time that a person gave is taken as it is."""
+    stop, theirs = e["kind"] == "stay" and not e.get("by_person"), e.get("original") or {}
+    return {"cut_start": stop and "start_s" not in theirs and e["start_s"] <= began(recording, e["start_s"]) + CUT_S,
+            "cut_end": stop and "end_s" not in theirs and e["end_s"] is not None and e["end_s"] >= ended(recording, e["end_s"]) - CUT_S}
+
+
+def whole(e: dict) -> bool:
+    """Both ends were seen, so it is known how long it stayed; a stop has been through ``cut``. The page's ``whole`` says the same."""
+    if e["kind"] == "stay":
+        return not (e.get("cut_start") or e.get("cut_end"))
+    return e["kind"] == "visit" and bool(e["arrival_seen"] and e["leaving_seen"])
 
 
 def from_start(e: dict, begin_s: float) -> bool:

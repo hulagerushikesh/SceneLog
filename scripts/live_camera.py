@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from gate_side import VIEW_THRESHOLD  # noqa: E402
-from scene_run import write_log  # noqa: E402
+from scenelog.scene import write_log  # noqa: E402
 from scenelog.stream import FPS, Connection  # noqa: E402
 from scenelog.tracking import VideoInfo, detect_size, make_detector  # noqa: E402
 from scenelog.view import edges, match  # noqa: E402

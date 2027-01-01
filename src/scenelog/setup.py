@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,7 +17,10 @@ import numpy as np
 from .alerts import clock_s
 from .phone import VideoFacts, video_facts
 
-VIDEO = {".mov", ".mp4", ".m4v", ".avi", ".mkv"}
+VIDEO = {".mov", ".mp4", ".m4v", ".avi", ".mkv", ".dav", ".ts", ".mpg", ".asf"}
+UNREADABLE = "SceneLog cannot read this file. It may have been cut off while copying. Copy it again, or save it from the recorder as MP4 or AVI."
+SAME_TIME = "Some of these videos were filmed at the same time, so they are not from one camera. Choose the videos of one camera."
+SAME_TIME_S = 60.0  # recorders let one file run a little into the next; of a short file at most half
 KINDS = {"vehicle", "person"}
 EDGE_SHARE = 0.02  # a corner this close to the picture's edge means "up to the edge"
 MIN_LINE_PX, MIN_AREA_SHARE, MAX_POINTS, MAX_PLACES = 40, 0.002, 24, 8
@@ -36,23 +40,42 @@ def facts_of(path: Path) -> VideoFacts:
     return _facts(str(path), st.st_mtime_ns, st.st_size)
 
 
+def about(p: Path) -> dict:
+    """What matters about a video before drawing, or its problem."""
+    one = {"name": p.name, "gb": round(p.stat().st_size / 1e9, 2)}
+    try:
+        f = facts_of(p)
+    except Exception:  # noqa: BLE001 - a half-copied or damaged file must not hide the others
+        return one | {"problem": "This file cannot be read. If it is still being copied, look again in a moment."}
+    if f.trouble:
+        return one | {"problem": f.trouble}
+    # the length warning is about testing with 6 visits, not about using the app
+    notes = [w for w in f.warnings if not w.startswith("the video is only")]
+    return one | {"minutes": round(f.duration_s / 60, 1), "seconds": f.duration_s, "size": [f.width, f.height],
+                  "started": f.started.isoformat(timespec="seconds") if f.started else None,
+                  "started_from": f.started_from, "notes": notes}
+
+
 def videos(folder: Path) -> list[dict]:
-    """The videos in the folder, newest first, with what matters before drawing."""
+    """The videos in the folder, newest first."""
     files = [p for p in Path(folder).iterdir()
              if p.suffix.lower() in VIDEO and p.is_file() and not p.name.startswith(".")]
-    out = []
-    for p in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True):
-        one = {"name": p.name, "gb": round(p.stat().st_size / 1e9, 2)}
-        try:
-            f = facts_of(p)
-        except Exception:  # noqa: BLE001 - a half-copied or damaged file must not hide the others
-            out.append(one | {"problem": "This file cannot be read. If it is still being copied, look again in a moment."})
-            continue
-        # the length warning is about testing with 6 visits, not about using the app
-        notes = [w for w in f.warnings if not w.startswith("the video is only")]
-        out.append(one | {"minutes": round(f.duration_s / 60, 1), "seconds": f.duration_s, "size": [f.width, f.height],
-                          "started": f.started.isoformat(timespec="seconds") if f.started else None, "notes": notes})
-    return out
+    return [about(p) for p in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)]
+
+
+def at_once(a: tuple[dt.datetime, float], b: tuple[dt.datetime, float]) -> bool:
+    """Whether two videos, each (start, seconds), were filmed at the same time: one camera cannot have both."""
+    (a0, a_s), (b0, b_s) = a, b
+    both = min((a0 - b0).total_seconds() + a_s, b_s) - max((a0 - b0).total_seconds(), 0.0)
+    return both > min(SAME_TIME_S, a_s / 2, b_s / 2)
+
+
+def trouble_with(path: Path) -> str:
+    """Why this file cannot be used, in words for a person; empty when what it says about itself is in order."""
+    try:
+        return facts_of(path).trouble
+    except Exception:  # noqa: BLE001 - whether it can be read at all shows when a picture is taken from it
+        return ""
 
 
 def pick(folder: Path, name: str) -> Path:
@@ -60,7 +83,18 @@ def pick(folder: Path, name: str) -> Path:
     p = Path(folder) / name
     if p.name != name or name.startswith(".") or p.suffix.lower() not in VIDEO or not p.is_file():
         raise SetupProblem("That video is no longer in the folder")
-    return p
+    return as_kept(p)
+
+
+def as_kept(p: Path) -> Path:
+    """The file with its name as it stands in the folder: a Mac finds Yard.dav under YARD.DAV too, and é written in two ways."""
+    there = list(p.parent.iterdir())
+    return p if p in there else next((q for q in there if not q.is_symlink() and q.samefile(p)), p)
+
+
+def plain(name: str) -> str:
+    """Names that are equal by this may be one file on a Mac."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
 
 
 def picture(path: Path, at_s: float) -> np.ndarray:

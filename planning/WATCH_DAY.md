@@ -134,13 +134,34 @@ screen. Every saved alert stays in the diary, with its own picture and time on t
 | Loading bay, 13 March | 8 | **2** |
 | Loading bay, 11 March | 7 | **2** |
 
-**Known and left as it is:** each video that is added by itself has its own beginning. Twelve
-five-minute videos with the same three parked cars can give twelve alerts, if the time limit is
-shorter than one video.
+**Cured on 1 January 2027:** each video that was added by itself had its own beginning, so twelve
+five-minute videos with the same three parked cars could give twelve alerts. Files that follow on are now
+[read as one](RECORDER_FILES.md).
 
 **Joining makes the count smaller. It does not make any alert more right.** An alert that was
 wrong before is still wrong, inside a joined one or not.
 
+## When an alert went off, and for how long
+
+**Built on 1 January 2027.** The pictures of a "parked over 30 minutes" alert showed when the vehicle was first
+seen. Now they say "Went off 4:23 pm" and "There 3:53 to 4:23 pm", or "There since before the video began, at
+least 45 min". The clip window says it too. Which alerts are raised, joined or hidden did not change.
+It came out of a [practice count](../docs/ALERTS_PRACTICE.md).
+
+## Correcting a time by pointing
+
+**Built on 1 January 2027.** Press "Something wrong?", play or drag the clip to the right moment and press "It
+crossed at this moment", or "It arrived" or "It left at this moment". The time fills itself in; Save keeps
+it, and "Put back SceneLog's version" still undoes it. On three clips, at three places each, the time
+shown was within about a tenth of a second of the picture. Typing still works, and is the only way when the
+moment is outside the ten seconds of the clip. Not tried: a real live camera, and a person dragging by hand.
+
+## A stop cut off by the end of the video
+
+**Built on 1 January 2027.** It is told as "at least 2 min" in the diary, the day's sentence, the daily report and the
+search, as a parked vehicle already was. "Longer than 10 minutes" finds it when it is already long
+enough; "shorter than" leaves it out.
+
 ## Next
 
-1. Correct a time by pointing at the moment in the clip, not by typing it.
+1. What the owner and friends find when they try it.

@@ -34,7 +34,7 @@ def run(steps):
 
     code = "\n".join([part("const clock =", "const hourOf"), part("const long =", "const icon"), part("const sortOf", "const nice"),
                       part("function details", "const named"), part("const was =", "let showGone"), part("const byHand", "const watchIt"),
-                      "const watchIt = () => {};", part("function chip(", "// ---- the day in a sentence"), part("const one = (list", "const COLOUR"),
+                      "const watchIt = () => {};", part("function chip(", "// ---- the day in a sentence"), part("const one = (list", "const COLOUR"), part("function sums(", "function ways("),
                       part("const upper", "const paints"), part("const spread =", "function picks"), part("function picks", "// ---- the day strip"),
                       part("const shownAt", "\n"), part("let showHidden", "// ---- the day on one page"), part("function judging", "function play(")])
     r = subprocess.run(["node", "-e", f"{STAND_INS}{code}\n(async () => {{ const out = []; {steps}\nconsole.log(JSON.stringify(out)); }})();"],
@@ -88,6 +88,81 @@ def test_two_moments_of_one_joined_alert_in_one_clip_are_answered_once():
     names = run("""data = day([car(1, 10), car(2, 12), car(3, 14)], [group([1, 2]), group([3])]); const [a, b, c] = data.alerts;
         film = { at:0, clips:[{ moments:[{ e:a.e, alerts:[a] }, { e:b.e, alerts:[b] }, { e:c.e, alerts:[c] }] }] }; judging(); out.push(...$("judge").kids.map(k => k.text()));""")
     assert names == ["Late, 2 times, 12:00:10 am Useful Not useful", "Late, 12:00:14 am Useful Not useful"]
+
+
+STAYS = """const told = (e, s = 58982) => chip({ place:"bay", arrival_seen:1, leaving_seen:1, ...e }, [], { s, e }).text().replaceAll("\u00a0", " "), at3 = 57180, seen = { arrival_seen:1, leaving_seen:1, end_s:58980 }, video = last => { data = { live:false, covered:[[57000, last]] }; lastSeen = () => last; }; video(61200); """
+
+
+def test_the_picture_of_an_alert_says_when_it_went_off_and_how_long_it_was_there():
+    whole, stop, minute, never, left, gone, unsure, open_end = run(STAYS + """out.push(told(bay(1, at3, seen)), told(bay(1, at3, { ...seen, kind:"stay", arrival_seen:null, leaving_seen:null })), told(bay(1, 58980, { ...seen, end_s:58990 })),
+        told(bay(1, 57002, { from_start:true, end_s:59702 })), told(bay(1, 57002, { from_start:true, leaving_seen:1, end_s:58980 })), told(bay(1, at3, { arrival_seen:1, end_s:58980 })), told(bay(1, at3, { end_s:58980 })), told(bay(1, at3, { arrival_seen:1, end_s:null })));""")
+    assert whole == stop == "Went off 4:23 pm There 3:53 to 4:23 pm" and minute == "Went off 4:23 pm There at 4:23 pm"
+    assert never == "Went off 4:23 pm There since before the video began, at least 45 min"
+    assert left == "Went off 4:23 pm There since before the video began, left 4:23 pm"
+    assert gone == "Went off 4:23 pm There since 3:53 pm, last seen 4:23 pm" and unsure == "Went off 4:23 pm There at least 3:53 to 4:23 pm"
+    assert open_end == "Went off 4:23 pm There since 3:53 pm"
+
+
+def test_what_is_still_there_is_said_to_be():
+    came, unsure, before, live, live_before, plaza, gone = run(STAYS + """video(59700); const last = { end_s:59695 }; out.push(told(bay(1, at3, { arrival_seen:1, ...last })), told(bay(1, at3, last)), told(bay(1, 57002, { from_start:true, ...last })));
+        data.live = true; out.push(told(bay(1, at3, { arrival_seen:1, ...last })), told(bay(1, 57002, { from_start:true, ...last })),
+            told(bay(1, at3, { kind:"stay", ...last })), told(bay(1, at3, { ...seen, ...last })));""")
+    assert came == "Went off 4:23 pm There since 3:53 pm, still there when the video ended"
+    assert unsure == "Went off 4:23 pm First seen 3:53 pm, still there when the video ended"
+    assert before == "Went off 4:23 pm There since before the video began, at least 45 min"
+    assert live == "Went off 4:23 pm There since 3:53 pm, still there" and live_before == "Went off 4:23 pm There since before the video began, still there"
+    assert plaza == live and gone == "Went off 4:23 pm There 3:53 to 4:34 pm"  # seen leaving a moment ago
+
+
+def test_a_corrected_stay_says_so_and_the_alert_keeps_its_own_time():
+    shown, name = run(STAYS + """const e = bay(1, 57600, { ...seen, end_s:58200, original:{ start_s:57180, end_s:58980 }, corrected_by:"You", by:"You" }); out.push(told(e), chip(e, [], { s:58982, e }).kids[0].attrs["aria-label"]);""")
+    assert shown.startswith("Went off 4:23 pm") and shown.endswith("There 4:00 to 4:10 pm, corrected by you")
+    assert "Went off 4:23 pm · There 4:00 to 4:10 pm" in name and name.lower().count("corrected by you") == 1
+
+
+def test_every_alert_picture_has_its_own_time_and_a_crossing_or_the_diary_only_one():
+    (card,), (gate,), diary = run("""lastSeen = () => 61200; const two = [bay(1, 57000, { arrival_seen:1, rang:58800 }), bay(2, 57100, { arrival_seen:1, rang:59000 })]; data = day(two, [group([1, 2])]); out.push(cards());
+        data = day([car(3, 57100)], [group([3])]); out.push(cards()); out.push(chip(two[0], []).text());""")
+    assert "Went off 4:20 pm There since 3:50\u00a0pm, last seen 4:40\u00a0pm" in card  # a time is never split over two lines
+    assert "Went off 4:23 pm There since 3:51\u00a0pm, last seen 4:41\u00a0pm" in card
+    assert gate.endswith("3:51 pm Car, in") and diary == "3:50 pm"
+
+
+def test_a_stop_cut_off_by_the_end_of_the_video_is_not_said_to_be_over():
+    cut, row, over, before, both, live = run(STAYS + """video(57600); const e = bay(1, 57480, { kind:"stay", arrival_seen:null, leaving_seen:null, end_s:57599.8, cut_end:true }), say = e => [title(e), details(e, false, true)];
+        out.push(told(e, 57540), say(e), say({ ...e, end_s:57590, cut_end:false }), say({ ...e, cut_start:true, cut_end:false }), told({ ...e, cut_start:true }, 57540)); data.live = true; out.push(say(e));""")
+    assert cut == "Went off 3:59 pm There since 3:58 pm, still there when the video ended"
+    assert row == ["Car stopped for at least 2 min", "Still there when the video ended"]
+    assert over == ["Car stopped for 2 min", "Until 3:59 pm"] and live == ["Car stopped for at least 2 min", "Until 3:59 pm so far"]
+    assert before == ["Car stopped for at least 2 min", "Already there when the video began · until 3:59 pm"]
+    assert both == "Went off 3:59 pm There since before the video began, at least 2 min"
+
+
+def test_the_longest_stay_is_never_told_shorter_than_one_seen_in_part():
+    """The day's sentence, the tile and the report: as the search says it."""
+    stop, visit, seen, picked = run("""const day = list => sums(list, false), whole = bay(1, 57000, { arrival_seen:1, leaving_seen:1, end_s:57600 }), cut = bay(2, 57000, { kind:"stay", end_s:58200, cut_end:true }), half = bay(3, 57000, { arrival_seen:1, end_s:58200 });
+        out.push(day([whole, cut]), day([whole, half]), day([whole, { ...cut, cut_end:false }, bay(4, 57000)]), lastedFor(longest([whole, cut])));""")
+    assert stop.endswith("The longest stay was at least 20 min.") and visit.endswith("The longest stay was at least 20 min.")
+    assert seen.endswith("The longest stay was 20 min.") and picked == "at least 20 min"
+
+
+def test_the_report_says_at_least_for_a_stop_that_was_cut_off():
+    page = PAGE.read_text()
+    start = page.index("  if (areas.length) box.append(el(\"h3\", \"\", \"Areas\")")
+    part = page[start:page.index("  if (still) box.append", start)]
+    areas, longest = run("""const tables = [], table = (head, rows) => { tables.push(rows); return node(); }, box = node(), areas = [{ name:"Plaza" }], clear = { arrival_seen:null, leaving_seen:null };
+        const rows = [bay(1, 57000, { ...clear, kind:"stay", end_s:57120 }), bay(2, 57000, { ...clear, kind:"stay", end_s:57600, cut_end:true }), bay(3, 57000, { ...clear, kind:"stay", end_s:57300, cut_start:true })], of = () => rows; rows.forEach(e => e.place = "Plaza");
+        """ + part + """ out.push(...tables);""")
+    assert areas == [["Plaza", 2, 2, 2, "2 min", "at least 10 min"]]
+    assert longest[0] == ["Plaza", "3:50:00 pm", "after 4:00:00 pm", "at least 10 min"] and longest[1][1:] == ["before 3:50:00 pm", "3:55:00 pm", "at least 5 min"] and longest[2][3] == "2 min"
+
+
+def test_the_clip_window_says_when_the_alert_of_a_stay_went_off():
+    one, name, joined, crossing = run("""data = day([bay(1, 57180, { rang:58982 }), bay(2, 57002, { rang:58802 }), bay(3, 57002, { rang:58810 }), car(4, 57100)], [group([1]), group([2, 3], { from_start:true }), group([4])]);
+        judged = new Map([[1, data.joined[0]], [3, data.joined[1]], [4, data.joined[2]]]); const open = i => { current = data.entries[i]; judging(); return $("judge").text(); };
+        out.push(open(0), $("judge").kids[0].attrs["aria-label"], open(2), open(3));""")
+    assert one == "Went off 4:23 pm Useful Not useful" and name == "Was this alert useful? Late, went off 4:23 pm"
+    assert joined == "Late, all 2 cars, this one went off 4:20 pm Useful Not useful" and crossing == "Useful Not useful"
 
 
 def test_the_words_for_what_was_and_was_not_seen():

@@ -102,6 +102,19 @@ def test_picking_the_longest_and_the_last():
     assert get("cars under 5 minutes", a, b, c, there, line(arrival_seen=False, end=PM3 + 20.0)) == [a, c]  # how long is not known for the last
 
 
+def test_how_long_a_stop_cut_off_by_the_end_of_the_video_lasted_is_not_known(tmp_path):
+    s = Store(tmp_path / "x.db")
+    a, b = WATCHED
+    rec = s.recording(s.camera("Yard", {"places": []}), "2026-12-28", a, b, [{"name": n, "start_s": x, "end_s": y, "paused": []} for n, x, y in (("1", a, PM3), ("2", PM3 + 30, b))])
+    stop = lambda x, y: line(kind="stay", start=x, end=y, arrival_seen=None, leaving_seen=None, place="bay")  # noqa: E731
+    s.save_entries(rec, [stop(b - 900, b - 0.2), stop(PM3 - 200, PM3)])  # the second ends with a file, and the next file follows
+    ask = lambda text: find(s, text, "Yard", "2026-12-28", TODAY)["n"]  # noqa: E731
+    assert ask("cars longer than 10 minutes") == 1 and ask("cars longer than 20 minutes") == 0
+    assert ask("cars under 20 minutes") == 1 and ask("cars under 5 minutes") == 1  # only the one that was seen to go
+    assert ask("longest") == 1 and ask("2 shortest stops") == 1
+    s.close()
+
+
 def test_two_happenings_in_one_search_are_both_shown():
     q = understand("car came at 3 and left at 4", [], TODAY)
     assert q["did"] is None and "one at a time" in " ".join(q["notes"]) and q["unknown"] == ["4"]

@@ -11,6 +11,7 @@ import re
 from difflib import get_close_matches
 
 from .looks import colour_of
+from .moments import cut, whole
 from .paint_rule import NAMES
 
 # word -> what the diary calls it. A van is written down as a car or a truck, so both are shown.
@@ -248,7 +249,7 @@ def fits(e: dict, asked: dict, span: dict) -> bool:
     if (asked["did"] == "in" and not came) or (asked["did"] == "out" and not went) or (asked["did"] == "stopped" and crossing):
         return False
     if (asked["at_least"] is not None and (crossing or _stay(e) < asked["at_least"])) \
-            or (asked["at_most"] is not None and (not _whole(e) or _stay(e) > asked["at_most"])):
+            or (asked["at_most"] is not None and (not whole(e) or _stay(e) > asked["at_most"])):
         return False
     lo, hi = (max(0, span["around"] - 120), span["around"] + 120) if span["around"] is not None else (span["from"], span["to"])
     if lo is None and hi is None:
@@ -267,10 +268,6 @@ def _stay(e: dict) -> float:
     return (e["end_s"] if e["end_s"] is not None else e["start_s"]) - e["start_s"]
 
 
-def _whole(e: dict) -> bool:
-    return e["kind"] == "stay" or (e["kind"] == "visit" and bool(e["arrival_seen"] and e["leaving_seen"]))
-
-
 def picked(lines: list[dict], asked: dict) -> list[dict]:
     """"The longest", "the last 3": those of the lines that fit. The page's own picking gives the same lines."""
     pick, n = asked["pick"], asked["count"]
@@ -278,7 +275,7 @@ def picked(lines: list[dict], asked: dict) -> list[dict]:
         return lines
     if pick in ("longest", "shortest"):  # those that are as long as each other come together
         sign = -1 if pick == "longest" else 1
-        ranked = sorted((e for e in lines if (e["kind"] != "crossing" if pick == "longest" else _whole(e))), key=lambda e: sign * _stay(e))
+        ranked = sorted((e for e in lines if (e["kind"] != "crossing" if pick == "longest" else whole(e))), key=lambda e: sign * _stay(e))
         return [e for e in ranked if sign * _stay(e) <= sign * _stay(ranked[min(n, len(ranked)) - 1]) + 1]
 
     def when(e: dict) -> float:
@@ -325,7 +322,10 @@ def find(store, text: str, camera: str, date: str, today: dt.date | None = None)
         lines.setdefault((e["camera"], e["date"]), []).append(e)
 
     def on(place: tuple[str, str]) -> tuple[dict, int]:
-        parts = [s for r in store.recordings(*place) for s in r["sources"]]
+        runs = {r["id"]: r for r in store.recordings(*place)}
+        parts = [s for r in runs.values() for s in r["sources"]]
+        for e in lines.get(place, []):
+            e |= cut(e, runs[e["recording_id"]])
         watched = (min(s["start_s"] for s in parts), max(s["end_s"] for s in parts)) if parts else None
         span = span_of(asked, watched)
         return span, len(picked([e for e in lines.get(place, []) if fits(e, asked, span)], asked))

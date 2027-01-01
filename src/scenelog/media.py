@@ -23,6 +23,8 @@ from .which import shown
 CLIP_FPS, CLIP_W = 10, 960
 MARK_OUT, MARK_MIN, MARK_LEAST = 6, 40, 16  # corners in a clip: this far outside the vehicle, this wide at least, none when less than this shows
 WHITE, BLACK, NUMBER = 3, 7, 32  # how thick the corners and their edge are, and the side of the square with the number
+NEAR_S = 0.2  # a jump to a moment that lands this close is right: as often as a video is read, and never less than
+NEAR_PICTURES = 2.5  # this many pictures: in some files a jump always lands one or two beside the moment
 THUMB_W, MIN_W, ASPECT = 480, 560, 1.6
 NEAR_W, NEAR_MIN_W = 256, 96  # the close-up: only the vehicle or person itself
 # a Mac writes H.264 by itself, so the app needs no encoder of its own (the usual one is under the GPL)
@@ -87,6 +89,39 @@ def draw_mark(img: np.ndarray, box, number: str = "") -> None:
         cv2.putText(img, number, (x1 + (NUMBER - tw) // 2, top + (NUMBER + th) // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
 
 
+def pictures_from(cap, t: float, fps: float | None = None):
+    """The pictures of an open video from the moment ``t`` on, each as (its time, the picture).
+
+    A jump in a video counts pictures, so it can land seconds away from ``t`` where their rate changes.
+    When it lands right, this gives just what the jump gives and what follows. When not, it goes back far
+    enough and reads on to the picture that was on the screen at ``t``. ``fps``: pictures a second, when known."""
+    ask = getattr(cap, "get", {cv2.CAP_PROP_POS_MSEC: t * 1000.0}.get)  # one that cannot say where it is, is where it was asked to be
+    half = 0.5 / (fps or ask(cv2.CAP_PROP_FPS) or 30.0)
+
+    def jump(to: float):
+        cap.set(cv2.CAP_PROP_POS_MSEC, to * 1000.0)
+        return cap.read()
+
+    def at() -> float:
+        return ask(cv2.CAP_PROP_POS_MSEC) / 1000.0
+
+    ok, frame = jump(t)
+    near, there = max(NEAR_S, 2 * NEAR_PICTURES * half), ok
+    if not ok or abs(at() - t) > near:
+        back, stood = 0.0, None
+        while (not ok or at() > t + half) and back < t:
+            back = back * 2 or 2.0
+            ok, frame = jump(max(0.0, t - back))
+        while ok and at() <= t + half:
+            stood = at(), frame
+            ok, frame = cap.read()
+        if stood and (ok or there):  # past the end of the video there is no picture
+            yield (stood[0] if stood[0] >= t - near else t), stood[1]  # one that stood still for longer is still the picture at ``t``
+    while ok:
+        yield at(), frame
+        ok, frame = cap.read()
+
+
 def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: Path, marks=()) -> None:
     """``shapes``: lines (2 points) and areas (3+ points) to draw on the clip.
     ``tracks``: people's tracks, or a function (picture, time) -> boxes of people.
@@ -100,14 +135,13 @@ def write_clip(cap, fps_src: float, t0: float, t1: float, tracks, shapes, path: 
          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)],
         stdin=subprocess.PIPE)
     start = max(0.0, t0)
-    cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000.0)
-    t_next, step, last = start, 1.0 / CLIP_FPS, None
+    t_next, step, last, coming = start, 1.0 / CLIP_FPS, None, pictures_from(cap, start, fps_src)
     polys = [np.array(s, np.int32).reshape(-1, 1, 2) for s in shapes]
     while t_next <= t1:
-        ok, frame = cap.read()
-        if not ok:
+        got = next(coming, None)
+        if got is None:
             break
-        t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+        t, frame = got
         if t + 0.5 / fps_src < t_next:
             continue
         frame = blurred(frame, _people(tracks, frame, t))
@@ -133,11 +167,10 @@ def near_path(path: Path) -> Path:
 
 def write_thumb(cap, t: float, box, tracks, path: Path) -> bool:
     """A picture of the moment ``t``, cut around ``box``, and a close-up beside it; False when the frame cannot be read."""
-    cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000.0)
-    ok, frame = cap.read()
-    if not ok:
+    got = next(pictures_from(cap, t), None)
+    if got is None:
         return False
-    frame = blurred(frame, _people(tracks, frame, t))
+    frame = blurred(got[1], _people(tracks, got[1], t))
     for out, width, near in ((near_path(path), NEAR_W, True), (path, THUMB_W, False)):
         x1, y1, x2, y2 = context_box(box, frame.shape[1], frame.shape[0], near)
         cut = frame[y1:y2, x1:x2]

@@ -245,15 +245,17 @@ def look(cap, dets: Detections, t: float, box, closer: CloserLook | None = None)
     """{kind, sure, colour, numbers, near: {clip_s, box}} of the vehicle at ``box`` at ``t`` in an open video."""
     import cv2
 
+    from .media import pictures_from
+
     size = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     path = follow(dets, t, box)
     if not path:
         return {}
     crops, showing, hidden, near = [], [], False, None
     for s in best_moments(path, clearness(path, dets, size), COLOUR_LOOKS):
-        cap.set(cv2.CAP_PROP_POS_MSEC, s.t * 1000.0)
-        ok, frame = cap.read()
-        if ok:
+        got = next(pictures_from(cap, s.t), None)
+        if got:
+            frame = got[1]
             others = [o for o in in_front(s.box, dets, s.t) if 0 < share_inside(s.box, o) < TWICE]
             crops.append(enlarge(frame, s.box))
             showing.append(enlarge(frame, s.box, others) if others else crops[-1])

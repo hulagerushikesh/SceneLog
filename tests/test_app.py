@@ -13,6 +13,7 @@ import pytest
 from scenelog import access
 from scenelog.app import PAGE, Pictures, Problem, clip_moment, day, file_name, make_server, missed_some, time_word
 from scenelog.keep import _pictures_of
+from scenelog.media import near_path
 from scenelog.store import Store
 
 
@@ -114,9 +115,9 @@ def test_a_clip_of_a_slow_video_gets_a_name_of_its_own(tmp_path, monkeypatch):
         out.release()
         (p.folder / f"v{fps}_100_1-2-3-4.mp4").write_bytes(b"kept")  # made before clips of slow videos ran in real time
         m = {"video": str(tmp_path / f"v{fps}.mp4"), "dets": "x", "t": 1.0, "box": [1, 2, 3, 4], "shapes": []}
-        assert p.get(lambda m=m: m, "mp4")[0] == p.get(lambda m=m: m, "mp4")[0] == (b"new" if fps == 5 else b"kept")
+        assert p.get(lambda m=m: m, "mp4")[0] == p.get(lambda m=m: m, "mp4")[0] == b"new"  # it was also cut by an older rule
         assert len(_pictures_of(m["video"], p.folder)) == (2 if fps == 5 else 1)  # and it is still deleted with its video
-    assert made == [5]
+    assert made == [5, 10, 25]
 
 
 @pytest.fixture
@@ -193,9 +194,50 @@ def test_marked_clips_have_names_of_their_own_that_are_deleted_with_their_video(
     asked = [m | {"marks": k, "as_asked": True} for k in ([], [one], [one | {"number": "1"}, two], [two | {"number": "1"}, one | {"number": "2"}])]
     old = p.folder / "v_1_100_-1-2-3-4.mp4"
     old.write_bytes(b"old")
-    assert [p.get(lambda a=a: a, "mp4")[0] for a in asked * 2] == [b"old", b"new", b"new", b"new"] * 2
-    assert made == [[""], ["1", "2"], ["1", "2"]] and old.read_bytes() == b"old"
+    assert [p.get(lambda a=a: a, "mp4")[0] for a in asked * 2] == [b"new"] * 8
+    assert made == [[], [""], ["1", "2"], ["1", "2"]] and not old.exists()  # cut by an older rule: made again once, and then not kept twice
     assert len(_pictures_of(str(video), p.folder)) == len(list(p.folder.glob("*.mp4"))) == 4
+
+
+def test_a_clip_or_picture_cut_by_an_older_rule_is_made_again_only_if_it_can_be(tmp_path, monkeypatch):
+    """Clips of people, without marks, as well. One that cannot be made again is kept, and nothing says where it begins."""
+    works = []
+
+    def write(*a, out=None):
+        if not works:
+            raise OSError("cannot be read")
+        for f in [out, *([near_path(out)] if out.suffix == ".jpg" else [])]:
+            f.write_bytes(b"new")
+        return True
+
+    monkeypatch.setattr("scenelog.media.write_clip", lambda *a: write(out=a[6]))
+    monkeypatch.setattr("scenelog.media.write_thumb", lambda *a: write(out=a[4]))
+    monkeypatch.setattr("scenelog.app.Pictures._people", lambda self, dets: None)
+    monkeypatch.setattr("scenelog.app.follow", lambda *a: [])
+    p, video = Pictures(tmp_path / "pictures"), tmp_path / "v_1.mp4"
+    m = {"video": str(video), "dets": "x", "t": 1.0, "box": [1, 2, 3, 4], "shapes": []}
+    marked = m | {"as_asked": True, "marks": [{"t": 1.0, "box": [1, 2, 3, 4], "number": ""}]}
+    asked = [(m, "jpg"), (m, "near.jpg"), (m | {"as_asked": True, "marks": []}, "mp4"), (marked, "mp4")]
+
+    def got():
+        out = [p.get(lambda a=a: dict(a), kind) for a, kind in asked]
+        return [(data, bool(moment.get("older"))) for data, moment in out], [moment["as_asked"] for _, moment in out[2:]]
+
+    video.write_bytes(b"")
+    works.append(1)
+    got()
+    for f in list(p.folder.glob("*--1.*")):  # as the version before this one named them
+        f.with_name(f.name.replace("--1.", ".")).write_bytes(b"old")
+        f.unlink()
+    assert len(_pictures_of(str(video), p.folder)) == 4
+    works.clear()  # the video is there, but cannot be read
+    assert got() == ([(b"old", True)] * 4, [True, True])
+    video.unlink()
+    assert got() == ([(b"old", True)] * 4, [True, True])
+    video.write_bytes(b"")
+    works.append(1)
+    assert got() == got() == ([(b"new", False)] * 4, [True, True]) and len(_pictures_of(str(video), p.folder)) == 4
+    assert all(f.read_bytes() == b"new" for f in _pictures_of(str(video), p.folder))
 
 
 def test_when_the_video_is_gone_only_a_kept_clip_of_this_vehicle_alone_is_played(tmp_path, monkeypatch):
@@ -576,7 +618,7 @@ def test_only_a_manager_changes_cameras_people_and_privacy(app):
     assert app("GET", DAY)[0].status == 200
     for url in ("/api/privacy", "/api/videos", "/setup/still.jpg?video=a.mov"):
         assert app("GET", url)[0].status == 403, url
-    for url in ("/api/people", "/api/people/remove", "/api/keep", "/api/notice", "/api/setup", "/api/job", "/api/open-folder", "/api/add-video"):
+    for url in ("/api/people", "/api/people/remove", "/api/keep", "/api/notice", "/api/setup", "/api/job", "/api/open-folder", "/api/add-video", "/api/remove-video"):
         assert app("POST", url, {}, **MINE)[0].status == 403, url
     e = app("GET", DAY)[1]["entries"][0]
     app("POST", "/api/fix", {"entry": e["id"], "changes": {"end_s": 37060.0}}, **MINE)

@@ -108,6 +108,7 @@
   .card h2 { margin:0 0 4px; font-size:20px; line-height:1.3; letter-spacing:-.01em; } .card p { margin:0; color:var(--ink-2); overflow-wrap:anywhere; } .card p.flag { color:var(--warn); } .card p.sum { font-size:18px; line-height:1.4; color:var(--ink); text-wrap:pretty; }
   .card .foot { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; margin-top:auto; }
   .job { display:grid; gap:8px; } .job .row { gap:8px; }
+  .rest summary { width:fit-content; padding:10px 4px; color:var(--accent); font-weight:500; cursor:pointer; } .rest .job { margin-top:12px; } #p-trouble { white-space:pre-line; overflow-wrap:anywhere; }
 
   /* the first time: what SceneLog does, shown rather than told */
   .hello { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:24px 56px; align-items:center; padding-top:24px; }
@@ -136,7 +137,7 @@
   .near.a { outline:3px solid var(--alert); outline-offset:-3px; } .near.a::after { content:""; position:absolute; inset:0; border:3px solid var(--alert); border-radius:8px; }
   .chips { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(86px, 1fr)); gap:12px 8px; }
   .chip { display:block; width:100%; padding:0; border:0; border-radius:8px; background:none; font-size:14px; line-height:1.4; color:var(--ink-2); font-variant-numeric:tabular-nums; text-align:left; } .chip:hover .near img { transform:scale(1.06); }
-  .chip b { font-weight:500; color:var(--ink); } .chip .near { margin-bottom:2px; } .chip .did { display:block; }
+  .chip b { font-weight:500; color:var(--ink); } .chip .near { margin-bottom:2px; } .chip .did { display:block; } .chips.told { grid-template-columns:repeat(auto-fill, minmax(144px, 1fr)); gap:16px 12px; } .told .did { text-wrap:balance; }
   .gate { padding:4px 20px 8px; border-radius:16px; background:var(--surface); box-shadow:var(--shade); }
   .gate > div { display:grid; grid-template-columns:72px minmax(0, 1fr) minmax(0, 1fr); gap:0 24px; padding:16px 0; } .gate > div + div { border-top:1px solid var(--rule); }
   .gate .ways { padding:12px 0; font-weight:600; } .gate .ways span { color:var(--ink-2); font-weight:400; margin-left:6px; }
@@ -212,6 +213,7 @@
   .watch { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 24px; } .watch p { margin:0; color:var(--ink-2); } .watch .main svg { fill:currentColor; stroke:none; }
   #kept { padding:0 20px 20px; } #kept p { margin:0; max-width:80ch; overflow-wrap:anywhere; } #kept .row { margin:0 0 12px; align-items:center; }
   #fix { padding:0 20px 20px; } #fix p { margin:12px 0 0; } #fix p:empty { display:none; } #fix > .row:last-child { margin-top:16px; }
+  #fx-point { margin:0 0 20px; } #fx-point .row { margin-top:8px; gap:8px 12px; align-items:center; } #fix #fx-point > p:first-child { margin:0; } #fx-now { margin-right:4px; font-weight:600; font-variant-numeric:tabular-nums; }
 
   @media (max-width:900px) {
     .hello { grid-template-columns:1fr; } .hello h2 { font-size:32px; } main { padding-left:24px; padding-right:24px; }
@@ -284,14 +286,16 @@
     <div id="setup" hidden>
       <section class="step" id="s-pick">
         <p>Use a camera that stays still, such as CCTV or a phone resting on something. SceneLog makes its own copy, and nothing is sent anywhere.</p>
+        <p>Files from a CCTV recorder work too. You can choose several at once if they are from the same camera.</p>
         <div class="drop" id="drop">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
           <button class="main big" type="button" id="choose">Choose a video</button>
           <p>or drop it here</p>
-          <input type="file" id="file" accept="video/*,.mov,.mp4,.m4v,.avi,.mkv" hidden>
+          <input type="file" id="file" accept="video/*,.mov,.mp4,.m4v,.avi,.mkv,.dav,.ts,.mpg,.asf" multiple hidden>
         </div>
         <div class="copying" id="copying" hidden><p id="copy-name"></p><progress id="copy-bar" max="1" value="0" aria-label="Copying the video"></progress><div><button class="plain" type="button" id="copy-stop">Stop copying</button></div></div>
         <p class="flag" id="p-trouble" role="alert"></p>
+        <div class="next" id="go-on" hidden><button class="main" type="button"></button></div>
         <div id="videos"></div>
         <div class="next"><button class="plain" type="button" data-cancel>Cancel</button></div>
       </section>
@@ -331,6 +335,8 @@
         <div class="next"><button class="plain" type="button" id="draw-back">Back</button><button class="main" type="button" id="draw-next">Next</button><button class="quiet" type="button" id="another">Watch another place too</button></div>
       </section>
       <section class="step" id="s-name" hidden>
+        <p id="together" aria-live="polite" hidden></p>
+        <p id="small" hidden></p>
         <p id="when-note"></p>
         <div class="row">
           <label id="l-which">Camera<select id="which"></select></label>
@@ -363,6 +369,11 @@
     <button class="main" id="close" type="button">Close</button></div></div>
   <div id="kept" role="status" hidden></div>
   <form id="fix" hidden>
+    <div id="fx-point" hidden>
+      <p class="more">Play or drag the clip to the right moment, then press the button. Or type the time.</p>
+      <div class="row"><span id="fx-now"></span><button class="plain" type="button" id="fx-came"></button><button class="plain" type="button" id="fx-went">It left at this moment</button></div>
+      <p id="fx-set" role="status"></p>
+    </div>
     <div class="row">
       <label id="fx-place">Place<select></select></label>
       <label id="fx-what">What<select><option value="vehicle">Vehicle</option><option value="person">Person</option></select></label>
@@ -414,14 +425,14 @@ function title(e) {
   if (e.arrival_seen === 0 && e.leaving_seen === 0) return `${thing} was there`;
   if (e.kind === "visit" && e.arrival_seen && e.leaving_seen) return `${thing} stayed ${long(e.end_s - e.start_s)}`;
   if (e.kind === "visit") return e.arrival_seen ? `${thing} arrived` : `${thing} left`;
-  return `${thing} stopped for ${long(e.end_s - e.start_s)}`;
+  return `${thing} stopped for ${whole(e) ? "" : "at least "}${long(e.end_s - e.start_s)}`;
 }
 const nice = d => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day:"numeric", month:"short", year:"numeric" });  // 13 Mar 2018
 const lastSeen = () => Math.max(...data.covered.map(c => c[1]));
 function details(e, exact, short) {
   const t = x => at(x, exact);
   if (e.kind === "crossing") return "";
-  if (e.kind === "stay") return `Until ${t(e.end_s)}${data.live && e.end_s >= lastSeen() - 15 ? " so far" : ""}`;
+  if (e.kind === "stay") { const now = data.live && e.end_s >= lastSeen() - 15, until = e.cut_end && !now ? "still there when the video ended" : `until ${t(e.end_s)}${now ? " so far" : ""}`; return e.cut_start ? `Already there when the video began · ${until}` : upper(until); }
   const came = e.arrival_seen ? `Arrived ${t(e.start_s)}` : e.from_start ? "Already there when the video began" : `Not seen arriving, first seen ${t(e.start_s)}`;
   const ends = data.covered.length && e.end_s >= lastSeen() - 15;
   const now = ends && data.live;
@@ -463,18 +474,27 @@ let showGone = false, showStill = false, showShort = false;
 let order = [];  // the events on the page, for going from one clip to the next
 const byHand = e => e.by_person || e.corrected_by ? e.removed ? `Removed by ${by(e)}` : e.by_person ? `Added by ${by(e)}` : `Corrected by ${by(e)}${was(e)}` : "";
 const watchIt = (e, among) => { if (among) order = among.filter(x => x.picture); play(e, onlyLeft(e)); if (!e.picture) mend(true); };
-function chip(e, among) {  // one close-up, with its time and, at a gate, what it was and which way it went
+function chip(e, among, alert) {  // one close-up, with its time and, at a gate, what it was and which way it went; for an alert about a stay, when that went off and how long the stay was
+  const off = alert && e.kind !== "crossing" && `Went off ${at(alert.s)}`, when = off ? [off, stayed(e)] : [at(shownAt(e), true)];
   const li = el("li"), b = el("button", e.removed ? "chip gone" : "chip"), near = photo(e, onlyLeft(e), true), hand = byHand(e); b.type = "button"; b.setAttribute("data-line", e.id);
   if (e.alerts.length) near.classList.add("a");
-  b.append(near, el("b", "", at(shownAt(e)))); if (hand) b.append(el("span", "sr", hand), " ✎"); if (e.kind === "crossing") b.append(el("span", "did", `${nameOf(e)}, ${e.word || e.direction}`));
-  b.title = [title(e), at(shownAt(e), true), ...e.alerts.map(a => `Alert: ${a}`), hand].filter(Boolean).join(" · "); b.setAttribute("aria-label", `Play: ${b.title}`);
+  b.append(near, el("b", "", off || at(shownAt(e)))); if (hand) b.append(el("span", "sr", hand), " ✎"); if (e.kind === "crossing") b.append(el("span", "did", `${nameOf(e)}, ${e.word || e.direction}`)); if (off) b.append(el("span", "did", when[1].replace(/ (?=[ap]m\b)/g, "\u00a0") + (e.original?.start_s !== undefined || e.original?.end_s !== undefined ? `, corrected by ${by(e)}` : "")));  // the stay may not fit the alert any more: say why
+  b.title = [title(e), ...when, ...e.alerts.map(a => `Alert: ${a}`), hand].filter(Boolean).join(" · "); b.setAttribute("aria-label", `Play: ${b.title}`);
   b.onclick = () => watchIt(e, among); li.append(b); return li;
 }
-const chips = (list, among) => { const ol = el("ol", "chips"); ol.append(...list.map(e => chip(e, among || list))); return ol; };
+function stayed(e) {  // how long it was there, for the picture of an alert: in few words, and no more than was seen
+  const last = data.covered.length && e.end_s !== null && e.end_s >= lastSeen() - 15, ends = last || e.cut_end, came = cameIn(e), left = wentOut(e), before = e.from_start || e.cut_start, all = e.end_s === null ? "" : spread([e.start_s, e.end_s]);
+  const since = came ? `There since ${at(e.start_s)}` : before ? "There since before the video began" : `First seen ${at(e.start_s)}`;
+  return last && data.live && !(e.kind === "visit" && left) ? `${since}, still there` : e.end_s === null ? since : came && left ? `There ${/ to /.test(all) ? "" : "at "}${all}` : left ? `${since}, left ${at(e.end_s)}`
+    : !came && before ? `${since}, at least ${long(length(e))}` : ends ? `${since}, still there when the video ended` : came ? `${since}, last seen ${at(e.end_s)}` : `There at least ${all}`;
+}
+const chips = (list, among, rang = []) => { const ol = el("ol", rang.some(a => a.e.kind !== "crossing") ? "chips told" : "chips"); ol.append(...list.map((e, i) => chip(e, among || list, rang[i]))); return ol; };  // rang: the alerts these pictures are shown for
 // ---- the day in a sentence ----
 const one = (list, n) => { const w = new Set(list.map(sortOf)), s = w.size === 1 ? [...w][0] : "vehicle", c = $("colour").value, of = COLOUR(c) && list.length && list.every(e => e.colour === c) ? `${c} ` : ""; return many(n, of + s, of + plural(s)); };  // all buses: "2 buses"; only red ones shown: "2 red buses"
 const things = (list, n = list.length) => { const p = list.filter(e => e.what === "person").length; return p === 0 ? one(list, n) : p === list.length ? many(n, "person", "people") : many(n, "vehicle or person", "vehicles and people"); };
-const whole = e => e.kind === "stay" || !!(e.arrival_seen && e.leaving_seen);  // both ends were seen, so its length is known
+const cameIn = e => e.kind === "stay" ? !e.cut_start : !!e.arrival_seen, wentOut = e => e.kind === "stay" ? !e.cut_end : !!e.leaving_seen;  // a stop can be cut off by the edge of the video (cut in scenelog/moments.py)
+const whole = e => cameIn(e) && wentOut(e);  // both ends were seen, so its length is known
+const longest = list => list.filter(e => e.kind !== "crossing" && !never(e)).sort((a, b) => length(b) - length(a))[0], lastedFor = e => `${whole(e) ? "" : "at least "}${long(length(e))}`;  // never shorter than one that was seen in part
 const never = e => e.kind === "visit" && !e.arrival_seen && !e.leaving_seen;  // not seen coming or going
 const length = e => (e.end_s ?? e.start_s) - e.start_s;
 const COLOUR = c => c && c !== "?";  // "?" stands for the vehicles whose colour is not clear
@@ -514,7 +534,7 @@ function sums(all, apart) {
     out.push(!b.length ? `${things(a)} went ${way(a, "in")}.` : !a.length ? `${things(b)} went ${way(b, "out")}.` : `${things(cross, a.length)} went ${way(a, "in")} and ${b.length} went ${way(b, "out")}.`); }
   if (stops.length) out.push(`${things(stops)} stopped.`);
   if (visits.length) { const a = visits.filter(e => e.arrival_seen), b = visits.filter(e => e.leaving_seen); out.push(!b.length ? `${things(a)} arrived.` : !a.length ? `${things(b)} left.` : `${things(visits, a.length)} arrived and ${b.length} left.`); }
-  const top = all.filter(e => e.kind !== "crossing" && whole(e)).sort((a, b) => length(b) - length(a))[0]; if (top && stops.length + visits.length > 1) out.push(`The longest stay was ${long(length(top))}.`);
+  const top = longest(all); if (top && stops.length + visits.length > 1) out.push(`The longest stay was ${lastedFor(top)}.`);
   if (apart) { const n = new Map(); for (const e of all) if (e.sort && !never(e)) n.set(e.sort, (n.get(e.sort) || 0) + 1); if (n.size > 1) out.push(`${and([...n].sort((a, b) => b[1] - a[1]).map(([w, k]) => many(k, w, plural(w))))}.`); }
   return out.join(" ") || (all.length ? "SceneLog saw nothing come or go." : "SceneLog saw nothing.");
 }
@@ -562,8 +582,8 @@ async function answer(list, v, draw) {  // one answer for every saved alert of t
 }
 function picks(rows) {  // what stands out: one picture for each kind of alert, and the longest stay
   const out = []; for (const kind of byKind(data.joined.filter(j => !j.hidden))) { const list = linesOf(kind); out.push([nameIs(kind[0]), `${many(kind.length, "alert")}, ${rang(kind)}`, list.reduce((a, b) => (whole(b) - whole(a) || length(b) - length(a)) > 0 ? b : a), list]); }
-  const top = rows.filter(e => e.kind !== "crossing" && !never(e) && length(e) >= 60).sort((a, b) => length(b) - length(a))[0];
-  if (top && !top.alerts.length) out.push([`Longest stay, ${whole(top) ? "" : "at least "}${long(length(top))}`, details(top), top, [top]]);
+  const top = longest(rows);
+  if (top && length(top) >= 60 && !top.alerts.length) out.push([`Longest stay, ${lastedFor(top)}`, details(top), top, [top]]);
   if (!out.length) return null;
   const ul = el("ul", "picks"); for (const [name, sub, e, list] of out.slice(0, 6)) { const li = el("li"), b = el("button"); b.type = "button"; b.append(photo(e, onlyLeft(e)), el("span", "what", name), el("span", "more", sub)); b.onclick = () => watchIt(e, list); li.append(b); ul.append(li); }
   return ul;
@@ -617,8 +637,8 @@ function unwatched(a, b) {
   for (const [p, q] of data.unseen) if (q > a && p < b) out.push(`${t2(Math.max(a, p), Math.min(b, q))} (pictures missing)`);
   return out;
 }
-function spans() {  // the watched stretches, back-to-back clips joined
-  const out = []; for (const [a, b] of data.covered) { const s = out[out.length - 1]; if (s && a <= s[1] + 2) s[1] = Math.max(s[1], b); else out.push([a, b]); }
+function spans(near = 10) {  // the watched stretches, back-to-back clips joined; the strip shows the short gaps between a recorder's files
+  const out = []; for (const [a, b] of data.covered) { const s = out[out.length - 1]; if (s && a <= s[1] + near) s[1] = Math.max(s[1], b); else out.push([a, b]); }
   return out.map(([a, b]) => `${at(a)} to ${at(b)}`);
 }
 const shownAt = e => onlyLeft(e) ? e.end_s : e.start_s;
@@ -694,7 +714,7 @@ function theDay() {  // the button that plays the day, or why there is none
 }
 let showHidden = false;
 function rowsOf(kind) {  // what is written above the pictures of one kind: a row for each joined alert, and one for all that went off only once
-  const once = kind.filter(j => j.alerts.length === 1 && !j.from_start), rest = kind.filter(j => !once.includes(j)), row = (words, list) => ({ words, lines:linesOf(list) });
+  const once = kind.filter(j => j.alerts.length === 1 && !j.from_start), rest = kind.filter(j => !once.includes(j)), row = (words, list) => ({ words, lines:linesOf(list), rang:list.flatMap(j => j.alerts) });
   if (!rest.length) return [row("", once)];  // nothing was joined, so nothing needs saying
   const rows = rest.map(j => row(j.from_start ? `${often(j)}, already there when the video began` : `Went off ${often(j)}, ${rang([j])}`, [j]));
   if (once.length) rows.push(row(once.length === 1 ? `Went off once, ${rang(once)}` : `${once.length} other alerts, once each`, once));
@@ -716,7 +736,7 @@ function alerts() {
       more.replaceChildren(); if (me.manager && (off || list.every(a => a.useful === false))) more.append(button(off ? "Show these again" : `Hide “${name}” alerts from now on`, mute(!off), "quiet"));  // hiding is a manager's own choice, never done by itself
     };
     for (const [word, v] of [["Useful", true], ["Not useful", false]]) acts.append(button(word, async () => { const wrong = await answer(kind, v, draw); if (wrong) say(wrong, true); }));
-    draw(); top.append(words, acts); box.append(top); for (const p of parts) { if (p.words) box.append(el("h3", "", p.words)); box.append(chips(p.lines, mine)); } box.append(more);
+    draw(); top.append(words, acts); box.append(top); for (const p of parts) { if (p.words) box.append(el("h3", "", p.words)); box.append(chips(p.lines, mine, p.rang)); } box.append(more);
     box.addEventListener("click", ev => { if (ev.target.closest(".chip")) { judged = new Map(kind.flatMap(j => j.alerts.map(a => [a.entry_id, j]))); again = draw; judging(); } }); return box;
   }));
   if (hidden) { const end = el("div", "end"); end.append(button(showHidden ? "Leave out hidden alerts" : `Show ${many(hidden, "hidden alert")}`, () => { showHidden = !showHidden; alerts(); }, "quiet")); $("list").append(end); }
@@ -752,20 +772,20 @@ function report() {
   const busiest = list => { const n = {}; for (const e of list) { const h = Math.floor(shownAt(e) / 3600); n[h] = (n[h] || 0) + 1; } const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return top ? `${hourOf(+top[0])} (${top[1]})` : "–"; };
   if (lines.length) box.append(el("h3", "", "Gates"), table(["Place", "In", "Out", "Busiest hour"], lines.map(p => [p.name, of(p).filter(e => e.direction === "in").length, of(p).filter(e => e.direction === "out").length, busiest(of(p))]), [1, 2]));
   if (areas.length) box.append(el("h3", "", "Areas"), table(["Place", "Arrived", "Left", "Arrival or leaving not seen", "Typical stay", "Longest stay"], areas.map(p => {
-    const all = of(p), known = all.filter(whole).map(e => e.end_s - e.start_s).sort((a, b) => a - b);
-    return [p.name, all.filter(e => e.kind === "stay" || e.arrival_seen).length, all.filter(e => e.kind === "stay" || e.leaving_seen).length, all.filter(e => !whole(e)).length,
-      known.length ? long(known[Math.floor((known.length - 1) / 2)]) : "–", known.length ? long(known[known.length - 1]) : "–"];
+    const all = of(p), known = all.filter(whole).map(e => e.end_s - e.start_s).sort((a, b) => a - b), top = longest(all);
+    return [p.name, all.filter(cameIn).length, all.filter(wentOut).length, all.filter(e => !whole(e)).length,
+      known.length ? long(known[Math.floor((known.length - 1) / 2)]) : "–", top ? lastedFor(top) : "–"];
   }), [1, 2, 3, 4, 5]));
   const stays = rows.filter(e => e.kind !== "crossing" && e.end_s !== null), still = stays.filter(e => e.arrival_seen === 0 && e.leaving_seen === 0).length;
   const waits = stays.filter(e => e.arrival_seen !== 0 || e.leaving_seen !== 0).sort((a, b) => (b.end_s - b.start_s) - (a.end_s - a.start_s)).slice(0, 5);
   if (waits.length || still) box.append(el("h3", "", "Longest stays"));
-  if (waits.length) box.append(table(["Place", "From", "Until", "Stayed"], waits.map(e => [e.place, e.arrival_seen === 0 ? `before ${at(e.start_s, true)}` : at(e.start_s, true), e.leaving_seen === 0 ? `after ${at(e.end_s, true)}` : at(e.end_s, true), `${whole(e) ? "" : "at least "}${long(e.end_s - e.start_s)}`]), [3]));
+  if (waits.length) box.append(table(["Place", "From", "Until", "Stayed"], waits.map(e => [e.place, cameIn(e) ? at(e.start_s, true) : `before ${at(e.start_s, true)}`, wentOut(e) ? at(e.end_s, true) : `after ${at(e.end_s, true)}`, lastedFor(e)]), [3]));
   if (still) box.append(el("p", "note", `${still} ${waits.length ? "more " : ""}${still === 1 ? "was" : "were"} there and not seen coming or going.`));
   const shown = data.joined.filter(j => !j.hidden), hid = data.joined.length - shown.length;
   if (data.joined.length) { box.append(el("h3", "", "Alerts"), table(["Kind", "Alerts", "Marked useful", "Marked not useful"], byKind(shown).map(k => [nameIs(k[0]), k.length, k.filter(j => answerTo(j) === true).length, k.filter(j => answerTo(j) === false).length]), [1, 2, 3])); if (hid) box.append(el("p", "note", `${many(hid, "alert")} of a kind that was hidden ${hid === 1 ? "is" : "are"} not counted here.`)); }
   const gaps = unwatched(Math.min(...data.covered.map(c => c[0])), Math.max(...data.covered.map(c => c[1]))), fixed = data.entries.filter(e => e.corrected_by || e.by_person).length;
   box.append(el("h3", "", "How far to trust this"));
-  box.append(el("p", "note", `The video covers ${spans().join(" and ")}. ${gaps.length ? `Not watched in between: ${gaps.join(", ")}.` : "There are no gaps in between."} ${fixed ? `${many(fixed, "event")} corrected, added or removed by a person.` : "No event has been checked by a person yet."}`));
+  box.append(el("p", "note", `The video covers ${spans(2).join(" and ")}. ${gaps.length ? `Not watched in between: ${gaps.join(", ")}.` : "There are no gaps in between."} ${fixed ? `${many(fixed, "event")} corrected, added or removed by a person.` : "No event has been checked by a person yet."}`));
   const all = el("div", "later"), open = button(`Show every event (${rows.length})`, () => { all.hidden = false; open.remove(); }); open.classList.add("noprint"); open.style.marginTop = "24px"; all.hidden = true; all.append(el("h3", "", "Every event"), table(["Time", "What", "Place", "Details"], rows.slice().sort((a, b) => shownAt(a) - shownAt(b)).map(e => [at(shownAt(e), true), title(e), e.place, e.kind === "crossing" ? "" : details(e, true)]))); box.append(open, all);
 }
 // ---- home: every camera, and what is being read ----
@@ -793,7 +813,7 @@ async function home() {
     body.append(head); if (day?.covered.length) body.append(strip(day.covered, day.entries));
     if (c.name === "Example: college drop-off") body.append(el("p", "more", "Example video: MEVA dataset (mevadata.org), CC BY 4.0, shortened and with heads blurred."));
     for (const l of live.filter(l => l.camera === c.name)) body.append(watching(l));
-    for (const j of jobs.filter(j => j.camera === c.name)) body.append(reading(j));
+    body.append(...inLine(jobs.filter(j => j.camera === c.name)));
     if (c.days.length) foot.append(button("Open the diary", () => open(newestDay(c)), "main"));
     if (day?.clips) foot.append(button("Watch the day", () => { data = null; plainly(); spanned(); filmNext = true; open(day.date); }));
     const last = read.find(j => j.camera === c.name);
@@ -821,9 +841,15 @@ function hello() {
 }
 const add = live => { Object.assign(draw, { live, video:null, places:[], on:0, step:"pick" }); show("setup"); window.scrollTo(0, 0); };
 async function redraw(j) {  // a video already read: only the diary is made again, which takes seconds
-  let v; try { v = (await ask("/api/videos")).videos.find(v => v.name === j.video && !v.problem); } catch (e) { return say(e.message, true); }
-  if (!v) return say(`${j.video} is no longer in SceneLog's folder, so there is no picture to draw on.`, true);
-  draw.live = false; begin({ ...v, started:j.started.replace(" ", "T") }, j.camera);
+  let there, read; try { there = (await ask("/api/videos")).videos.filter(v => !v.problem); read = (await ask("/api/jobs")).filter(x => x.state === "done" && x.camera === j.camera); } catch (e) { return say(e.message, true); }
+  if (!there.some(v => v.name === j.video)) return say(`${j.video} is no longer in SceneLog's folder, so there is no picture to draw on.`, true);
+  const [first, ...more] = neighbours(j, read, there); draw.live = false; begin(first, j.camera, more);
+}
+function neighbours(j, read, there) {  // the video of a reading with those right before and after it: they share their diary lines, so they share a new drawing
+  const all = []; for (const x of read) { const v = there.find(v => v.name === x.video); if (v && !all.some(a => a.name === v.name)) all.push({ ...v, started:x.started.replace(" ", "T") }); }
+  all.sort((a, b) => a.started < b.started ? -1 : 1);
+  const groups = []; for (const v of all) { const g = groups.at(-1), gap = g && (utc(v.started) - Math.max(...g.map(x => utc(x.started) + x.seconds * 1000))) / 1000; if (g && gap >= -60 && gap <= 10) g.push(v); else groups.push([v]); }
+  return groups.find(g => g.some(v => v.name === j.video));
 }
 // ---- a live camera ----
 function watching(l, box = el("div", "job")) {
@@ -866,6 +892,12 @@ function reading(j, box = el("div", "job")) {
   }
   box.append(row); return box;
 }
+let unfolded = false;  // whether the rest of the line is open
+function inLine(list) {  // the video being read and the next one; the rest of the line is folded away
+  const waits = list.filter(j => j.state === "waiting").reverse(), now = list.filter(j => j.state !== "waiting"), next = waits.splice(0, now.some(j => BUSY.includes(j.state)) ? 1 : 2), rows = [...now, ...next].map(j => reading(j));
+  if (!waits.length) return rows;
+  const d = el("details", "rest"); d.open = unfolded; d.ontoggle = () => { unfolded = d.open; }; d.append(el("summary", "", many(waits.length, "more video is waiting", "more videos are waiting")), ...waits.map(j => reading(j))); return [...rows, d];
+}
 async function look() {  // refresh what is being read, without redrawing the page
   if (tab !== "home") return;
   let jobs, live; try { jobs = await ask("/api/jobs"); live = await ask("/api/live"); if (live.some(l => l.watching)) await askMac(); } catch (e) { return say(e.message, true); }
@@ -877,8 +909,9 @@ async function look() {  // refresh what is being read, without redrawing the pa
   if (shown.some(([, j]) => !j || j.state === "done")) {
     const done = shown.map(([, j]) => j).find(j => j && j.state === "done"), kept = $("camera").value;
     cams = await ask("/api/cameras"); choices(kept, done); data = null;  // the open day may have new lines
-    await home(); if (done) say(`${done.video} has been read. Open its diary to see what came and went.`); return;
+    await home(); if (done) say(`${done.video} has been read. ${done.note ? `${done.note}. ` : ""}Open its diary to see what came and went.`); return;
   }
+  if (shown.some(([b, j]) => j.state !== "waiting" && b.closest("details:not([open])"))) return home();  // its turn came while it was folded away
   for (const [b, j] of shown) reading(j, b);
   if (shown.some(([, j]) => BUSY.includes(j.state)) || live.some(l => l.watching)) looking = setTimeout(look, 3000);
 }
@@ -963,7 +996,7 @@ async function load() {  // the last camera or day picked wins, and nothing of t
 }
 
 // ---- adding a video, one question at a time: which video, what to watch, draw it, names ----
-const draw = { video:null, live:false, places:[], on:0, step:"pick", look:"vehicle", again:null };
+const draw = { video:null, more:[], live:false, places:[], on:0, step:"pick", look:"vehicle", again:null };
 const NS = "http://www.w3.org/2000/svg";
 const shape = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 function place(type) {  // with a name that can stay as it is
@@ -982,7 +1015,7 @@ function setup() {
   $("s-pick").hidden = !first || draw.live; $("s-live").hidden = !first || !draw.live;
   $("s-what").hidden = draw.step !== "what"; $("s-draw").hidden = draw.step !== "draw"; $("s-name").hidden = draw.step !== "name";
   if (first && draw.live) { $("l-pass").value = ""; $("l-trouble").textContent = ""; $("l-address").focus(); }
-  else if (first) { $("p-trouble").textContent = ""; added(); }
+  else if (first) { trouble(""); added(); }
   if (draw.step === "what") kinds(); if (draw.step === "draw") { which(); paint(); } if (draw.step === "name") names();
 }
 function leave() { for (const i of ["l-address", "l-name", "l-pass"]) $(i).value = ""; copying?.abort(); Object.assign(draw, { video:null, again:null, step:"pick" }); show("home"); }
@@ -996,35 +1029,76 @@ async function added() {
     const b = el("button", "video"); b.type = "button"; b.append(el("b", "", v.name));
     b.append(el("span", "more", v.problem || `${long(v.seconds)}${v.started ? ` · filmed ${nice(v.started.slice(0, 10))} at ${at(secs(v.started.slice(11, 19)))}` : ""}`));
     for (const n of v.notes || []) b.append(el("span", "more", n[0].toUpperCase() + n.slice(1) + "."));
-    b.disabled = !!v.problem; b.onclick = () => begin(v); return b;
-  }));
+    b.disabled = !!v.problem; b.onclick = () => begin(v); return v.spare ? [b, spare(v)] : [b];
+  }).flat());
   return got;
 }
+function spare(v) {  // a copy nothing uses yet can be thrown away again
+  const d = el("div"), b = button("Delete this copy", () => {
+    const q = el("div", "ask"), acts = el("div", "row"), yes = button("Delete this copy", async () => {
+      yes.disabled = true; try { await ask("/api/remove-video", { video:v.name }); } catch (e) { q.firstChild.textContent = `${e.message}.`; yes.disabled = false; return; }
+      await added(); $("choose").focus();
+    }, "main");
+    acts.append(yes, button("Keep it", () => { q.remove(); b.hidden = false; b.focus(); }));
+    q.append(el("p", "", `Delete SceneLog's copy of ${v.name}? This cannot be undone. The file you chose it from is not touched.`), acts); d.append(q); b.hidden = true; acts.lastChild.focus();
+  }, "quiet"); b.setAttribute("aria-label", `Delete the copy of ${v.name}`); d.append(b); return d;
+}
 let copying = null;
-async function take(file) {  // copy the chosen file into SceneLog, then carry on with it
-  if (copying) return; const no = t => { $("p-trouble").textContent = t; }; no("");
-  if (!/\.(mov|mp4|m4v|avi|mkv)$/i.test(file.name)) return no("That is not a video SceneLog can read. Choose a file that ends in .mov or .mp4.");
-  const x = copying = new XMLHttpRequest(), busy = on => { $("drop").hidden = $("videos").hidden = on; $("copying").hidden = !on; };
-  $("copy-name").textContent = `Copying ${file.name}…`; $("copy-bar").value = 0; busy(true);
+const trouble = t => { $("p-trouble").textContent = t; $("go-on").hidden = true; };
+function copy(file) {  // one file into SceneLog: under which name it is there, or what went wrong; null when it was stopped
+  const x = copying.now = new XMLHttpRequest(); $("copy-bar").value = 0;
   x.upload.onprogress = e => { if (e.lengthComputable) $("copy-bar").value = e.loaded / e.total; };
-  const got = await new Promise(done => {
+  return new Promise(done => {
     x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} done(x.status === 200 ? j : { error:j.error || "The video could not be copied." }); };
     x.onerror = () => done({ error:"The video could not be copied. Check that this Mac has enough free space, and try again." }); x.onabort = () => done(null);
     x.open("POST", "/api/add-video"); x.setRequestHeader("X-SceneLog", "1"); x.setRequestHeader("X-Name", encodeURIComponent(file.name)); x.setRequestHeader("X-Changed", String(file.lastModified)); x.send(file);
   });
-  copying = null; busy(false); if (!got) return; if (got.error) return no(got.error);
-  const list = await added(), v = list?.videos.find(v => v.name === got.video);
-  if (tab !== "setup" || draw.step !== "pick" || draw.live) return;
-  if (!v || v.problem) return no("This file cannot be read as a video. Try another one."); begin(v);
+}
+async function take(files) {  // copy the chosen files into SceneLog, then carry on with them
+  if (copying) return; trouble("");
+  const busy = on => { $("drop").hidden = $("videos").hidden = on; $("copying").hidden = !on; }, good = [], bad = []; let stopped = false, clash = "";
+  copying = { now:null, abort() { stopped = true; this.now?.abort(); } };
+  for (const [i, file] of files.entries()) {
+    if (!/\.(mov|mp4|m4v|avi|mkv|dav|ts|mpg|asf)$/i.test(file.name)) { bad.push([file.name, /\.[hx]?26[45]$/i.test(file.name) ? "This file does not say how long it lasts, so SceneLog cannot put times to it. Save it again from the recorder as MP4 or AVI." : "That is not a video SceneLog can read. Choose a file that ends in .mp4, .mov, .avi or .dav."]); continue; }
+    $("copy-name").textContent = files.length > 1 ? `Copying ${i + 1} of ${files.length}: ${file.name}` : `Copying ${file.name}…`; busy(true);
+    const got = await copy(file), v = got?.about; if (stopped || !got) break;
+    if (got.error || v.problem) { bad.push([file.name, got.error || v.problem]); continue; }
+    if (good.some(x => x.name === v.name)) continue;  // chosen twice
+    const other = good.find(x => atOnce(x, v)); good.push(v);
+    if (other) { clash = `${other.name} and ${v.name} were filmed at the same time, so they are not from one camera. Choose the videos of one camera.${i + 1 < files.length ? " The rest were not copied." : ""}`; break; }  // no need to copy the others first
+  }
+  copying = null; busy(false); const list = await added(); if (stopped || !list || tab !== "setup" || draw.step !== "pick" || draw.live) return;
+  if (files.length === 1 && bad.length) return trouble(bad[0][1]);
+  const why = bad.map(([name, why]) => [name, `could not be added. ${why}.`.replace(/\.\.$/, ".")]);
+  if (clash) trouble([clash, told(why)].filter(Boolean).join("\n")); else sift(good, why);
+}
+const atOnce = (a, b) => {  // two videos filmed at the same time; a recorder lets one file run a little into the next
+  if (!a.started || !b.started || a.size.join() !== b.size.join()) return false; const by = (utc(a.started) - utc(b.started)) / 1000;
+  return Math.min(by + a.seconds, b.seconds) - Math.max(by, 0) > Math.min(60, a.seconds / 2, b.seconds / 2);
+};
+function told(bad) {  // what is wrong with which files; many with the same trouble: said once
+  const same = new Map(); for (const [name, one, more] of bad) same.set(one, [...(same.get(one) || []), [name, more || one]]);
+  return [...same].flatMap(([one, all]) => all.length > 3 ? [`${all.length} videos ${all[0][1]}`] : all.map(([name]) => `${name} ${one}`)).join("\n");
+}
+function sift(list, bad) {  // of several files, those that can be from one camera; what is wrong with the others is said
+  const drop = (test, one, more) => { bad.push(...list.filter(test).map(v => [v.name, one, more])); list = list.filter(v => !test(v)); };
+  if (list.length > 1) {
+    drop(v => !v.started, "does not say when it was filmed. Add it by itself.", "do not say when they were filmed. Add them one by one.");
+    list.sort((a, b) => a.started < b.started ? -1 : 1); const size = v => v.size.join("x"), often = v => list.filter(x => size(x) === size(v)).length, usual = list.length && size(list.reduce((a, b) => often(b) > often(a) ? b : a));
+    drop(v => size(v) !== usual, "has another picture size. Add it by itself.", "have another picture size. Add them by themselves.");
+  }
+  if (!bad.length) return list.length && begin(list[0], null, list.slice(1));
+  trouble(told(bad));
+  const go = $("go-on").firstChild; $("go-on").hidden = !list.length; go.textContent = list.length === 1 ? "Go on with the other one" : `Go on with the other ${list.length}`; go.onclick = () => begin(list[0], null, list.slice(1));
 }
 $("choose").onclick = () => $("file").click();
-$("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; if (f) take(f); };
+$("file").onchange = () => { const f = [...$("file").files]; $("file").value = ""; if (f.length) take(f); };
 $("copy-stop").onclick = () => copying?.abort();
 { // a video can be dropped anywhere on the window
   const files = ev => [...(ev.dataTransfer?.types || [])].includes("Files"), can = () => me?.manager && (tab === "home" || (tab === "setup" && draw.step === "pick" && !draw.live)) && !copying;
   document.addEventListener("dragover", ev => { if (files(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = can() ? "copy" : "none"; $("drop").classList.toggle("over", can()); } });
   document.addEventListener("dragleave", ev => { if (!ev.relatedTarget) $("drop").classList.remove("over"); });
-  document.addEventListener("drop", ev => { if (!files(ev)) return; ev.preventDefault(); $("drop").classList.remove("over"); const f = ev.dataTransfer.files[0]; if (!f || !can()) return; if (tab === "home") add(false); take(f); });
+  document.addEventListener("drop", ev => { if (!files(ev)) return; ev.preventDefault(); $("drop").classList.remove("over"); const f = [...ev.dataTransfer.files]; if (!f.length || !can()) return; if (tab === "home") add(false); take(f); });
 }
 function beginLive(p, camera) {  // p: the camera's picture, by number; its address stays with SceneLog
   begin({ name:null, live:p.live, size:p.size, seconds:1, started:null }, camera);
@@ -1037,19 +1111,29 @@ $("s-live").onsubmit = async ev => {
   } catch (e) { $("l-trouble").textContent = `${e.message}.`; }
   b.disabled = false; b.textContent = "Show its picture";
 };
-function begin(v, camera) {  // camera: one whose drawing is being changed
-  Object.assign(draw, { video:v, places:[], on:0, look:"vehicle", again:camera || null }); const live = !!v.live;
+function begin(v, camera, more = []) {  // camera: one whose drawing is being changed; more: later videos of the same camera
+  Object.assign(draw, { video:v, more, places:[], on:0, look:"vehicle", again:camera || null }); const live = !!v.live;
   $("slide").hidden = live; for (const n of document.querySelectorAll(".when")) n.hidden = live;
   $("save").textContent = live ? "Start watching" : camera ? "Save the new drawing" : "Start reading";
   $("which").replaceChildren(new Option("A new camera", ""), ...cams.map(c => new Option(c.name, c.name))); $("l-which").hidden = !cams.length || !!camera;
   $("cam-name").value = ""; $("new-name").hidden = false; for (const i of ["trouble", "d-trouble"]) $(i).textContent = "";
   $("day").value = v.started ? v.started.slice(0, 10) : ""; $("time").value = v.started ? v.started.slice(11, 19) : "";
-  $("when-note").textContent = live ? "SceneLog watches while it is open and this Mac is awake, one live camera at a time." : v.started ? "The day and time come from the video. Change them only if the camera's clock was wrong." : "This video does not say when it was filmed, so please fill that in.";
+  $("when-note").textContent = live ? "SceneLog watches while it is open and this Mac is awake, one live camera at a time." : v.started ? `The day and time come from ${camera ? "the video" : { name:"the file's name", recorder:"the recorder's clock" }[v.started_from] || "the video"}. Change them only if the camera's clock was wrong.` : "This video does not say when it was filmed, so please fill that in.";
+  $("small").hidden = live || !!camera || Math.max(...v.size) >= 960; $("small").textContent = `The picture is small (${v.size.join("x")}), so vehicles far away can be missed. If the recorder offers a main stream, use that.`; together();
   $("at").max = Math.max(0, Math.floor(v.seconds) - 1); $("at").value = Math.min(60, Math.floor(v.seconds / 2));
   $("svg").setAttribute("viewBox", `0 0 ${v.size[0]} ${v.size[1]}`); const b = $("board").style; b.aspectRatio = `${v.size[0]} / ${v.size[1]}`; b.maxWidth = `${Math.round(56 * v.size[0] / v.size[1])}vh`;
   still(); if (camera) { $("which").value = camera; $("which").onchange(); }
   if (tab !== "setup") { draw.step = draw.places.length ? "draw" : "what"; show("setup"); window.scrollTo(0, 0); } else step(draw.places.length ? "draw" : "what");
 }
+const utc = t => Date.parse(`${t}Z`), wall = ms => new Date(ms).toISOString().slice(0, 19);  // times without a zone, as a camera's clock shows them
+const later = () => { const by = utc(`${$("day").value}T${$("time").value}`) - utc(draw.video.started); return draw.more.map(v => ({ video:v.name, started:wall(utc(v.started) + by), seconds:v.seconds })); };  // the others, moved along with the first
+function together() {  // several videos: from when to when, and how long reading them takes
+  $("together").hidden = !draw.more.length; if (!draw.more.length || !$("day").value || !$("time").value) return;
+  const all = [{ started:`${$("day").value}T${$("time").value}`, seconds:draw.video.seconds }, ...later()], a = wall(utc(all[0].started)), b = wall(Math.max(...all.map(v => utc(v.started) + v.seconds * 1000)));
+  const work = all.reduce((n, v) => n + v.seconds, 0) / 300 * 80, day = t => new Date(`${t.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", { day:"numeric", month:"long" }), hour = t => at(secs(t.slice(11)));
+  $("together").textContent = `${many(all.length, "video")}, from ${day(a)}, ${hour(a)} to ${day(a) === day(b) ? "" : `${day(b)}, `}${hour(b)}. If you change the first time, the others move with it.${draw.again ? "" : ` Reading them takes about ${work < 5400 ? `${Math.max(1, Math.round(work / 60))} min` : many(Math.round(work / 3600), "hour")}.`}`;
+}
+$("day").onchange = $("time").onchange = together;
 function still() { $("still").src = draw.video.live ? `/setup/still.jpg?live=${draw.video.live}` : `/setup/still.jpg?video=${encodeURIComponent(draw.video.name)}&at=${$("at").value}`; }
 
 // step 2: a line to cross, or ground to stop on
@@ -1165,7 +1249,7 @@ $("save").onclick = async () => {
     ...(p.type === "area" ? { polygon:p.points } : { line:p.points, in_point:p.points.length === 2 ? inPoint(p) : [0, 0] }),
     alert:!p.alert ? null : p.type === "area" ? { minutes:+p.minutes } : { from:p.from, to:p.to } }));
   try {
-    await ask("/api/setup", { ...(draw.video.live ? { live:draw.video.live } : { video:draw.video.name, at:+$("at").value }), camera:$("which").value || $("cam-name").value, existing:!!$("which").value, places,
+    await ask("/api/setup", { ...(draw.video.live ? { live:draw.video.live } : { video:draw.video.name, at:+$("at").value, more:later().map(({ video, started }) => ({ video, started })) }), camera:$("which").value || $("cam-name").value, existing:!!$("which").value, places,
       started:$("day").value && $("time").value ? `${$("day").value}T${$("time").value}` : null });
     Object.assign(draw, { video:null, again:null, step:"pick" }); data = null; show("home"); window.scrollTo(0, 0);
   } catch (e) { no(`${e.message}.`.replace("..", ".")); }
@@ -1281,7 +1365,8 @@ function judging() {  // a clip opened from the alerts, or shown for one, can be
   const list = mine.filter(([j], i) => mine.findIndex(x => x[0] === j) === i);  // two moments of one joined alert: one answer
   $("judge").hidden = !list.length; $("judge").replaceChildren(...list.map(([j, m]) => {  // more than one: each pair of buttons says which alert it is about
     const twice = list.filter(x => nameIs(x[0]) === nameIs(j)).length > 1, all = j.alerts.length > 1, name = nameIs(j) + (all ? `, ${j.from_start ? "all " : ""}${often(j)}` : "") + (twice ? `, ${at(m.end ? m.e.end_s : m.e.start_s, true)}` : ""), box = el("span", "acts"), two = [button("Useful"), button("Not useful")];
-    box.setAttribute("role", "group"); box.setAttribute("aria-label", `Was this alert useful? ${name}`); if (list.length > 1 || all) box.append(el("span", "more", name)); box.append(...two);
+    const own = m || current.kind === "crossing" ? null : j.alerts.find(a => a.entry_id === current.id), off = own ? `${all ? "this one went" : "went"} off ${at(own.s)}` : "", told = list.length > 1 || all ? name + (off && `, ${off}`) : off && upper(off);  // a stay's alert goes off later than the time above the clip
+    box.setAttribute("role", "group"); box.setAttribute("aria-label", `Was this alert useful? ${name}${off && `, ${off}`}`); if (told) box.append(el("span", "more", told)); box.append(...two);
     const mark = () => two.forEach((b, i) => b.setAttribute("aria-pressed", String(answerTo(j) === !i))); mark();
     two.forEach((b, i) => { b.onclick = async () => { const redo = film ? () => {} : again; if (film) film.answered = true; const wrong = await answer([j], !i, () => { mark(); redo(); }); if (wrong) $("cap").textContent = wrong; }; });
     return box;
@@ -1296,12 +1381,16 @@ function play(e, end) {
   const both = e.kind !== "crossing" && e.picture; $("first").style.display = $("last").style.display = both ? "" : "none";
   $("first").textContent = e.arrival_seen ? "Arriving" : "First seen"; $("last").textContent = e.leaving_seen ? "Leaving" : "Last seen";
   $("first").setAttribute("aria-pressed", String(!end)); $("last").setAttribute("aria-pressed", String(!!end));
-  const i = order.indexOf(e), go = (id, x) => { $(id).disabled = !x; $(id).onclick = () => { mend(false); play(x, onlyLeft(x)); }; }; $("steps").hidden = i < 0 || order.length < 2; go("before", order[i - 1]); go("after", i < 0 ? null : order[i + 1]);
-  judging(); if (!$("dlg").open) $("dlg").showModal(); if (e.picture) v.play().catch(() => {}); if (!$("corners").hidden) checkCorners(url);
+  const i = order.indexOf(e), go = (id, x) => { beside[id] = x; $(id).onclick = () => { mend(false); play(x, onlyLeft(x)); }; }; $("steps").hidden = i < 0 || order.length < 2; go("before", order[i - 1]); go("after", i < 0 ? null : order[i + 1]); stepping();
+  judging(); if (!$("dlg").open) $("dlg").showModal(); if (e.picture) v.play().catch(() => {});
+  starts = null; pointing(); if (e.picture) checkCorners(url).then(s => { if (s && current === e) { starts = Number(s); pointing(); } });
 }
+const beside = { before:null, after:null };  // the events next to the one on the screen
+function stepping() { for (const id of ["before", "after"]) $(id).disabled = !beside[id] || !$("fix").hidden; }  // not while a line is corrected: times not saved yet would be lost
 async function checkCorners(url) {  // when the video itself is gone, an older clip may be played: without corners, or with others than are named here
-  try { if ((await fetch(url, { method:"HEAD" })).headers.get("X-Marks") !== "other" || $("vid").getAttribute("src") !== url) return; } catch (x) { return; }
-  $("corners").hidden = true; for (const n of document.querySelectorAll("#cap .num")) n.remove();
+  let r; try { r = await fetch(url, { method:"HEAD" }); } catch (x) { return; } if ($("vid").getAttribute("src") !== url) return;
+  if (r.headers.get("X-Marks") === "other") { $("corners").hidden = true; for (const n of document.querySelectorAll("#cap .num")) n.remove(); }
+  return r.headers.get("X-Starts");  // the second of the day at which this clip begins, where that is known
 }
 // ---- watch the day: its few moments that matter, one clip after another (chosen in scenelog/moments.py) ----
 const CHECKED = "In our own checks it missed about 1 in 4 stops and departures of vehicles.";  // for places where vehicles stop; put the newest check's number here
@@ -1385,16 +1474,36 @@ function fixFields(type) {  // a line has one time and a direction, an area a st
   $("fx-dir").hidden = type !== "line"; $("fx-end").hidden = type === "line";
   $("fx-start").firstChild.textContent = type === "line" ? "Time" : "Arrived"; $("fx-end").firstChild.textContent = "Left";
 }
+// Pointing at the moment: the clip's own first second comes from the server, as it is made around the time SceneLog wrote, not the corrected one.
+const DAY_S = 86400;
+let starts = null;  // the second of the day at which the clip on the screen begins
+const pointed = () => starts + $("vid").currentTime + .005;  // a player can say 3.9999 for 4
+function pointing() {  // the row that says where the clip is, only when that is known
+  const on = starts !== null && !!current && !film && !$("fix").hidden && $("wait").hidden; $("fx-point").hidden = !on;
+  if (on) $("fx-now").textContent = `The clip is at ${at(pointed(), true)}`;
+}
+function point(id) {
+  $("vid").pause(); const s = pointed(); fx(id).value = clock(s % DAY_S); $("fx-trouble").textContent = ""; pointing();
+  $("fx-set").textContent = `${$(id).firstChild.textContent} is set to ${at(s, true)}. Press Save to keep it.`;
+}
+$("fx-came").onclick = () => point("fx-start"); $("fx-went").onclick = () => point("fx-end");
+for (const id of ["fx-start", "fx-end"]) fx(id).addEventListener("input", () => { $("fx-set").textContent = ""; });  // typed over
+for (const name of ["timeupdate", "seeking", "seeked"]) $("vid").addEventListener(name, () => pointing());
+const filmed = s => s <= lastSeen() + 60;  // a clip may run on a little after the video's last second
+function dayOf(s, near) {  // a time box has no date: the day nearest to the line's own time is meant, if there is video of then
+  const then = s + DAY_S * Math.max(0, Math.round((near - s) / DAY_S)); return then <= near || filmed(then) ? then : s;
+}
 function mend(open) {
-  $("fix").hidden = !open; $("mend").setAttribute("aria-expanded", String(open)); $("fx-trouble").textContent = ""; if (!open) return;
+  $("fix").hidden = !open; stepping(); $("mend").setAttribute("aria-expanded", String(open)); $("fx-trouble").textContent = $("fx-set").textContent = ""; if (!open) return;
   const e = current; fixFields(e.kind === "crossing" ? "line" : "area"); $("fx-place").hidden = $("fx-what").hidden = true;
-  fx("fx-start").value = clock(e.start_s); fx("fx-end").value = e.end_s === null ? "" : clock(e.end_s); fx("fx-dir").value = e.direction || "in";
+  $("vid").pause(); $("fx-came").textContent = e.kind === "crossing" ? "It crossed at this moment" : "It arrived at this moment"; $("fx-went").hidden = e.kind === "crossing"; pointing();
+  fx("fx-start").value = clock(e.start_s % DAY_S); fx("fx-end").value = e.end_s === null ? "" : clock(e.end_s % DAY_S); fx("fx-dir").value = e.direction || "in";
   $("fx-note").textContent = e.corrected_by ? `Corrected by ${by(e)}${was(e)}.` : "The diary shows your version. SceneLog's own is kept beside it.";
   $("fx-gone").hidden = e.removed; $("fx-back").hidden = !e.corrected_by;
 }
 function addLine() {
   current = null; $("screen").hidden = $("corners").hidden = $("steps").hidden = true; $("first").style.display = $("last").style.display = "none"; $("mend").hidden = $("judge").hidden = $("save-clip").hidden = $("kept").hidden = true;
-  $("cap").textContent = "Add something SceneLog missed"; $("fix").hidden = false; $("fx-trouble").textContent = ""; $("fx-place").hidden = $("fx-what").hidden = false;
+  $("cap").textContent = "Add something SceneLog missed"; $("fix").hidden = false; pointing(); $("fx-trouble").textContent = ""; $("fx-place").hidden = $("fx-what").hidden = false;
   fx("fx-place").replaceChildren(...data.places.map(p => new Option(p.name, p.name))); fx("fx-place").onchange = () => fixFields(data.places.find(p => p.name === fx("fx-place").value).type);
   fx("fx-place").onchange(); fx("fx-start").value = fx("fx-end").value = ""; $("fx-note").textContent = "Leave the time it left empty if it was still there."; $("fx-gone").hidden = $("fx-back").hidden = true;
   $("dlg").showModal();
@@ -1407,16 +1516,17 @@ $("fix").onsubmit = ev => {
   ev.preventDefault(); const a = secs(fx("fx-start").value), typed = fx("fx-end").value.trim(), b = secs(typed), line = $("fx-end").hidden;
   if (a === null || (!line && typed && b === null)) { $("fx-trouble").textContent = "Fill in the whole time, with the seconds."; return; }
   if (!current) return keep("/api/add", { camera:data.camera, date:data.date, place:fx("fx-place").value, what:fx("fx-what").value, direction:line ? fx("fx-dir").value : null, start_s:a, end_s:line ? null : b });
-  const e = current, c = {};  // only what was really changed counts as a correction
-  if (clock(e.start_s) !== clock(a)) c.start_s = a; if (!line && b !== null && (e.end_s === null || clock(e.end_s) !== clock(b))) c.end_s = b;
+  const e = current, c = {}, from = dayOf(a, e.start_s);  // only what was really changed counts as a correction
+  let to = line || b === null ? null : dayOf(b, e.end_s ?? e.start_s); if (Math.floor(e.start_s) !== from) c.start_s = from;
+  if (to !== null && (e.end_s === null || Math.floor(e.end_s) !== to)) { if (to < from && filmed(to + DAY_S)) to += DAY_S; c.end_s = to; }  // it left the next day, if there is video of then; otherwise it is a slip, and the answer says so
   if (line && fx("fx-dir").value !== e.direction) c.direction = fx("fx-dir").value;
-  if (!Object.keys(c).length) { $("fx-trouble").textContent = "Nothing was changed."; return; }
+  if (!Object.keys(c).length) { $("fx-trouble").textContent = "Nothing was changed."; $("fx-set").textContent = ""; return; }
   keep("/api/fix", { entry:e.id, changes:c });
 };
 $("mend").onclick = () => mend($("fix").hidden);
 $("fx-gone").onclick = () => keep("/api/fix", { entry:current.id, changes:{ removed:true } }); $("fx-back").onclick = () => keep("/api/undo", { entry:current.id });
-$("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; $("save-clip").disabled = false; });
-$("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("corners").hidden = true; $("wait").hidden = false; $("wait").textContent = fresh(moment) ? "This has just happened. The clip is ready in a minute." : "This clip could not be made. The video file may have moved."; } });
+$("vid").addEventListener("loadeddata", () => { $("wait").hidden = true; $("save-clip").disabled = false; pointing(); });
+$("vid").addEventListener("error", () => { if ($("vid").getAttribute("src")) { $("corners").hidden = true; $("wait").hidden = false; $("wait").textContent = fresh(moment) ? "This has just happened. The clip is ready in a minute." : "This clip could not be made. The video file may have moved."; pointing(); } });
 // ---- saving the clip that is on the screen, to send it to somebody ----
 let saving = null;  // the address of the clip being saved
 function kept(text, more = []) {
@@ -1443,7 +1553,7 @@ $("first").onclick = () => play(current, false); $("last").onclick = () => play(
 $("close").onclick = () => $("dlg").close();
 document.addEventListener("keydown", ev => {  // on the whole page: a press beside the buttons leaves the window without a focus
   if (!$("dlg").open || ev.target.closest("input, select, video")) return;
-  const b = { ArrowLeft:$("before"), ArrowRight:$("after") }[ev.key]; if (b && !$("steps").hidden) { ev.preventDefault(); b.click(); }
+  const b = { ArrowLeft:$("before"), ArrowRight:$("after") }[ev.key]; if (b && !$("steps").hidden && $("fix").hidden) { ev.preventDefault(); b.click(); }
   if (ev.key === " " && film && !$("pause").hidden && !ev.target.closest("button")) { ev.preventDefault(); if (!ev.repeat) halt(); }
 });
 $("dlg").addEventListener("click", ev => { if (ev.target === $("dlg") && $("fix").hidden) $("dlg").close(); });  // beside the window

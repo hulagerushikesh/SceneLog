@@ -14,6 +14,7 @@ still (``stand_events``, ``stand_visits``); those of people from their stays
 """
 from __future__ import annotations
 
+import csv
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -284,3 +285,41 @@ def visits(events: list[dict], block_start_s: float, block_end_s: float, min_s: 
         if v["duration"] >= min_s:
             res.append(v)
     return res
+
+
+# Arrival and departure times are given only when seen happening (planning/PHONE_READY.md):
+# a person moved at least this share of their box height in their first or last seconds.
+# Vehicles have a stricter rule of their own (.stands).
+SEEN_MOVE = 0.2
+
+
+def write_log(scene: dict, scene_name: str, date: str, clips: list[str],
+              per_clip: list[tuple[float, float, list[dict]]], out: Path,
+              frame_wh: tuple[int, int] = (1920, 1080)) -> None:
+    """Put all clips on one clock (stays cut by a clip boundary joined) and write
+    ``all_events.json``, ``visits.json`` (scenes with an area) and ``events.csv``."""
+    everything = join_clips(per_clip)
+    joined = [e for e in everything if e["event"] != "stand"]  # those are only for the visits
+    hms = lambda s: f"{int(s) // 3600:02d}:{int(s) // 60 % 60:02d}:{int(s) % 60:02d}"  # noqa: E731
+    for e in joined:
+        e["clock"] = hms(e["s"])
+        if e["event"] == "stay":
+            e["end_clock"] = hms(e["end_s"])
+    (out / "all_events.json").write_text(json.dumps(
+        {"scene": scene_name, "camera": scene["camera"], "date": date,
+         "clips": clips, "events": joined}, indent=1) + "\n")
+    if any(p["type"] == "area" for p in scene["places"]):  # a log of visits: arrived, left, stayed
+        vis = visits([e for e in joined if e["kind"] != "vehicle"], per_clip[0][0], per_clip[-1][1],
+                     seen_move=SEEN_MOVE, frame_w=frame_wh[0], frame_h=frame_wh[1])
+        vis = sorted(vis + stand_visits(scene, everything), key=lambda v: v["start_s"])
+        for v in vis:
+            v["clock"], v["end_clock"] = hms(v["start_s"]), hms(v["end_s"])
+        (out / "visits.json").write_text(json.dumps(
+            {"scene": scene_name, "camera": scene["camera"], "date": date,
+             "start": hms(per_clip[0][0]), "end": hms(per_clip[-1][1]), "visits": vis}, indent=1) + "\n")
+    with open(out / "events.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["date", "time", "place", "what", "event", "direction", "until", "minutes", "camera"])
+        for e in joined:
+            w.writerow([date, e["clock"], e["place"], e["kind"], e["event"], e.get("dir_word", ""),
+                        e.get("end_clock", ""), round(e["duration"] / 60, 2) if "duration" in e else "", scene["camera"]])

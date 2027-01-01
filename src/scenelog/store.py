@@ -20,6 +20,7 @@ import sqlite3
 from pathlib import Path
 
 from .alerts import like_key
+from .matching import iou
 
 VERSION = 4
 REMATCH_S = 5.0
@@ -75,6 +76,12 @@ def source_at(sources: list[dict], s: float, clip: str | None = None) -> dict | 
     """The kept video file that shows the time ``s``; where two do, the one called ``clip``, or else the one that holds it."""
     src = sorted((x for x in sources if x["start_s"] <= s <= x["end_s"] + 1 and x.get("video")), key=lambda x: s > x["end_s"])
     return next((x for x in src if x["name"] == clip), src[0] if src else None)
+
+
+def _apart(old, e: dict) -> float:
+    """How far the spots of a kept line and a new one are apart: 0 is the same box, 1 is no overlap or not known."""
+    a, b = json.loads(old["detail"]).get("box"), (e.get("detail") or {}).get("box")
+    return 1 - iou(a, b) if a and b else 1.0
 
 
 def _now() -> str:
@@ -137,6 +144,12 @@ class Store:
             self.db.execute("DELETE FROM recordings WHERE id = ?", (recording_id,))
         return True
 
+    def take_over(self, recording_id: int, others: list[int], from_s: float, to_s: float) -> None:
+        """Lines of ``others`` that start in this stretch, its end not included, belong to this recording from now on, with all people did to them."""
+        with self.db:
+            self.db.executemany("UPDATE entries SET recording_id = ? WHERE recording_id = ? AND start_s >= ? AND start_s < ?",
+                                [(recording_id, o, from_s, to_s) for o in others if o != recording_id])
+
     # -- videos to read --------------------------------------------------------------
     def add_job(self, camera_id: int, scene: dict, video: str, started: str) -> int:
         """Put a video in line to be read; it keeps the drawing it was added with."""
@@ -188,12 +201,19 @@ class Store:
         with self.db:
             before = self.db.execute("SELECT * FROM entries WHERE recording_id = ? AND by_person = 0",
                                      (recording_id,)).fetchall()
-            same = {(o["place"], o["kind"], o["what"], o["start_s"]): o["id"] for o in before}
-            ids, kept = [], set()
-            for e in entries:
-                old = same.get((e["place"], e["kind"], e.get("what"), e["start_s"]))
-                if old is not None and old not in kept:  # the same line, perhaps longer now: it keeps its number
+            same = {}
+            for o in before:
+                same.setdefault((o["place"], o["kind"], o["what"], o["start_s"]), []).append(o)
+            pairs = [(_apart(o, e), o["id"], j) for j, e in enumerate(entries)
+                     for o in same.get((e["place"], e["kind"], e.get("what"), e["start_s"]), [])]
+            ids, kept, was = [], set(), {}
+            for _, old, j in sorted(pairs):  # several vehicles are there from the first picture on: each keeps its own line
+                if old not in kept and j not in was:
                     kept.add(old)
+                    was[j] = old
+            for j, e in enumerate(entries):
+                old = was.get(j)
+                if old is not None:  # the same line, perhaps longer now: it keeps its number
                     ids.append(old)
                     self._again(old, e)
                     continue
@@ -207,7 +227,8 @@ class Store:
                     self.db.execute("INSERT INTO alerts (entry_id, rule, name, s) VALUES (?, ?, ?, ?)",
                                     (cur.lastrowid, a["rule"], a["name"], a["s"]))
             new = [(e, i) for e, i in zip(entries, ids, strict=True) if i not in kept]
-            self._carry_over([o for o in before if o["id"] not in kept], [e for e, _ in new], [i for _, i in new])
+            left = self._carry_over([o for o in before if o["id"] not in kept], [e for e, _ in new], [i for _, i in new])
+            self._into_longer(left, entries, ids)
         return ids
 
     def _again(self, entry_id: int, e: dict) -> None:
@@ -227,34 +248,63 @@ class Store:
             self.db.execute("INSERT INTO alerts (entry_id, rule, name, s) VALUES (?, ?, ?, ?) ON CONFLICT (entry_id, rule) "
                             "DO UPDATE SET name = excluded.name, s = excluded.s", (entry_id, a["rule"], a["name"], a["s"]))
 
-    def _carry_over(self, before, entries: list[dict], ids: list[int]) -> None:
+    def _carry_over(self, before, entries: list[dict], ids: list[int]) -> list:
+        """What people did goes to the line that starts at the same moment. Returns the earlier lines that found none."""
         touched = [o for o in before if self._touched(o["id"])]
-        pairs = sorted((abs(o["start_s"] - e["start_s"]), i, j) for i, o in enumerate(touched)
+        pairs = sorted((_apart(o, e) > 0.5, abs(o["start_s"] - e["start_s"]), _apart(o, e), i, j) for i, o in enumerate(touched)
                        for j, e in enumerate(entries)
                        if o["place"] == e["place"] and o["kind"] == e["kind"]
                        and abs(o["start_s"] - e["start_s"]) <= REMATCH_S)
         moved, taken = set(), set()
-        for _, i, j in pairs:
+        for *_, i, j in pairs:
             if i in moved or j in taken:
                 continue
-            old_alerts = self.db.execute("SELECT * FROM alerts WHERE entry_id = ?", (touched[i]["id"],)).fetchall()
-            homes = {a["rule"]: self.db.execute("SELECT id FROM alerts WHERE entry_id = ? AND rule = ?",
-                                                (ids[j], a["rule"])).fetchone() for a in old_alerts}
-            for a in old_alerts:
-                if homes[a["rule"]]:
-                    self.db.execute("UPDATE clicks SET alert_id = ? WHERE alert_id = ?", (homes[a["rule"]][0], a["id"]))
+            self._move_answers(touched[i]["id"], ids[j])
             self.db.execute("UPDATE corrections SET entry_id = ? WHERE entry_id = ?", (ids[j], touched[i]["id"]))
             moved.add(i)
             taken.add(j)
-        for o in before:  # what still holds a person's correction stays; the rest was SceneLog's own
-            if not self.db.execute("SELECT 1 FROM corrections WHERE entry_id = ?", (o["id"],)).fetchone():
+        gone = {touched[i]["id"] for i in moved}
+        self._drop([o for o in before if o["id"] in gone or not self._touched(o["id"])])
+        return [o for i, o in enumerate(touched) if i not in moved]
+
+    def _into_longer(self, left: list, entries: list[dict], ids: list[int]) -> None:
+        """A line that now starts at another moment, because the file before it was added later: what people did goes to
+        the line of the same spot that runs over the same time, unless a person already did the same to that one."""
+        last = lambda e: e["start_s"] if e["end_s"] is None else e["end_s"]  # noqa: E731
+        pairs = sorted((abs(o["start_s"] - e["start_s"]), _apart(o, e), i, j) for i, o in enumerate(left) for j, e in enumerate(entries)
+                       if o["place"] == e["place"] and o["kind"] == e["kind"] and _apart(o, e) <= 0.5
+                       and min(last(o), last(e | {"end_s": e.get("end_s")})) > max(o["start_s"], e["start_s"]))
+        moved, taken = set(), set()
+        for *_, i, j in pairs:
+            if i in moved or j in taken:
+                continue
+            if not self._answered(ids[j]):
+                self._move_answers(left[i]["id"], ids[j])
+            if not self._corrected(ids[j]):
+                self.db.execute("UPDATE corrections SET entry_id = ? WHERE entry_id = ?", (ids[j], left[i]["id"]))
+            moved.add(i)
+            taken.add(j)
+        self._drop(left)
+
+    def _move_answers(self, old: int, new: int) -> None:
+        self.db.execute("UPDATE clicks SET alert_id = (SELECT n.id FROM alerts n JOIN alerts o ON o.rule = n.rule WHERE o.id = clicks.alert_id "
+                        "AND n.entry_id = ?2) WHERE alert_id IN (SELECT o.id FROM alerts o JOIN alerts n ON n.rule = o.rule "
+                        "WHERE o.entry_id = ?1 AND n.entry_id = ?2)", (old, new))
+
+    def _drop(self, lines: list) -> None:
+        for o in lines:  # what still holds a person's correction stays; the rest was SceneLog's own
+            if not self._corrected(o["id"]):
                 self.db.execute("DELETE FROM entries WHERE id = ?", (o["id"],))
 
+    def _corrected(self, entry_id: int) -> bool:
+        return self.db.execute("SELECT 1 FROM corrections WHERE entry_id = ?", (entry_id,)).fetchone() is not None
+
+    def _answered(self, entry_id: int) -> bool:
+        return self.db.execute("SELECT 1 FROM clicks JOIN alerts ON alerts.id = clicks.alert_id WHERE alerts.entry_id = ?",
+                               (entry_id,)).fetchone() is not None
+
     def _touched(self, entry_id: int) -> bool:
-        return self.db.execute(
-            "SELECT EXISTS (SELECT 1 FROM corrections WHERE entry_id = ?1) OR EXISTS "
-            "(SELECT 1 FROM clicks JOIN alerts ON alerts.id = clicks.alert_id WHERE alerts.entry_id = ?1)",
-            (entry_id,)).fetchone()[0] == 1
+        return self._corrected(entry_id) or self._answered(entry_id)
 
     def add_by_hand(self, recording_id: int, who: str, place: str, kind: str, start_s: float, **more) -> int:
         """A line SceneLog missed, written by a person."""
