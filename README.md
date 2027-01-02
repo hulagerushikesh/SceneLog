@@ -101,6 +101,7 @@ downloaded video or labels run with `-I` (isolated mode).
 - [Four ways of asking the model, compared on dev](docs/WEEK2_DEV_VARIANTS.md)
 - [Week-2 test protocol](docs/TEST_PROTOCOL.md) (frozen 2026-12-21)
 - [Arrival and leaving test](docs/ARRIVAL_TEST_RESULT.md): a miss, and why
+- [SceneLog beside plain camera alerts](docs/PLAIN_ALERTS_RESULT.md): practice on used video; less watching than movement alerts, and which part of SceneLog earns it
 - [Alerts that learn from clicks](docs/ALERT_LEARNING_RESULT.md): bars met, but not thanks to the clicks
 - [Week-2 test result](docs/WEEK2_TEST_RESULT.md) and the [owner's description check](docs/DESCRIPTION_CHECK.md)
 - [Project summary](docs/PROJECT_PAGE.md) and [what must be true before it goes public](docs/PUBLISHING.md)

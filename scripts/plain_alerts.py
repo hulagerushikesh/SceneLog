@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import arrival_test as stops  # noqa: E402
 from scenelog.areas import foot  # noqa: E402
+from scenelog.stands import Spots  # noqa: E402
 from scenelog.tracking import COCO_VEHICLE, Detections, _iou, frames, probe  # noqa: E402
 
 OUT = ROOT / "runs/plain_alerts"
@@ -29,6 +30,7 @@ MIN_S, AROUND_S = 1.0, 5.0  # an alarm needs a second; a clip has this much befo
 QUIET, LONGEST = (30, 0, 10, 60), (30, 10, 60)  # the first of each is the main one
 SHARES, SURE, STILL = (0.02, 0.01, 0.05), (0.5, 0.4, 0.6), (5, 10, 30)
 SPOT = 0.7  # overlap of a vehicle that has not moved
+EMPTY = 0.5  # a spot is empty when a vehicle was on it in at most this share of the pictures
 DRAWS = 2000
 CHANGED = 25  # of 255, the usual value for "this dot changed"
 
@@ -86,8 +88,9 @@ def counted(n: np.ndarray) -> list[tuple[float, float]]:
     return out
 
 
-def still(rows: np.ndarray, need_s: float) -> list[tuple[float, float]]:
-    """When a vehicle came to rest and when its spot was empty again, from single pictures, nobody followed."""
+def still(rows: np.ndarray, need_s: float, spots_of: Spots | None = None) -> list[dict]:
+    """When a vehicle came to rest and when its spot was empty again, from single pictures, nobody followed.
+    With ``spots_of``, the spot must also have been empty 2 to 8 seconds before or after, by every detection."""
     spots: list[dict] = []
     done: list[dict] = []
     for t in np.unique(rows[:, 0]):
@@ -103,9 +106,11 @@ def still(rows: np.ndarray, need_s: float) -> list[tuple[float, float]]:
     out = []
     for s in done + spots:
         if s["last"] - s["first"] >= need_s and s["n"] >= (s["last"] - s["first"]) * FPS / 2:
-            out += [(s["first"], s["first"])] * int(s["first"] >= MIN_S)
-            out += [(s["last"], s["last"])] * int(stops.LENGTH_S - s["last"] > need_s)
-    return sorted(out)
+            for event, t, is_one, a, b in (("stopped", s["first"], s["first"] >= MIN_S, -8, -2),
+                                           ("left", s["last"], stops.LENGTH_S - s["last"] > need_s, 2, 8)):
+                if is_one and (spots_of is None or (spots_of.share(s["box"], t + a, t + b) or 0.0) <= EMPTY):
+                    out.append({"event": event, "time_s": float(t), "box": s["box"]})
+    return sorted(out, key=lambda e: e["time_s"])
 
 
 def quieted(alarms: list[tuple[float, float]], quiet_s: float) -> list[tuple[float, float]]:
@@ -143,9 +148,8 @@ def one(clip: str) -> dict:
 
     log = stops.by_the_diary(found, areas)
     add("SceneLog", [[(e["time_s"], e["time_s"]) for e in log]], 2 * AROUND_S)
-    got = stops.match(log, labels)
-    strict = sum(j in got.values() for j, m in enumerate(labels) if not m.pause)
     raw: dict = {}
+    lines = {"SceneLog": log}
     for k, how in enumerate(("picture before", "background")):
         for s in SHARES:
             raw[f"A movement, {how}, {s:.0%}"] = [spans(share[:, a, k] >= s) for a in range(len(areas))]
@@ -156,11 +160,20 @@ def one(clip: str) -> dict:
         raw[f"B vehicles counted, {s}"] = [counted(np.array([(h[:, 0] == t).sum() for t in found.frame_times])) for h in here]
         if s == SURE[0]:
             for n in STILL:
-                raw[f"D standing still, {n} s"] = [still(h, n) for h in here]
+                for name, spots in (("D standing still", None), ("F standing still, spot checked", Spots(found))):
+                    events = [still(h, n, spots) for h in here]
+                    raw[f"{name}, {n} s"] = [[(e["time_s"], e["time_s"]) for e in x] for x in events]
+                    lines[f"{name}, {n} s"] = [e for x in events for e in x]
     for name, by_area in raw.items():
         for q in QUIET:
             for longest in LONGEST:
                 add(f"{name}, quiet {q}, clip {longest}", [quieted(x, q) for x in by_area], longest)
+    strict = {}  # as in the vehicle test: the right kind, time and vehicle. (found, real lines, lines)
+    asked = {j for j, m in enumerate(labels) if not m.pause}
+    for name, log in lines.items():
+        got = stops.match(log, labels)
+        strict[name] = (len(asked & set(got.values())), len(got), len(log))
+        strict[name + ", missed by SceneLog"] = (len(asked & set(got.values()) - set(stops.match(lines["SceneLog"], labels).values())), 0, 0)
     return {"clip": clip, "due": len(due), "strict": strict, "ways": out}
 
 
@@ -177,22 +190,29 @@ def report(rows: list[dict], title: str) -> dict:
     names = list(rows[0]["ways"])
     each = np.array([[r["ways"][n] for n in names] for r in rows])  # clip, way, number
     t, due, hours = each.sum(0), sum(r["due"] for r in rows), len(rows) * stops.LENGTH_S / 3600
+    first = [i for i, n in enumerate(names) if not n.startswith("F")]  # the rules as first written, before F was added
     ratio, best = main_number(t, names)
     rng = np.random.default_rng(20270102)
     drawn = [main_number(each[rng.integers(0, len(rows), len(rows))].sum(0), names)[0] for _ in range(DRAWS)]
     some = [d for d in drawn if d is not None]
     clock = float(sum(r["due"] * r["ways"]["SceneLog"][2] for r in rows)) / stops.LENGTH_S  # as many seconds in each video
     even = due * t[0, 2] / (len(rows) * stops.LENGTH_S)  # the same seconds spread over all videos
-    print(f"\n{title}: {due} moments, {hours:.1f} hours; SceneLog's own 'found' {sum(r['strict'] for r in rows)}")
+    print(f"\n{title}: {due} moments, {hours:.1f} hours")
+    for name in rows[0]["strict"]:
+        print("   strict:", name, np.sum([r["strict"][name] for r in rows], 0).tolist())
     print(f"the clock shows {even:.1f} (or {clock:.1f} with SceneLog's seconds in each video)")
     shown = {0, *([best] if best else [])} | {i for i, n in enumerate(names) if n.endswith(f"quiet {QUIET[0]}, clip {LONGEST[0]}")}
     for i in sorted(shown):
         print(f"{names[i]:58} alarms/h {t[i, 0] / hours:6.0f}  shown {t[i, 1]:3.0f}  min/h {t[i, 2] / 60 / hours:5.1f}  no mark {t[i, 3] / max(1, t[i, 0]):4.0%}")
-    most = {k: max((t[i, 1], -t[i, 2], names[i]) for i in range(len(names)) if names[i].startswith(k)) for k in "ABD"}
+    most = {k: max((t[i, 1], -t[i, 2], names[i]) for i in range(len(names)) if names[i].startswith(k)) for k in "ABDF"}
     print("most shown by each:", {k: (int(v[0]), round(-v[1] / 60 / hours, 1), v[2]) for k, v in most.items()})
-    d = [i for i, n in enumerate(names) if n.startswith("D") and t[i, 1] >= t[0, 1]]
+    for k in "ABDF":
+        some_k = [0] + [i for i, n in enumerate(names) if n.startswith(k)]
+        r, j = main_number(t[some_k], [names[i] for i in some_k])
+        print(f"   cheapest {k} that shows as many:", r and round(r, 2), r and names[some_k[j]])
+    print("   without F:", round(main_number(t[first], [names[i] for i in first])[0] or 0, 2))
     print("main number", ratio and round(ratio, 2), best and names[best], "range", np.percentile(some, [2.5, 97.5]).round(2).tolist() if some else None,
-          f"none as good in {1 - len(some) / DRAWS:.0%} of the draws; D alone", round(min(t[i, 2] for i in d) / t[0, 2], 2) if d else None)
+          f"none as good in {1 - len(some) / DRAWS:.0%} of the draws")
     return {"due": due, "clock": even, "main": ratio, "best": best and names[best], "ways": {n: t[i].tolist() for i, n in enumerate(names)}}
 
 

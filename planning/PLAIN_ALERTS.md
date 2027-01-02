@@ -58,6 +58,19 @@ whole video clips again at random. It is repeated without G436, which holds half
 2. **After the vehicle test of 8 January has been scored and written down,** once, on its 13 clips,
    with this script unchanged. That one counts.
 
+## Added on 2 January, after the first run and before the 8 January test
+
+The [first run](../docs/PLAIN_ALERTS_RESULT.md) gave 2.3. The reviewer then found a stronger rival:
+
+- **F. Standing still, spot checked.** D, but a line counts only if the spot was empty in at least half the
+  pictures 2 to 8 seconds before a stop, or after a departure, by every sighting of the detector, also
+  the unsure ones. Shown at the same settings as D.
+
+On 8 January the main number is given twice, without F (is SceneLog better than plain alerts?) and with
+F (does following vehicles save watching time?). Beside it: how many moments SceneLog, D and F
+find and how many of their lines have a mark, counted as in the vehicle test. Nothing else
+changes. The script first needs to be told where those 13 clips are; its rules stay as they are.
+
 ## What it can never show
 
 That SceneLog gives few alerts on an ordinary day, that it beats a certain make of camera, that it

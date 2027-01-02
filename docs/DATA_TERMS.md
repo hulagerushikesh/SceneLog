@@ -57,5 +57,10 @@ public.
 
 ## VIRAT (the backup)
 
-Neither mevadata.org nor its readme states terms for VIRAT. **VIRAT is not
-used** unless its terms are found and recorded here first.
+Its terms were found on 2 January 2027, in the
+[VIRAT Video Dataset Usage Agreement](https://data.kitware.com/api/v1/collection/56f56db28d777f753209ba9f):
+lawful research and commercial use; no part may be passed on to anybody who has not accepted it,
+except a few frames or short clips in scientific publications or lectures; personal information must
+not be looked for; Kitware may end it at any time, and then every copy has to be deleted. Everybody
+who uses it has to accept it. **Not accepted and not used yet**
+([the plan](../planning/OTHER_PLACES.md)).

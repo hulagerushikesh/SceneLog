@@ -27,7 +27,8 @@ def test_a_new_number_of_vehicles_counts_once_and_a_flicker_does_not():
 def test_a_vehicle_that_comes_stands_and_goes_gives_two_alarms():
     here = [row(t / 5, (100, 100, 200, 160)) for t in range(50, 150)]
     passing = [row(t / 5, (t * 30, 300, t * 30 + 90, 350)) for t in range(60)]
-    assert p.still(np.array(here + passing, float), 5) == [(10.0, 10.0), (29.8, 29.8)]
+    got = p.still(np.array(here + passing, float), 5)
+    assert [(e["event"], e["time_s"]) for e in got] == [("stopped", 10.0), ("left", 29.8)]
 
 
 def test_a_vehicle_that_was_there_all_the_time_gives_none():
@@ -46,3 +47,14 @@ def test_the_main_number_is_the_cheapest_way_that_shows_as_many():
     table = np.array([[5, 10, 100, 0], [9, 9, 50, 0], [9, 10, 300, 0], [9, 12, 250, 0]], float)
     assert p.main_number(table, ["SceneLog", "a", "b", "c"]) == (2.5, 3)
     assert p.main_number(table[:2], ["SceneLog", "a"]) == (None, None)
+
+
+def test_a_parked_vehicle_that_fades_does_not_leave_when_the_spot_is_checked():
+    here = [row(t / 5, (100, 100, 200, 160)) for t in range(1500)]
+    for r in here[400:600]:
+        r[2] = 0.2  # hardly seen for 40 seconds
+    every = np.array(here, float)
+    sure = every[every[:, 2] >= 0.5]
+    spots = p.Spots(p.Detections(every, np.arange(1500) / 5))
+    assert [e["event"] for e in p.still(sure, 5)] == ["left", "stopped"]
+    assert p.still(sure, 5, spots) == []
