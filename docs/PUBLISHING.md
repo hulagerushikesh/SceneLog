@@ -77,7 +77,7 @@ off, "Save clip", and a notice on the Mac for a live camera's alert. In About Sc
 | The app stays unchanged by being used, and names no folder of this Mac | **Done** |
 | The file people download holds the same app | **Done** |
 | Not tried | A file from a real recorder, choosing files and saving a clip by hand in this build, a real live camera, a second Mac |
-| The owner updates and opens it | Waiting |
+| The owner updates and opens it | **Done** (the owner's answer came on 2 January): they said it worked, asked whether it opened with the diary whole. The app in their Applications folder is this build, file for file. It came from this Mac, not from GitHub |
 | Owner's yes to put it on GitHub | Waiting. Then the words "from the next Mac download on" in START.md and PRIVACY.md have to go |
 
 ## Size and times in the start guide
