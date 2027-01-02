@@ -1,0 +1,36 @@
+{
+ "_about": "The test in other places (planning/OTHER_PLACES.md). Drawn on 2027-01-02 on the first picture of each recording, without looking at the marks: everything in front of the line where an ordinary car is 27 dots tall.",
+ "camera": "VIRAT 0002",
+ "size": [
+  1280,
+  720
+ ],
+ "places": [
+  {
+   "name": "in front",
+   "type": "area",
+   "polygon": [
+    [
+     0,
+     350
+    ],
+    [
+     1280,
+     350
+    ],
+    [
+     1280,
+     760
+    ],
+    [
+     0,
+     760
+    ]
+   ],
+   "look_for": [
+    "vehicle"
+   ]
+  }
+ ],
+ "rules": []
+}

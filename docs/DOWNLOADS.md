@@ -215,3 +215,13 @@ read from the listings on 2026-12-29 without downloading. For
 [the test of 8 January](../planning/VEHICLE_TEST.md). Approved by the owner the same day.
 Fetched with `scripts/vehicle_test.py fetch`. All 26 files arrived that day with the
 expected sizes; checksums are in the video folder's `manifest.tsv`. No video has been opened.
+
+## Batch 13: another place, VIRAT Ground 2.0 (approved 2027-01-02, 6.26 GB and the label files)
+
+34 video files from Kitware's public store (data.kitware.com), 6,264,443,182 bytes in all, listed with
+sizes in `selection/other_places.json`, and their 102 label files from Kitware's public VIRAT
+repository on GitLab, 277,474,922 bytes in all. The size of the label files could not be read beforehand, and the
+owner was told so. Under the VIRAT usage agreement ([terms](DATA_TERMS.md)), accepted by the owner the same
+day: no clip or picture is passed on. Folders: `scenelog-data/virat-video/` and
+`scenelog-data/virat-labels/`. For [the test in other places](../planning/OTHER_PLACES.md). Fetched with
+`scripts/other_places.py`; all arrived that day with the expected sizes, checksums are in each folder's `manifest.tsv`.

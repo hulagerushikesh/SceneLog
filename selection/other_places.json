@@ -3,139 +3,208 @@
  "clips": [
   {
    "clip": "VIRAT_S_000200_00_000100_000171",
-   "video_bytes": 72268926
+   "video_bytes": 72268926,
+   "item": "56f5851c8d777f753209ca59",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000200_02_000479_000635",
-   "video_bytes": 161636001
+   "video_bytes": 161636001,
+   "item": "56f585298d777f753209ca5f",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000201_00_000018_000380",
-   "video_bytes": 376242951
+   "video_bytes": 376242951,
+   "item": "56f585aa8d777f753209ca6e",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000201_01_000384_000589",
-   "video_bytes": 214259353
+   "video_bytes": 214259353,
+   "item": "56f585d48d777f753209ca71",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000201_02_000590_000623",
-   "video_bytes": 34169120
+   "video_bytes": 34169120,
+   "item": "56f585ec8d777f753209ca74",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000201_04_000682_000822",
-   "video_bytes": 145707971
+   "video_bytes": 145707971,
+   "item": "56f585f48d777f753209ca7a",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000203_08_001702_001734",
-   "video_bytes": 33229616
+   "video_bytes": 33229616,
+   "item": "56f586e08d777f753209ca9b",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000205_01_000197_000342",
-   "video_bytes": 151260568
+   "video_bytes": 151260568,
+   "item": "56f586f38d777f753209caa4",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000205_02_000409_000566",
-   "video_bytes": 163610161
+   "video_bytes": 163610161,
+   "item": "56f587048d777f753209caa7",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000205_03_000860_000922",
-   "video_bytes": 63976447
+   "video_bytes": 63976447,
+   "item": "56f587178d777f753209caaa",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000205_05_001092_001124",
-   "video_bytes": 33529627
+   "video_bytes": 33529627,
+   "item": "56f5872d8d777f753209cab0",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000206_08_001618_001712",
-   "video_bytes": 97934316
+   "video_bytes": 97934316,
+   "item": "56f5873c8d777f753209cab6",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000207_02_000498_000530",
-   "video_bytes": 32906093
+   "video_bytes": 32906093,
+   "item": "56f587628d777f753209cac2",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_000207_03_000556_000590",
-   "video_bytes": 35693383
+   "video_bytes": 35693383,
+   "item": "56f587668d777f753209cac5",
+   "scene": "0002"
   },
   {
    "clip": "VIRAT_S_040000_00_000000_000036",
-   "video_bytes": 81163255
+   "video_bytes": 81163255,
+   "item": "56f588238d777f753209ccea",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040000_01_000042_000099",
-   "video_bytes": 128407204
+   "video_bytes": 128407204,
+   "item": "56f588318d777f753209ccf0",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040000_04_000532_000622",
-   "video_bytes": 202248629
+   "video_bytes": 202248629,
+   "item": "56f588698d777f753209ccf9",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040000_08_001084_001190",
-   "video_bytes": 237672722
+   "video_bytes": 237672722,
+   "item": "56f588d38d777f753209cd05",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040000_09_001194_001574",
-   "video_bytes": 832982817
+   "video_bytes": 832982817,
+   "item": "56f588eb8d777f753209cd08",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040003_00_000000_000072",
-   "video_bytes": 163191423
+   "video_bytes": 163191423,
+   "item": "56f58a928d777f753209cd1a",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040003_01_000083_000193",
-   "video_bytes": 246713382
+   "video_bytes": 246713382,
+   "item": "56f58aa38d777f753209cd1d",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040003_02_000197_000552",
-   "video_bytes": 798733899
+   "video_bytes": 798733899,
+   "item": "56f58abe8d777f753209cd20",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040005_06_000886_001016",
-   "video_bytes": 292376270
+   "video_bytes": 292376270,
+   "item": "56f58c068d777f753209cd36",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040005_08_001225_001276",
-   "video_bytes": 114143584
+   "video_bytes": 114143584,
+   "item": "56f58c528d777f753209cd3c",
+   "scene": "0400"
   },
   {
    "clip": "VIRAT_S_040103_00_000000_000120",
-   "video_bytes": 271159387
+   "video_bytes": 271159387,
+   "item": "56f58c5d8d777f753209cd3f",
+   "scene": "0401"
   },
   {
    "clip": "VIRAT_S_040103_01_000132_000195",
-   "video_bytes": 141408383
+   "video_bytes": 141408383,
+   "item": "56f58c798d777f753209cd42",
+   "scene": "0401"
   },
   {
    "clip": "VIRAT_S_040103_02_000199_000279",
-   "video_bytes": 179905937
+   "video_bytes": 179905937,
+   "item": "56f58c888d777f753209cd45",
+   "scene": "0401"
   },
   {
    "clip": "VIRAT_S_040103_03_000284_000425",
-   "video_bytes": 316655664
+   "video_bytes": 316655664,
+   "item": "56f58c9a8d777f753209cd48",
+   "scene": "0401"
   },
   {
    "clip": "VIRAT_S_040103_06_000836_000909",
-   "video_bytes": 163987609
+   "video_bytes": 163987609,
+   "item": "56f58ccd8d777f753209cd4e",
+   "scene": "0401"
   },
   {
    "clip": "VIRAT_S_040104_07_001268_001348",
-   "video_bytes": 179775708
+   "video_bytes": 179775708,
+   "item": "56f58dd98d777f753209cd69",
+   "scene": "0401"
   },
   {
    "clip": "VIRAT_S_050000_06_000908_000970",
-   "video_bytes": 79222839
+   "video_bytes": 79222839,
+   "item": "56f58e508d777f753209cd81",
+   "scene": "0500"
   },
   {
    "clip": "VIRAT_S_050000_08_001235_001295",
-   "video_bytes": 81006248
+   "video_bytes": 81006248,
+   "item": "56f58e648d777f753209cd87",
+   "scene": "0500"
   },
   {
    "clip": "VIRAT_S_050000_09_001310_001373",
-   "video_bytes": 78794305
+   "video_bytes": 78794305,
+   "item": "56f58e6c8d777f753209cd8a",
+   "scene": "0500"
   },
   {
    "clip": "VIRAT_S_050000_11_001530_001576",
-   "video_bytes": 58469384
+   "video_bytes": 58469384,
+   "item": "56f58e778d777f753209cd90",
+   "scene": "0500"
   }
- ]
+ ],
+ "accepted": "usage agreement accepted by the owner on 2 January 2027; no clip or picture may be passed on"
 }
