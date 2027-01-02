@@ -44,7 +44,7 @@ source wherever the app is offered.
 | **Next version:** no login, new screens, example video | **Done** (2026-12-27), with the owner's yes. Built and tried on practice copies on one Mac; it replaced the first file on the same page. The page's tag still marks the first version's code; this version's code is commit `50188be` |
 | Example video may go public | **Done**, with the same yes. MEVA, CC BY 4.0, credited in the app and in its Licences folder. Heads are blurred in the file, checked by eye on 6 pictures only; people far away are tiny and some are not blurred |
 
-## The second Mac download (public since 31 December 2026)
+## The second Mac download (public since 31 December 2026, now an older version)
 
 Search, "Watch the day", white corners, joined alerts, and the second detector (RF-DETR small), which
 names kinds of vehicles and reads places where only vehicles are looked for. In About SceneLog it says
@@ -63,7 +63,7 @@ names kinds of vehicles and reads places where only vehicles are looked for. In 
 | The owner downloads the draft, updates and opens it | **Done** (31 December): it opened, and the diary was whole |
 | Owner's yes to make it public | **Done** (31 December). It has its own page, `v0.1-early-2`, above the older version |
 
-## The third Mac download (built 1 January 2027, not public)
+## The third Mac download (public since 2 January 2027)
 
 Files of CCTV recorders and several at once, a time corrected by pointing at it, alerts that say when they went
 off, "Save clip", and a notice on the Mac for a live camera's alert. In About SceneLog it says **0.1 (3)**. 286 MB.
@@ -78,7 +78,7 @@ off, "Save clip", and a notice on the Mac for a live camera's alert. In About Sc
 | The file people download holds the same app | **Done** |
 | Not tried | A file from a real recorder, choosing files and saving a clip by hand in this build, a real live camera, a second Mac |
 | The owner updates and opens it | **Done** (the owner's answer came on 2 January): they said it worked, asked whether it opened with the diary whole. The app in their Applications folder is this build, file for file. It came from this Mac, not from GitHub |
-| Owner's yes to put it on GitHub | Waiting. Then the words "from the next Mac download on" in START.md and PRIVACY.md have to go |
+| Owner's yes to make it public | **Done** (2 January). It has its own page, `v0.1-early-3`, above the two older versions |
 
 ## Size and times in the start guide
 

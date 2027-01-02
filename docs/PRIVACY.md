@@ -56,8 +56,7 @@ shows that this was done.
 - **The picture goes from the camera to this laptop only.** Most cameras send
   it unscrambled over the local network, so keep the camera on a network you
   trust.
-- **Notices of alerts** (from the next Mac download on) are made by this Mac
-  itself, and only after you turn them on. A notice says which alert, which
+- **Notices of alerts** are made by this Mac itself, and only after you turn them on. A notice says which alert, which
   camera and when: no picture and no address of the camera. macOS keeps past
   notices in its own list, also after the camera is removed from SceneLog, until
   you clear them there. macOS can show them on a locked screen; that is chosen in
@@ -90,7 +89,7 @@ few pixels wide.
 - **Some heads are missed,** as the table shows. Do not publish a picture
   without looking at it first.
 - **The videos themselves are not blurred.** Only what the app shows is.
-- **A clip you save has left SceneLog** (from the next Mac download on). "Save clip"
+- **A clip you save has left SceneLog.** "Save clip"
   makes a copy where you choose, heads blurred as in the app. SceneLog sends it to
   nobody and does not delete it later. Its file name says the camera's name, the date
   and the time. **Number plates are not blurred.** Watch the
